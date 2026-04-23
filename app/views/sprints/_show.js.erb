@@ -17,8 +17,13 @@
     var $assignees = $("#tasks-assignees");
     var users = { };
     $assignees.append("<option value='all'><%= l(:label_any) %></option>");
+    
+    // Get unique users from the page and store their names
     $("table.sprint-board a.user").each(function(row_index, user_link) {
-      users[$.trim(user_link.text)] = row_index;
+      var userName = $.trim(user_link.text);
+      if (userName && !users[userName]) {
+        users[userName] = userName;
+      }
     });
 
     <% # put "Me" in first in the list %>
@@ -28,8 +33,10 @@
       $assignees.append("<option value='" + current_user_name + "'>" + label_me + "</option>");
     }
 
-    $.each(users, function(user, row_index) {
-      $assignees.append("<option value='" + user + "'>" + user + "</option>");
+    // Sort user names alphabetically
+    var sortedUserNames = Object.keys(users).sort();
+    $.each(sortedUserNames, function(index, userName) {
+      $assignees.append("<option value='" + userName + "'>" + userName + "</option>");
     });
     $assignees.change(function(user){
       var user = $assignees.val();
