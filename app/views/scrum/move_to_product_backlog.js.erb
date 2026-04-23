@@ -4,5 +4,23 @@
   $("#popup-messages").html("<div class=\"flash <%= message_class %>\"><%= message %></div>");
 <%- else -%>
   $("#ajax-modal").dialog("close");
-  $("#<%= "pbi_#{@pbi.id}_row" %>").remove();
+  
+  var rowToRemove = $("#<%= "pbi_#{@pbi.id}_row" %>");
+  
+  <%- if @pbi.is_complex_pbi? -%>
+    // Destroy draggable tasks inside this PBI before removing
+    rowToRemove.find(".sprint-task").each(function() {
+      if ($(this).draggable) {
+        $(this).draggable("destroy");
+      }
+    });
+  <%- end -%>
+  
+  // Destroy any draggable elements on the PBI itself
+  if (rowToRemove.find(".post-it").draggable) {
+    rowToRemove.find(".post-it").draggable("destroy");
+  }
+  
+  // Remove the row
+  rowToRemove.remove();
 <%- end -%>

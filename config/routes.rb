@@ -17,10 +17,14 @@ resources :projects do
       get :burndown_graph
       get :stats
       post :sort
+      get :show, :format => :json  
+      get :user_stats, :format => :json  
+      get :burndown_data, :format => :json
     end
     collection do
       get :burndown_index
       get :stats_index
+      get :index, :format => :json
     end
   end
   post "sprints/change_issue_status",
@@ -35,6 +39,7 @@ resources :projects do
       get :burndown_graph
       get :check_dependencies
       get :release_plan
+      get :show, :format => :json
     end
   end
   get "product_backlog/new_pbi/:tracker_id",
@@ -45,6 +50,7 @@ resources :projects do
       :controller => :scrum, :action => :stats,
       :as => :scrum_stats
 
+  get "issues/:id/tasks.json", :controller => :scrum, :action => :pbi_tasks, :format => :json      
 end
 
 post "issues/:id/story_points",

@@ -44,9 +44,25 @@ class SprintsController < ApplicationController
           render_error l(:error_no_sprints)
         end
       }
-      format.api
+      format.api {
+        @sprints = @project.sprints_and_product_backlogs
+        render :json => {
+          :sprints => @sprints.map do |sprint|
+            {
+              :id => sprint.id,
+              :name => sprint.name,
+              :start_date => sprint.sprint_start_date,
+              :end_date => sprint.sprint_end_date,
+              :status => sprint.status,
+              :is_product_backlog => sprint.is_product_backlog,
+              :shared => sprint.shared,
+              :description => sprint.description
+            }
+          end
+        }
+      }
     end
-  rescue
+  rescue => _exception
     render_404
   end
 
@@ -54,7 +70,50 @@ class SprintsController < ApplicationController
     redirect_to project_product_backlog_index_path(@project) if @sprint.is_product_backlog?
     respond_to do |format|
       format.html
-      format.api
+      format.api {
+        render :json => {
+          :sprint => {
+            :id => @sprint.id,
+            :name => @sprint.name,
+            :start_date => @sprint.sprint_start_date,
+            :end_date => @sprint.sprint_end_date,
+            :status => @sprint.status,
+            :is_product_backlog => @sprint.is_product_backlog,
+            :shared => @sprint.shared,
+            :description => @sprint.description,
+            :pbis => @sprint.pbis.map do |pbi|
+              {
+                :id => pbi.id,
+                :subject => pbi.subject,
+                :tracker_id => pbi.tracker_id,
+                :tracker_name => pbi.tracker.name,
+                :status_id => pbi.status_id,
+                :status_name => pbi.status.name,
+                :assigned_to_id => pbi.assigned_to_id,
+                :assigned_to_name => pbi.assigned_to ? pbi.assigned_to.name : nil,
+                :story_points => pbi.story_points,
+                :position => pbi.position,
+                :pending_effort => pbi.pending_effort_children,
+                :spent_hours => pbi.spent_hours,
+                :is_simple_pbi => pbi.is_simple_pbi?,
+                :tasks => pbi.children.select { |c| c.is_task? }.map do |task|
+                  {
+                    :id => task.id,
+                    :subject => task.subject,
+                    :status_id => task.status_id,
+                    :status_name => task.status.name,
+                    :assigned_to_id => task.assigned_to_id,
+                    :assigned_to_name => task.assigned_to ? task.assigned_to.name : nil,
+                    :estimated_hours => task.estimated_hours,
+                    :spent_hours => task.spent_hours,
+                    :pending_effort => task.pending_effort
+                  }
+                end
+              }
+            end
+          }
+        }
+      }
     end
   end
 
@@ -189,7 +248,7 @@ class SprintsController < ApplicationController
     else
       render_error l(:error_no_sprints)
     end
-  rescue Exception => exception
+  rescue Exception => _exception
     render_404
   end
 
@@ -242,7 +301,7 @@ class SprintsController < ApplicationController
     else
       render_error l(:error_no_sprints)
     end
-  rescue
+  rescue => _exception
     render_404
   end
 
@@ -310,6 +369,183 @@ class SprintsController < ApplicationController
     render :body => nil
   end
 
+  def user_stats
+    user_id = params[:user_id]
+    @user = User.find(user_id)
+    
+    # Check if user is a member of the project
+    unless @project.members.exists?(:user_id => @user.id)
+      render :json => { :error => "User is not a member of this project" }, :status => 403
+      return
+    end
+    
+    # Get all tasks in this sprint assigned to this user
+    tasks = @sprint.tasks(:assigned_to_id => @user.id)
+    
+    # Calculate statistics
+    total_pending_effort = 0.0
+    total_spent_hours = 0.0
+    completed_tasks = 0
+    total_tasks = tasks.count
+    
+    tasks.each do |task|
+      # Pending effort
+      if task.pending_effort
+        total_pending_effort += task.pending_effort
+      elsif task.estimated_hours
+        total_pending_effort += task.estimated_hours
+      end
+      
+      # Spent hours
+      total_spent_hours += task.spent_hours if task.spent_hours
+      
+      # Completed tasks (closed status)
+      completed_tasks += 1 if task.closed?
+    end
+    
+    # Get efforts from sprint_efforts table (daily planned effort)
+    sprint_efforts = @sprint.efforts.where(:user_id => @user.id)
+    total_planned_effort = sprint_efforts.sum(:effort).to_f
+    
+    # Get time entries for this user in this sprint
+    time_entries = TimeEntry.where(
+      :user_id => @user.id,
+      :spent_on => @sprint.sprint_start_date..@sprint.sprint_end_date
+    ).joins(:issue).where(:issues => { :sprint_id => @sprint.id })
+    
+    actual_effort_by_day = {}
+    time_entries.group_by(&:spent_on).each do |date, entries|
+      actual_effort_by_day[date] = entries.sum(&:hours).to_f
+    end
+    
+    render :json => {
+      :user => {
+        :id => @user.id,
+        :name => @user.name,
+        :login => @user.login
+      },
+      :sprint => {
+        :id => @sprint.id,
+        :name => @sprint.name,
+        :start_date => @sprint.sprint_start_date,
+        :end_date => @sprint.sprint_end_date
+      },
+      :statistics => {
+        :total_tasks => total_tasks,
+        :completed_tasks => completed_tasks,
+        :completion_percentage => total_tasks > 0 ? (completed_tasks * 100.0 / total_tasks).round(2) : 0,
+        :total_pending_effort => total_pending_effort.round(2),
+        :total_spent_hours => total_spent_hours.round(2),
+        :total_planned_effort => total_planned_effort.round(2),
+        :remaining_effort => (total_pending_effort - total_spent_hours).round(2),
+        :actual_effort_by_day => actual_effort_by_day.map { |date, hours| { :date => date, :hours => hours.round(2) } }
+      },
+      :tasks => tasks.map do |task|
+        {
+          :id => task.id,
+          :subject => task.subject,
+          :status => task.status.name,
+          :status_id => task.status_id,
+          :closed => task.closed?,
+          :estimated_hours => task.estimated_hours,
+          :spent_hours => task.spent_hours,
+          :pending_effort => task.pending_effort,
+          :parent_pbi_id => task.parent_id,
+          :parent_pbi_subject => task.parent ? task.parent.subject : nil
+        }
+      end
+    }
+  rescue ActiveRecord::RecordNotFound
+    render :json => { :error => "User not found" }, :status => 404
+  rescue => _exception
+    render_404
+  end
+
+  def burndown_data
+    type = params[:type] || 'effort'  # 'effort' or 'sps' (story points)
+    
+    if type == 'sps'
+      # Story points burndown
+      non_working_days = Setting.non_working_week_days.collect { |day| (day == '7') ? 0 : day.to_i }
+      end_date = @sprint.sprint_end_date + 1
+      data = []
+      last_sps = @sprint.completed_sps_at_day(@sprint.sprint_start_date - 1)
+      
+      (@sprint.sprint_start_date..end_date).each do |day|
+        if (day == end_date) || (!non_working_days.include?(day.wday))
+          sps = @sprint.completed_sps_at_day(day)
+          data << {
+            :date => day,
+            :label => "#{I18n.l(day, :format => :scrum_day)} #{day.day}",
+            :pending_story_points => last_sps.round(2),
+            :completed_story_points_today => (last_sps - sps).round(2),
+            :total_completed_story_points => (@sprint.story_points - sps).round(2)
+          }
+          last_sps = sps
+        end
+      end
+      
+      render :json => {
+        :sprint => {
+          :id => @sprint.id,
+          :name => @sprint.name,
+          :start_date => @sprint.sprint_start_date,
+          :end_date => @sprint.sprint_end_date
+        },
+        :type => 'story_points',
+        :total_story_points => @sprint.story_points.round(2),
+        :burndown_data => data
+      }
+    else
+      # Effort burndown (hours)
+      non_working_days = Setting.non_working_week_days.collect { |day| (day == '7') ? 0 : day.to_i }
+      sprint_tasks = @sprint.tasks
+      data = []
+      last_pending_effort = pending_effort_at_day(sprint_tasks, @sprint.sprint_start_date - 1)
+      
+      (@sprint.sprint_start_date..@sprint.sprint_end_date).each do |date|
+        if @sprint.efforts.where(['date >= ?', date]).any?
+          if date <= Date.today
+            pending_effort = pending_effort_at_day(sprint_tasks, date)
+          else
+            pending_effort = last_pending_effort
+          end
+          
+          data << {
+            :date => date,
+            :label => "#{I18n.l(date, :format => :scrum_day)} #{date.day}",
+            :pending_effort => last_pending_effort.round(2),
+            :effort_completed_today => (last_pending_effort - pending_effort).round(2)
+          }
+          last_pending_effort = pending_effort
+        end
+      end
+      
+      # Calculate ideal line
+      total_effort = data.first ? data.first[:pending_effort] : 0
+      days_count = data.count
+      ideal_per_day = days_count > 0 ? total_effort / days_count : 0
+      
+      data.each_with_index do |point, index|
+        point[:ideal_effort] = (total_effort - (ideal_per_day * index)).round(2)
+      end
+      
+      render :json => {
+        :sprint => {
+          :id => @sprint.id,
+          :name => @sprint.name,
+          :start_date => @sprint.sprint_start_date,
+          :end_date => @sprint.sprint_end_date
+        },
+        :type => 'effort',
+        :total_estimated_effort => total_effort.round(2),
+        :burndown_data => data
+      }
+    end
+  rescue => _exception
+    render_404
+  end
+
 private
 
   def init_members_efforts(members_efforts, member)
@@ -361,7 +597,7 @@ private
 
   def find_pbis
     @pbis = @sprint.pbis
-  rescue
+  rescue => _exception
     render_404
   end
 

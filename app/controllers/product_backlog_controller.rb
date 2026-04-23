@@ -42,6 +42,40 @@ class ProductBacklogController < ApplicationController
     unless @product_backlog.is_product_backlog?
       render_404
     end
+    respond_to do |format|
+      format.html
+      format.json {
+        render :json => {
+          :product_backlog => {
+            :id => @product_backlog.id,
+            :name => @product_backlog.name,
+            :project_id => @project.id,
+            :project_name => @project.name,
+            :description => @product_backlog.description,
+            :total_story_points => @product_backlog.story_points(@pbi_filter).round(2),
+            :total_pbis => @product_backlog.pbis(@pbi_filter).count,
+            :closed_pbis => @product_backlog.closed_pbis(@pbi_filter).count,
+            :pbis => @product_backlog.pbis(@pbi_filter).map do |pbi|
+              {
+                :id => pbi.id,
+                :subject => pbi.subject,
+                :position => pbi.position,
+                :tracker_id => pbi.tracker_id,
+                :tracker_name => pbi.tracker.name,
+                :status_id => pbi.status_id,
+                :status_name => pbi.status.name,
+                :assigned_to_id => pbi.assigned_to_id,
+                :assigned_to_name => pbi.assigned_to ? pbi.assigned_to.name : nil,
+                :story_points => pbi.story_points.to_f,
+                :closed => pbi.scrum_closed?,
+                :created_on => pbi.created_on,
+                :updated_on => pbi.updated_on
+              }
+            end
+          }
+        }
+      }
+    end
   end
 
   def sort

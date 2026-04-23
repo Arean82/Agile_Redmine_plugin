@@ -40,6 +40,8 @@ class ScrumController < ApplicationController
                           :move_to_product_backlog]
   before_action :authorize_log_time,
                 :only => [:new_time_entry, :create_time_entry]
+  before_action :find_issue,
+                :only => [:pbi_tasks]
 
   helper :custom_fields
   helper :projects
@@ -322,6 +324,58 @@ class ScrumController < ApplicationController
     @sps_by_pbi_category, @sps_by_pbi_category_total = @project.sps_by_category
     @sps_by_pbi_type, @sps_by_pbi_type_total = @project.sps_by_pbi_type
     @effort_by_activity, @effort_by_activity_total = @project.effort_by_activity
+  end
+
+
+  def pbi_tasks
+    # Check if the issue is a PBI
+    unless @issue.is_pbi?
+      render :json => { :error => "Issue ##{@issue.id} is not a PBI" }, :status => 400
+      return
+    end
+    
+    # Get all tasks (children) of this PBI
+    tasks = @issue.children.select { |child| child.is_task? && child.visible? }
+    
+    render :json => {
+      :pbi => {
+        :id => @issue.id,
+        :subject => @issue.subject,
+        :tracker_id => @issue.tracker_id,
+        :tracker_name => @issue.tracker.name,
+        :status_id => @issue.status_id,
+        :status_name => @issue.status.name,
+        :story_points => @issue.story_points.to_f,
+        :sprint_id => @issue.sprint_id,
+        :sprint_name => @issue.sprint ? @issue.sprint.name : nil,
+        :closed => @issue.scrum_closed?
+      },
+      :total_tasks => tasks.count,
+      :completed_tasks => tasks.select { |task| task.closed? }.count,
+      :total_estimated_hours => tasks.sum { |task| task.estimated_hours.to_f }.round(2),
+      :total_spent_hours => tasks.sum { |task| task.spent_hours.to_f }.round(2),
+      :total_pending_effort => tasks.sum { |task| task.pending_effort.to_f }.round(2),
+      :tasks => tasks.map do |task|
+        {
+          :id => task.id,
+          :subject => task.subject,
+          :tracker_id => task.tracker_id,
+          :tracker_name => task.tracker.name,
+          :status_id => task.status_id,
+          :status_name => task.status.name,
+          :assigned_to_id => task.assigned_to_id,
+          :assigned_to_name => task.assigned_to ? task.assigned_to.name : nil,
+          :estimated_hours => task.estimated_hours.to_f,
+          :spent_hours => task.spent_hours.to_f,
+          :pending_effort => task.pending_effort.to_f,
+          :closed => task.closed?,
+          :created_on => task.created_on,
+          :updated_on => task.updated_on
+        }
+      end
+    }
+  rescue => _exception
+    render_404
   end
 
 private
