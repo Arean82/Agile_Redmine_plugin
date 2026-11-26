@@ -11,6 +11,19 @@
                  :locals => {:project => project,
                              :pbi => pbi,
                              :read_only => false} %>
+      <%- if User.current.allowed_to?(:add_issues, project) && sprint_board_id.present? -%>
+        <div class="scrum-quick-add">
+          <%- task_trackers = Tracker.task_trackers(project) -%>
+          <%- if task_trackers.any? -%>
+            <%= link_to "+ #{l(:button_add)} #{task_trackers.first.name}",
+                        new_task_path(pbi, task_trackers.first),
+                        :remote => true,
+                        :method => 'GET',
+                        :class => 'icon icon-add',
+                        :style => 'font-size: 11px; font-weight: 500;' %>
+          <%- end -%>
+        </div>
+      <%- end -%>
     <%- end -%>
   </td>
   <%- tasks = pbi.tasks_by_status_id -%>

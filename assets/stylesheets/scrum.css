@@ -75,10 +75,18 @@
 
 .post-it {
 	overflow: hidden;
-	box-shadow: 4px 4px 7px rgba(0, 0, 0, 0.7);
-	-moz-box-shadow: 4px 4px 7px rgba(0, 0, 0, 0.7);
-	-o-box-shadow: 4px 4px 7px rgba(0, 0, 0, 0.7);
-	-webkit-box-shadow: 4px 4px 7px rgba(0, 0, 0, 0.7);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+	border: 1px solid var(--oc-gray-3, #e2e8f0);
+	transition: transform 0.15s ease, box-shadow 0.15s ease;
+	-moz-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+	border: 1px solid var(--oc-gray-3, #e2e8f0);
+	transition: transform 0.15s ease, box-shadow 0.15s ease;
+	-o-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+	border: 1px solid var(--oc-gray-3, #e2e8f0);
+	transition: transform 0.15s ease, box-shadow 0.15s ease;
+	-webkit-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+	border: 1px solid var(--oc-gray-3, #e2e8f0);
+	transition: transform 0.15s ease, box-shadow 0.15s ease;
 	-transition: -transform 0.15s linear;
 	-moz-transition: -moz-transform 0.15s linear;
 	-o-transition: -o-transform 0.15s linear;
@@ -91,10 +99,8 @@
 }
 
 .post-it-scale:hover {
-	-transform: scale(1.14);
-	-moz-transform: scale(1.14);
-	-o-transform: scale(1.14);
-	-webkit-transform: scale(1.14);
+	transform: translateY(-2px);
+	box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
 .post-it-small-scale:hover {
@@ -354,15 +360,15 @@ table.sprint-board tr.sprint-board td.sprint-board {
 }
 
 table.sprint-board tr.sprint-board th.sprint-board {
-	border-bottom: 0.5em solid darkgrey;
+	border-bottom: 2px solid var(--oc-gray-4, #cbd5e1);
 }
 
 table.sprint-board tr.sprint-board td.sprint-board {
-	border: 0.5em solid darkgrey;
+	border: 1px solid var(--oc-gray-3, #e2e8f0);
 }
 
 .sprint-row-space {
-	border: 0.5em solid darkgrey;
+	border: 1px solid var(--oc-gray-3, #e2e8f0);
 	height: 11em;
 	background-color: lightyellow;
 }
@@ -679,4 +685,151 @@ table.scrum-stats-chart-table {
 	background-repeat: no-repeat;
 	background-position: center;
 	min-width: 16px;
+}
+
+/* ==========================================================================
+   MODERN AGILE BOARD & SPRINT METRICS SYSTEM
+   ========================================================================== */
+
+/* Modern Board Container */
+.scrum-board-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #ffffff;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--oc-gray-3, #e2e8f0);
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+/* Sprint Metrics Bar */
+.scrum-metrics-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.scrum-metric-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--oc-gray-1, #f8fafc);
+  border: 1px solid var(--oc-gray-3, #e2e8f0);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oc-gray-7, #334155);
+}
+
+.scrum-metric-pill.success {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+.scrum-metric-pill.warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+/* Quick Filter Toolbar */
+.scrum-filters-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.scrum-search-input {
+  border: 1px solid var(--oc-gray-3, #cbd5e1);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  min-width: 180px;
+}
+
+.scrum-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--oc-gray-3, #cbd5e1);
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.scrum-filter-btn:hover {
+  background: var(--oc-gray-1, #f1f5f9);
+}
+
+.scrum-filter-btn.active {
+  background: #3b82f6;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+/* WIP Limit Column Indicators */
+.scrum-wip-indicator {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--oc-gray-2, #e2e8f0);
+  color: var(--oc-gray-7, #475569);
+}
+
+.scrum-wip-exceeded {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+  border: 1px solid #f87171 !important;
+}
+
+/* Quick Inline Task Add */
+.scrum-quick-add {
+  margin-top: 8px;
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px dashed var(--oc-gray-3, #cbd5e1);
+  text-align: center;
+  background: #ffffff;
+}
+
+.scrum-quick-add input[type="text"] {
+  width: 90%;
+  padding: 4px 6px;
+  border: 1px solid var(--oc-gray-3, #cbd5e1);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* Card Tag Chips */
+.scrum-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  margin-bottom: 4px;
+}
+
+.scrum-tag-chip {
+  display: inline-block;
+  background: var(--oc-gray-2, #e2e8f0);
+  color: var(--oc-gray-8, #1e293b);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  border: 1px solid var(--oc-gray-3, #cbd5e1);
 }

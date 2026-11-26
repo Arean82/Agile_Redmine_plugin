@@ -25,6 +25,18 @@ Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rai
   - **Manual Mode:** One-click action button directly on the Sprint Board allowing instant spillover of incomplete items.
   - **Configurable Destination:** Choose whether spilled-over issues move to the **Next upcoming Sprint** or to the **Product Backlog**.
   - Adds transparent audit trail notes to issue journals documenting the spillover.
+- **Modern Agile Board & Card UI:**
+  - Modern card design with rounded corners, subtle elevation shadows, and clean hover transitions (eliminating 2010 harsh drop shadows and janky 1.14x scaling).
+  - Modern column borders and clean flexbox layout headers.
+- **Sprint Header Metrics Bar:**
+  - Live progress pills at the top of the board: Status, Days Left countdown, Story Points completion ratio, and PBIs count.
+- **Instant Client-Side Filtering & Search:**
+  - **Live Search bar:** Instant card search by keyword as you type.
+  - **"My Tasks" filter button:** Toggle to view only tickets assigned to you with one click.
+- **Card Tag Chips:**
+  - Automatically displays tags on cards as clean visual badges with support for tag plugins.
+- **Quick Task Addition:**
+  - Instant `+ Add Task` shortcut under each PBI column row.
 - **Sprint Planning & Interactive Board:**
   - Visual post-it style sprint taskboard with drag-and-drop status changes.
   - Sprints list with dates, speed, estimated vs. spent hours, and progress metrics.

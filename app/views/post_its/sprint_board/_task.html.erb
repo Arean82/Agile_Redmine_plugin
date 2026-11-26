@@ -30,6 +30,19 @@
           <%= link_to_issue(task, :tracker => false, :truncate => 100,
                             :project => project != task.project) %>
         </div>
+        <%- if task.respond_to?(:tag_list) && task.tag_list.present? -%>
+          <div class="scrum-card-tags">
+            <%- task.tag_list.each do |tag| -%>
+              <span class="scrum-tag-chip"><%= tag %></span>
+            <%- end -%>
+          </div>
+        <%- elsif task.respond_to?(:tags) && task.tags.present? -%>
+          <div class="scrum-card-tags">
+            <%- task.tags.each do |tag| -%>
+              <span class="scrum-tag-chip"><%= tag.name rescue tag.to_s %></span>
+            <%- end -%>
+          </div>
+        <%- end -%>
         <%= render(:partial => 'post_its/sprint_board/custom_fields', :formats => [:html],
                    :locals => {:project => project, :issue => task}) %>
         <%= render :partial => "post_its/sprint_board/doers_reviewers", :formats => [:html],

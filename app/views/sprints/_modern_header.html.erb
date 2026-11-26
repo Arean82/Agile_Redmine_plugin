@@ -1,0 +1,69 @@
+<div class="scrum-board-header">
+  <div class="scrum-metrics-bar">
+    <div class="scrum-metric-pill <%= @sprint.open? ? 'success' : '' %>">
+      <span><strong>Status:</strong> <%= @sprint.status.capitalize %></span>
+    </div>
+    <% if @sprint.sprint_end_date.present? %>
+      <% days_left = (@sprint.sprint_end_date - Date.today).to_i %>
+      <div class="scrum-metric-pill <%= days_left < 3 ? 'warning' : '' %>">
+        <span><strong>Days Left:</strong> <%= [days_left, 0].max %> days (<%= format_date(@sprint.sprint_end_date) %>)</span>
+      </div>
+    <% end %>
+    <div class="scrum-metric-pill">
+      <span><strong>Story Points:</strong> <%= @sprint.closed_story_points %> / <%= @sprint.story_points %> SP</span>
+    </div>
+    <div class="scrum-metric-pill">
+      <span><strong>PBIs:</strong> <%= @sprint.closed_pbis.size %> / <%= @sprint.pbis.size %></span>
+    </div>
+  </div>
+
+  <div class="scrum-filters-toolbar">
+    <input type="text" id="scrum-live-search" class="scrum-search-input" placeholder="<%= l(:label_search) %> cards..." onkeyup="scrumLiveSearch()" />
+    <button type="button" id="scrum-my-issues-btn" class="scrum-filter-btn" onclick="scrumToggleMyIssues(<%= User.current.id %>)">
+      <%= l(:label_my_tasks_only) rescue 'My Tasks' %>
+    </button>
+    <button type="button" class="scrum-filter-btn" onclick="scrumResetFilters()">
+      <%= l(:button_reset) %>
+    </button>
+  </div>
+</div>
+
+<script>
+function scrumLiveSearch() {
+  var query = document.getElementById('scrum-live-search').value.toLowerCase();
+  var cards = document.querySelectorAll('.post-it');
+  cards.forEach(function(card) {
+    if (query === '') {
+      card.style.display = '';
+    } else {
+      var text = card.textContent.toLowerCase();
+      card.style.display = text.indexOf(query) !== -1 ? '' : 'none';
+    }
+  });
+}
+
+var scrumMyIssuesActive = false;
+function scrumToggleMyIssues(userId) {
+  scrumMyIssuesActive = !scrumMyIssuesActive;
+  var btn = document.getElementById('scrum-my-issues-btn');
+  btn.classList.toggle('active', scrumMyIssuesActive);
+  
+  var cards = document.querySelectorAll('table.sprint-task, table.sprint-pbi');
+  cards.forEach(function(card) {
+    if (!scrumMyIssuesActive) {
+      card.style.display = '';
+    } else {
+      var userLink = card.querySelector('a[href*="/users/' + userId + '"]');
+      card.style.display = userLink ? '' : 'none';
+    }
+  });
+}
+
+function scrumResetFilters() {
+  document.getElementById('scrum-live-search').value = '';
+  scrumMyIssuesActive = false;
+  document.getElementById('scrum-my-issues-btn').classList.remove('active');
+  var cards = document.querySelectorAll('.post-it');
+  cards.forEach(function(card) { card.style.display = ''; });
+}
+</script>
