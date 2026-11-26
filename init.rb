@@ -34,7 +34,7 @@ Redmine::Plugin.register :scrum do
 
   project_module    :scrum do
     permission      :manage_sprints,
-                    {:sprints => [:new, :create, :edit, :update, :destroy, :edit_effort, :update_effort]},
+                    {:sprints => [:new, :create, :edit, :update, :destroy, :edit_effort, :update_effort, :spillover]},
                     :require => :member
     permission      :view_sprint_board,
                     {:sprints => [:index, :show]}
@@ -126,6 +126,8 @@ Redmine::Plugin.register :scrum do
                                  :product_burndown_extra_sprints => 3,
                                  :default_sprint_name => 'Sprint 1',
                                  :default_sprint_days => 10,
-                                 :default_sprint_shared => '1'},
+                                 :default_sprint_shared => '1',
+                                 :spillover_mode => 'manual',
+                                 :spillover_target => 'next_sprint'},
                     :partial => 'settings/scrum_settings'
 end

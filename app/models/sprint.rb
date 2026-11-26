@@ -67,6 +67,51 @@ class Sprint < ActiveRecord::Base
     pbis(options).select {|pbi| !pbi.scrum_closed?}
   end
 
+  def next_sprint
+    return nil unless project && sprint_end_date
+    project.sprints
+           .where('sprint_start_date >= ? AND id != ?', sprint_end_date, id)
+           .order('sprint_start_date ASC, name ASC')
+           .first ||
+    project.sprints
+           .where('id != ? AND status = ?', id, 'open')
+           .order('sprint_start_date ASC, name ASC')
+           .first
+  end
+
+  def spillover_target_destination
+    target_type = Scrum::Setting.spillover_target
+    if target_type == 'backlog'
+      project.product_backlog
+    else
+      next_sprint || project.product_backlog
+    end
+  end
+
+  def spillover_incomplete_issues(user = User.current)
+    target = spillover_target_destination
+    return { success: false, message: 'No target sprint or product backlog available for spillover' } unless target
+
+    issues_to_move = not_closed_pbis
+    return { success: false, message: 'No incomplete issues to spill over' } if issues_to_move.empty?
+
+    moved_count = 0
+    issues_to_move.each do |pbi|
+      pbi.init_journal(user, I18n.t(:notice_spillover_journal, :from => name, :to => target.name))
+      pbi.sprint = target
+      if pbi.save
+        moved_count += 1
+      end
+    end
+
+    {
+      success: true,
+      message: I18n.t(:notice_spillover_success, :count => moved_count, :target => target.name),
+      moved_count: moved_count,
+      target: target
+    }
+  end
+
   def story_points(options = {})
     pbis(options).collect{|pbi| pbi.story_points.to_f}.sum
   end

@@ -43,7 +43,9 @@ module Scrum
     %w(doer_color
        reviewer_color
        default_sprint_name
-       postit_size).each do |setting|
+       postit_size
+       spillover_mode
+       spillover_target).each do |setting|
       src = <<-END_SRC
       def self.#{setting}
         setting_or_default(:#{setting})

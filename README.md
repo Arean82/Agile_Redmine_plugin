@@ -20,6 +20,11 @@ Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rai
 
 ## Key Features
 
+- **Sprint Spillover (Jira-Style Rollover):**
+  - **Automated Mode:** Automatically moves incomplete/open PBIs to the next upcoming sprint or product backlog whenever a sprint is closed.
+  - **Manual Mode:** One-click action button directly on the Sprint Board allowing instant spillover of incomplete items.
+  - **Configurable Destination:** Choose whether spilled-over issues move to the **Next upcoming Sprint** or to the **Product Backlog**.
+  - Adds transparent audit trail notes to issue journals documenting the spillover.
 - **Sprint Planning & Interactive Board:**
   - Visual post-it style sprint taskboard with drag-and-drop status changes.
   - Sprints list with dates, speed, estimated vs. spent hours, and progress metrics.

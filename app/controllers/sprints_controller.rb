@@ -12,10 +12,10 @@ class SprintsController < ApplicationController
 
   before_action :find_model_object,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
-                          :stats, :sort]
+                          :stats, :sort, :spillover]
   before_action :find_project_from_association,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
-                          :stats, :sort]
+                          :stats, :sort, :spillover]
   before_action :find_project_by_project_id,
                 :only => [:index, :new, :create, :change_issue_status, :burndown_index,
                           :stats_index]
@@ -162,9 +162,20 @@ class SprintsController < ApplicationController
   end
 
   def update
+    was_open = @sprint.status == 'open'
     @sprint.safe_attributes = params[:sprint]
     if @sprint.save
-      flash[:notice] = l(:notice_successful_update)
+      # Check if automated sprint spillover is enabled and sprint was just closed
+      if was_open && @sprint.status == 'closed' && Scrum::Setting.spillover_mode == 'automatic'
+        result = @sprint.spillover_incomplete_issues(User.current)
+        if result[:success] && result[:moved_count] > 0
+          flash[:notice] = "#{l(:notice_successful_update)} #{result[:message]}"
+        else
+          flash[:notice] = l(:notice_successful_update)
+        end
+      else
+        flash[:notice] = l(:notice_successful_update)
+      end
       redirect_back_or_default settings_project_path(@project, :tab => 'sprints')
     else
       render :action => :edit
@@ -367,6 +378,16 @@ class SprintsController < ApplicationController
       end
     end
     render :body => nil
+  end
+
+  def spillover
+    result = @sprint.spillover_incomplete_issues(User.current)
+    if result[:success]
+      flash[:notice] = result[:message]
+    else
+      flash[:error] = result[:message]
+    end
+    redirect_to sprint_path(@sprint)
   end
 
   def user_stats

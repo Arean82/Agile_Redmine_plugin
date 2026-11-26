@@ -8,6 +8,10 @@
            User.current.allowed_to?(:edit_sprint_board, project) and
            sprint.open? -%>
       <%- if render_move_to_last_sprint -%>
+        <%= link_to(l(:label_spillover_button), spillover_sprint_path(sprint),
+                    :method => :post,
+                    :data => { :confirm => l(:text_are_you_sure) },
+                    :class => 'icon icon-arrow-switch') %>
         <%= link_to(l(:label_move_not_closed_pbis_to_last_sprint), move_not_closed_pbis_to_last_sprint_path(sprint),
                     :method => :post, :class => 'icon icon-sprint-board') %>
       <%- end -%>

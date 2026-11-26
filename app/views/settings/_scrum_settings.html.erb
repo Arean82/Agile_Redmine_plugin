@@ -14,6 +14,22 @@
                       Scrum::Setting.render_plugin_tips, :autofocus => 'autofocus') %>
   </p>
   <p>
+    <label><%= l(:label_setting_spillover_mode) %>:</label>
+    <%= select_tag 'settings[spillover_mode]',
+                   options_for_select([
+                     [l(:label_spillover_mode_manual), 'manual'],
+                     [l(:label_spillover_mode_automatic), 'automatic']
+                   ], Scrum::Setting.spillover_mode) %>
+  </p>
+  <p>
+    <label><%= l(:label_setting_spillover_target) %>:</label>
+    <%= select_tag 'settings[spillover_target]',
+                   options_for_select([
+                     [l(:label_spillover_target_next_sprint), 'next_sprint'],
+                     [l(:label_spillover_target_backlog), 'backlog']
+                   ], Scrum::Setting.spillover_target) %>
+  </p>
+  <p>
     <label><%= l(:label_setting_story_points_custom_field) %>:</label>
     <%- custom_fields = CustomField.where(:type => 'IssueCustomField', :field_format => ['int', 'float', 'string', 'list'])
         custom_fields = custom_fields.collect{|c| [c.name, c.id]}

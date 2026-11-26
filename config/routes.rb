@@ -17,6 +17,7 @@ resources :projects do
       get :burndown_graph
       get :stats
       post :sort
+      post :spillover
       get :show, :format => :json  
       get :user_stats, :format => :json  
       get :burndown_data, :format => :json
