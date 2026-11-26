@@ -128,6 +128,9 @@ Redmine::Plugin.register :scrum do
                                  :default_sprint_days => 10,
                                  :default_sprint_shared => '1',
                                  :spillover_mode => 'manual',
-                                 :spillover_target => 'next_sprint'},
+                                 :spillover_target => 'next_sprint',
+                                 :notify_on_sprint_completed => '0',
+                                 :monthly_report_enabled => '0',
+                                 :monthly_report_receivers => ''},
                     :partial => 'settings/scrum_settings'
 end

@@ -166,10 +166,25 @@ class SprintsController < ApplicationController
     @sprint.safe_attributes = params[:sprint]
     if @sprint.save
       # Check if automated sprint spillover is enabled and sprint was just closed
-      if was_open && @sprint.status == 'closed' && Scrum::Setting.spillover_mode == 'automatic'
-        result = @sprint.spillover_incomplete_issues(User.current)
-        if result[:success] && result[:moved_count] > 0
-          flash[:notice] = "#{l(:notice_successful_update)} #{result[:message]}"
+      if was_open && @sprint.status == 'closed'
+        if Scrum::Setting.notify_on_sprint_completed == '1'
+          recipients = @project.members.includes(:user).map(&:user).compact.select(&:mail).map(&:mail).uniq
+          if recipients.any?
+            begin
+              SprintMailer.sprint_completed(@sprint.id, recipients).deliver_later
+            rescue
+              SprintMailer.sprint_completed(@sprint.id, recipients).deliver_now rescue nil
+            end
+          end
+        end
+
+        if Scrum::Setting.spillover_mode == 'automatic'
+          result = @sprint.spillover_incomplete_issues(User.current)
+          if result[:success] && result[:moved_count] > 0
+            flash[:notice] = "#{l(:notice_successful_update)} #{result[:message]}"
+          else
+            flash[:notice] = l(:notice_successful_update)
+          end
         else
           flash[:notice] = l(:notice_successful_update)
         end

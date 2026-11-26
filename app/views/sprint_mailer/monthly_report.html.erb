@@ -1,0 +1,22 @@
+<h2>[<%= @project.name %>] <%= l(:mail_subject_monthly_sprint_report) %></h2>
+
+<p>
+  <strong><%= l(:label_project) %>:</strong> <%= link_to @project.name, project_url(@project) %><br />
+  <strong><%= l(:label_date) %>:</strong> <%= format_date(Date.today) %>
+</p>
+
+<h3><%= l(:label_recent_sprints) rescue 'Recent Sprints' %></h3>
+<ul>
+  <% (@project.sprints.limit(5) rescue []).each do |sprint| %>
+    <li>
+      <strong><%= link_to sprint.name, sprint_url(sprint) %></strong>
+      (<%= sprint.status.capitalize %>) -
+      <%= sprint.closed_story_points %> / <%= sprint.story_points %> SP
+    </li>
+  <% end %>
+</ul>
+
+<hr />
+<p style="font-size: 11px; color: #777;">
+  <%= l(:text_email_sent_by_scrum_plugin) rescue 'Sent automatically by Redmine Scrum plugin.' %>
+</p>

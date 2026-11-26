@@ -45,7 +45,10 @@ module Scrum
        default_sprint_name
        postit_size
        spillover_mode
-       spillover_target).each do |setting|
+       spillover_target
+       notify_on_sprint_completed
+       monthly_report_enabled
+       monthly_report_receivers).each do |setting|
       src = <<-END_SRC
       def self.#{setting}
         setting_or_default(:#{setting})
