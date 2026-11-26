@@ -5,8 +5,7 @@
 [![Ruby](https://img.shields.io/badge/ruby->=3.0-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
 [![License: GPL-2.0](https://img.shields.io/badge/License-GPLv2-green.svg)](license.txt)
 
-*Maintained and modernized by **Arean Narrayan** (<arean@synorastudio.in>)*  
-*Original Author: Emilio González Montaña ([Ociotec](https://redmine.ociotec.com/projects/redmine-plugin-scrum))*
+*Maintained and developed by **Arean Narrayan** (<arean@synorastudio.in>)*
 
 ---
 
@@ -132,11 +131,10 @@ Redmine Scrum provides full REST API capabilities with token (`X-Redmine-API-Key
 
 ## Authors & Maintainers
 
-- **Modernization & Maintenance:** **Arean Narrayan**  
+- **Maintainer & Developer:** **Arean Narrayan**  
   - Email: [arean@synorastudio.in](mailto:arean@synorastudio.in)  
   - GitHub: [@Arean82](https://github.com/Arean82)  
   - Repository: [https://github.com/Arean82/scrum](https://github.com/Arean82/scrum)
-- **Original Author:** Emilio González Montaña ([Ociotec](https://redmine.ociotec.com/projects/redmine-plugin-scrum))
 
 ---
 

@@ -25,7 +25,7 @@ require_dependency File.dirname(__FILE__) + '/lib/scrum/view_hooks'
 
 Redmine::Plugin.register :scrum do
   name              'Scrum Redmine plugin'
-  author            'Emilio González Montaña, Arean Narrayan'
+  author            'Arean Narrayan'
   description       'Enterprise Scrum methodology plugin for Redmine (Sprints, Product Backlog, Burndown & Velocity)'
   version           '0.24.0'
   url               'https://github.com/Arean82/scrum'
