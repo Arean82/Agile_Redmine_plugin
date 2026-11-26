@@ -102,6 +102,34 @@ Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rai
 
 ---
 
+## REST API Reference
+
+Redmine Scrum provides full REST API capabilities with token (`X-Redmine-API-Key` or `key=...`) and HTTP Basic authentication:
+
+### 1. Sprints CRUD API
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/projects/:project_id/sprints.json` | List all sprints and product backlogs in a project |
+| `GET` | `/sprints/:id.json` | Retrieve full sprint details (PBIs, story points, task hierarchy) |
+| `POST` | `/projects/:project_id/sprints.json` | Create a new sprint (`sprint[name]`, `sprint[sprint_start_date]`, `sprint[sprint_end_date]`) |
+| `PUT` | `/sprints/:id.json` | Update sprint properties (`sprint[name]`, `sprint[status]`, etc.) |
+| `DELETE` | `/sprints/:id.json` | Delete an empty sprint |
+| `POST` | `/sprints/:id/spillover.json` | Programmatically trigger sprint spillover for uncompleted items |
+
+### 2. Task & PBI Scrum Actions
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/projects/:project_id/sprints/change_issue_status.json` | Move task/PBI to new status (`task=task_123&status=2` or `issue_id=123&status=2`) |
+| `POST` | `/issues/:id/story_points.json` | Update Story Points on a PBI (`value=5`) |
+| `POST` | `/issues/:id/remaining_story_points.json` | Update Remaining Story Points on a PBI (`value=2`) |
+| `POST` | `/issues/:id/pending_effort.json` | Update Pending Effort hours on a task (`value=4.5`) |
+| `POST` | `/issues/:id/assigned_to.json` | Update Assignee on a task/PBI (`value=user_id`) |
+| `POST` | `/scrum/:sprint_id/create_pbi.json` | Create a PBI directly assigned to a sprint |
+| `POST` | `/scrum/:pbi_id/create_task.json` | Create a task under a PBI |
+| `GET` | `/issues/:id/tasks.json` | Get all task breakdown details for a PBI |
+
+---
+
 ## Authors & Maintainers
 
 - **Modernization & Maintenance:** **Arean Narrayan**  

@@ -48,24 +48,74 @@ class ScrumController < ApplicationController
   helper :scrum
   helper :timelog
 
+  accept_api_auth :change_story_points, :change_remaining_story_points,
+                  :change_pending_effort, :change_assigned_to,
+                  :create_pbi, :create_task, :pbi_tasks
+
   def change_story_points
     begin
       @issue.story_points = params[:value]
-      status = 200
-    rescue
-      status = 503
+      respond_to do |format|
+        format.html { render :body => nil, :status => 200 }
+        format.api {
+          render :json => {
+            :issue => {
+              :id => @issue.id,
+              :story_points => @issue.story_points.to_f
+            }
+          }, :status => 200
+        }
+      end
+    rescue => e
+      respond_to do |format|
+        format.html { render :body => nil, :status => 503 }
+        format.api { render_api_error(e.message, :status => 422) }
+      end
     end
-    render :body => nil, :status => status
   end
 
   def change_remaining_story_points
-    @issue.remaining_story_points = params[:value]
-    render :body => nil, :status => status
+    begin
+      @issue.remaining_story_points = params[:value]
+      respond_to do |format|
+        format.html { render :body => nil, :status => 200 }
+        format.api {
+          render :json => {
+            :issue => {
+              :id => @issue.id,
+              :remaining_story_points => @issue.remaining_story_points.to_f
+            }
+          }, :status => 200
+        }
+      end
+    rescue => e
+      respond_to do |format|
+        format.html { render :body => nil, :status => 503 }
+        format.api { render_api_error(e.message, :status => 422) }
+      end
+    end
   end
 
   def change_pending_effort
-    @issue.pending_effort = params[:value]
-    render :body => nil, :status => 200
+    begin
+      @issue.pending_effort = params[:value]
+      respond_to do |format|
+        format.html { render :body => nil, :status => 200 }
+        format.api {
+          render :json => {
+            :issue => {
+              :id => @issue.id,
+              :pending_effort => @issue.pending_effort.to_f
+            }
+          }, :status => 200
+        }
+      end
+    rescue => e
+      respond_to do |format|
+        format.html { render :body => nil, :status => 503 }
+        format.api { render_api_error(e.message, :status => 422) }
+      end
+    end
   end
 
   def change_pending_efforts
@@ -87,7 +137,23 @@ class ScrumController < ApplicationController
     @issue.init_journal(User.current)
     @issue.assigned_to = params[:value].blank? ? nil : User.find(params[:value].to_i)
     @issue.save!
-    render_task(@project, @issue, params)
+    respond_to do |format|
+      format.js { render_task(@project, @issue, params) }
+      format.api {
+        render :json => {
+          :issue => {
+            :id => @issue.id,
+            :assigned_to_id => @issue.assigned_to_id,
+            :assigned_to_name => @issue.assigned_to ? @issue.assigned_to.name : nil
+          }
+        }, :status => 200
+      }
+    end
+  rescue => e
+    respond_to do |format|
+      format.js { render :body => nil, :status => 500 }
+      format.api { render_api_error(e.message, :status => 422) }
+    end
   end
 
   def new_time_entry
@@ -150,6 +216,22 @@ class ScrumController < ApplicationController
     end
     respond_to do |format|
       format.js
+      format.api {
+        if @exception.nil? && @pbi.persisted?
+          render :json => {
+            :pbi => {
+              :id => @pbi.id,
+              :subject => @pbi.subject,
+              :tracker_id => @pbi.tracker_id,
+              :status_id => @pbi.status_id,
+              :story_points => @pbi.story_points,
+              :sprint_id => @pbi.sprint_id
+            }
+          }, :status => :created
+        else
+          render_api_error(@exception ? @exception.message : @pbi.errors.full_messages.join(', '), :status => 422)
+        end
+      }
     end
   end
 
@@ -169,6 +251,22 @@ class ScrumController < ApplicationController
     end
     respond_to do |format|
       format.js
+      format.api {
+        if @exception.nil? && @pbi.persisted?
+          render :json => {
+            :pbi => {
+              :id => @pbi.id,
+              :subject => @pbi.subject,
+              :tracker_id => @pbi.tracker_id,
+              :status_id => @pbi.status_id,
+              :story_points => @pbi.story_points,
+              :sprint_id => @pbi.sprint_id
+            }
+          }, :status => :created
+        else
+          render_api_error(@exception ? @exception.message : @pbi.errors.full_messages.join(', '), :status => 422)
+        end
+      }
     end
   end
 
@@ -280,9 +378,27 @@ class ScrumController < ApplicationController
       @task.save!
       @task.pending_effort = params[:issue][:pending_effort]
     rescue Exception => @exception
+      logger.error("Exception: #{@exception.inspect}")
     end
     respond_to do |format|
       format.js
+      format.api {
+        if @exception.nil? && @task.persisted?
+          render :json => {
+            :task => {
+              :id => @task.id,
+              :subject => @task.subject,
+              :tracker_id => @task.tracker_id,
+              :status_id => @task.status_id,
+              :parent_id => @task.parent_issue_id,
+              :estimated_hours => @task.estimated_hours,
+              :pending_effort => @task.pending_effort
+            }
+          }, :status => :created
+        else
+          render_api_error(@exception ? @exception.message : @task.errors.full_messages.join(', '), :status => 422)
+        end
+      }
     end
   end
 

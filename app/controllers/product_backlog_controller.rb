@@ -8,7 +8,7 @@
 class ProductBacklogController < ApplicationController
 
   menu_item :product_backlog
-  model_object Sprint
+  self.model_object = Sprint
 
   before_action :find_model_object,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,

@@ -8,7 +8,7 @@
 class SprintsController < ApplicationController
 
   menu_item :sprint
-  model_object Sprint
+  self.model_object = Sprint
 
   before_action :find_model_object,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
@@ -27,7 +27,7 @@ class SprintsController < ApplicationController
   before_action :calculate_stats, :only => [:show, :burndown, :stats]
   before_action :authorize
 
-  accept_api_auth :index, :show
+  accept_api_auth :index, :show, :create, :update, :destroy, :spillover, :change_issue_status, :user_stats, :burndown_data
 
   helper :custom_fields
   helper :scrum
@@ -148,10 +148,30 @@ class SprintsController < ApplicationController
         @project.product_backlogs << @sprint
         raise 'Fail to update project with product backlog' unless @project.save!
       end
-      flash[:notice] = l(:notice_successful_create)
-      redirect_back_or_default settings_project_path(@project, :tab => is_product_backlog ? 'product_backlogs' : 'sprints')
+      respond_to do |format|
+        format.html {
+          flash[:notice] = l(:notice_successful_create)
+          redirect_back_or_default settings_project_path(@project, :tab => is_product_backlog ? 'product_backlogs' : 'sprints')
+        }
+        format.api {
+          render :json => {
+            :sprint => {
+              :id => @sprint.id,
+              :name => @sprint.name,
+              :status => @sprint.status,
+              :start_date => @sprint.sprint_start_date,
+              :end_date => @sprint.sprint_end_date,
+              :shared => @sprint.shared,
+              :description => @sprint.description
+            }
+          }, :status => :created
+        }
+      end
     else
-      render :action => :new
+      respond_to do |format|
+        format.html { render :action => :new }
+        format.api { render_validation_errors(@sprint) }
+      end
     end
   rescue ActiveRecord::RecordNotFound
     render_404
@@ -166,6 +186,7 @@ class SprintsController < ApplicationController
     @sprint.safe_attributes = params[:sprint]
     if @sprint.save
       # Check if automated sprint spillover is enabled and sprint was just closed
+      notice_msg = l(:notice_successful_update)
       if was_open && @sprint.status == 'closed'
         if Scrum::Setting.notify_on_sprint_completed == '1'
           recipients = @project.members.includes(:user).map(&:user).compact.select(&:mail).map(&:mail).uniq
@@ -181,37 +202,71 @@ class SprintsController < ApplicationController
         if Scrum::Setting.spillover_mode == 'automatic'
           result = @sprint.spillover_incomplete_issues(User.current)
           if result[:success] && result[:moved_count] > 0
-            flash[:notice] = "#{l(:notice_successful_update)} #{result[:message]}"
-          else
-            flash[:notice] = l(:notice_successful_update)
+            notice_msg = "#{l(:notice_successful_update)} #{result[:message]}"
           end
-        else
-          flash[:notice] = l(:notice_successful_update)
         end
-      else
-        flash[:notice] = l(:notice_successful_update)
       end
-      redirect_back_or_default settings_project_path(@project, :tab => 'sprints')
+
+      respond_to do |format|
+        format.html {
+          flash[:notice] = notice_msg
+          redirect_back_or_default settings_project_path(@project, :tab => 'sprints')
+        }
+        format.api {
+          render :json => {
+            :sprint => {
+              :id => @sprint.id,
+              :name => @sprint.name,
+              :status => @sprint.status,
+              :start_date => @sprint.sprint_start_date,
+              :end_date => @sprint.sprint_end_date,
+              :shared => @sprint.shared,
+              :description => @sprint.description
+            },
+            :message => notice_msg
+          }, :status => :ok
+        }
+      end
     else
-      render :action => :edit
+      respond_to do |format|
+        format.html { render :action => :edit }
+        format.api { render_validation_errors(@sprint) }
+      end
     end
   end
 
   def destroy
     if @sprint.issues.any?
-      flash[:error] = l(:notice_sprint_has_issues)
+      respond_to do |format|
+        format.html {
+          flash[:error] = l(:notice_sprint_has_issues)
+          redirect_to settings_project_path(@project, :tab => 'sprints')
+        }
+        format.api { render_api_error(l(:notice_sprint_has_issues), :status => 422) }
+      end
     else
       @sprint.destroy
+      respond_to do |format|
+        format.html {
+          flash[:notice] = l(:notice_successful_delete)
+          redirect_to settings_project_path(@project, :tab => 'sprints')
+        }
+        format.api { render_api_ok }
+      end
     end
-  rescue
-    flash[:error] = l(:notice_unable_delete_sprint)
-  ensure
-    redirect_to settings_project_path(@project, :tab => 'sprints')
+  rescue => e
+    respond_to do |format|
+      format.html {
+        flash[:error] = l(:notice_unable_delete_sprint)
+        redirect_to settings_project_path(@project, :tab => 'sprints')
+      }
+      format.api { render_api_error(e.message, :status => 422) }
+    end
   end
 
   def change_issue_status
-    result = params[:task].match(/^(task|pbi)_(\d+)$/)
-    issue_id = result[2].to_i
+    result = params[:task].to_s.match(/^(task|pbi)_(\d+)$/)
+    issue_id = result ? result[2].to_i : (params[:issue_id] || params[:task_id]).to_i
     @issue = Issue.find(issue_id)
     @old_status = @issue.status
 
@@ -233,6 +288,19 @@ class SprintsController < ApplicationController
 
     respond_to do |format|
       format.js { render 'scrum/update_issue' }
+      format.api {
+        if @error_message.blank?
+          render :json => {
+            :issue => {
+              :id => @issue.id,
+              :status_id => @issue.status_id,
+              :status_name => @issue.status.name
+            }
+          }, :status => :ok
+        else
+          render_api_error(@error_message, :status => 422)
+        end
+      }
     end
   end
 
@@ -397,12 +465,31 @@ class SprintsController < ApplicationController
 
   def spillover
     result = @sprint.spillover_incomplete_issues(User.current)
-    if result[:success]
-      flash[:notice] = result[:message]
-    else
-      flash[:error] = result[:message]
+    respond_to do |format|
+      format.html {
+        if result[:success]
+          flash[:notice] = result[:message]
+        else
+          flash[:error] = result[:message]
+        end
+        redirect_to sprint_path(@sprint)
+      }
+      format.api {
+        if result[:success]
+          render :json => {
+            :success => true,
+            :message => result[:message],
+            :moved_count => result[:moved_count] || 0,
+            :target_sprint => result[:target_sprint] ? {
+              :id => result[:target_sprint].id,
+              :name => result[:target_sprint].name
+            } : nil
+          }, :status => :ok
+        else
+          render_api_error(result[:message], :status => 422)
+        end
+      }
     end
-    redirect_to sprint_path(@sprint)
   end
 
   def user_stats
