@@ -1,0 +1,100 @@
+# Redmine Scrum Plugin
+
+[![Version](https://img.shields.io/badge/version-0.24.0-green.svg)](https://github.com/Arean82/scrum/releases)
+[![Redmine](https://img.shields.io/badge/redmine->=5.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
+[![Ruby](https://img.shields.io/badge/ruby->=3.0-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
+[![License: GPL-2.0](https://img.shields.io/badge/License-GPLv2-green.svg)](license.txt)
+
+*Maintained and modernized by **Arean Narrayan** (<arean@synorastudio.in>)*  
+*Original Author: Emilio González Montaña ([Ociotec](https://redmine.ociotec.com/projects/redmine-plugin-scrum))*
+
+---
+
+## Overview
+
+The **Scrum Redmine Plugin** introduces full Scrum and Agile methodology support to Redmine projects. It allows teams to plan sprints, track product backlogs, visualize velocity, manage story points, and monitor sprint burndown charts directly inside Redmine.
+
+Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rails 7+**.
+
+---
+
+## Key Features
+
+- **Sprint Planning & Interactive Board:**
+  - Visual post-it style sprint taskboard with drag-and-drop status changes.
+  - Sprints list with dates, speed, estimated vs. spent hours, and progress metrics.
+  - Color-coded tasks by role (doer, reviewer).
+- **Product Backlog Management:**
+  - Backlog prioritization with drag-and-drop reordering.
+  - Multi-sprint planning and PBI (Product Backlog Item) sorting.
+- **Burndown & Velocity Charts:**
+  - Sprint burndown charts (hours & story points).
+  - Product backlog release planning and velocity tracking.
+- **Effort & Estimation:**
+  - Story points and remaining story points tracking.
+  - Pending effort calculations per sprint and per team member.
+- **REST API Integration:**
+  - Endpoints for managing Sprints, PBIs, and Sprint Boards programmatically.
+
+---
+
+## Requirements
+
+- **Redmine:** 5.0.0 or higher (including Redmine 6.x and 7.x)
+- **Ruby:** 3.0+
+- **Database:** PostgreSQL, MySQL, or SQLite3
+
+---
+
+## Installation
+
+1. Navigate to your Redmine plugins directory:
+   ```bash
+   cd /path/to/redmine/plugins
+   ```
+
+2. Clone this repository:
+   ```bash
+   git clone https://github.com/Arean82/scrum.git
+   ```
+
+3. Install bundle dependencies and run migrations:
+   ```bash
+   cd /path/to/redmine
+   bundle config set --local without 'development test'
+   bundle install
+   bundle exec rake redmine:plugins:migrate RAILS_ENV=production
+   ```
+
+4. Restart your Redmine application:
+   ```bash
+   touch tmp/restart.txt
+   ```
+   *(or `sudo systemctl restart redmine`)*
+
+---
+
+## Configuration
+
+1. Log in as an Administrator and go to **Administration** → **Plugins**.
+2. Click **Configure** next to **Scrum Redmine plugin**:
+   - Map trackers used for **PBIs** (e.g. Feature, User Story) and **Tasks**.
+   - Select custom fields for **Story Points**, **Remaining Story Points**, and **Blocked**.
+   - Configure sprint taskboard colors and auto-update options.
+3. Enable the **Scrum** module in your project's settings (**Project** → **Settings** → **Modules**).
+
+---
+
+## Authors & Maintainers
+
+- **Modernization & Maintenance:** **Arean Narrayan**  
+  - Email: [arean@synorastudio.in](mailto:arean@synorastudio.in)  
+  - GitHub: [@Arean82](https://github.com/Arean82)  
+  - Repository: [https://github.com/Arean82/scrum](https://github.com/Arean82/scrum)
+- **Original Author:** Emilio González Montaña ([Ociotec](https://redmine.ociotec.com/projects/redmine-plugin-scrum))
+
+---
+
+## License
+
+This plugin is distributed under the GNU General Public License v2 (GPLv2). See [license.txt](license.txt) for full details.
