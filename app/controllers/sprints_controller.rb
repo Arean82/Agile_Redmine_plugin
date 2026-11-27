@@ -287,9 +287,24 @@ class SprintsController < ApplicationController
 
     # Manage case where new status is allowed
     if new_status && @issue.new_statuses_allowed_to.include?(new_status)
-      @issue.init_journal(User.current)
-      @issue.status = new_status
-      @issue.save!
+      if new_status.is_closed? && Setting.plugin_scrum['dod_enforce'] == '1' && @issue.children.any? { |c| !c.closed? }
+        @error_message = 'Definition of Done: All child tasks must be closed first.'
+      else
+        @issue.init_journal(User.current)
+        @issue.status = new_status
+        @issue.save!
+        if Scrum::Setting.pbi_is_closed_if_tasks_are_closed && @issue.parent && @issue.parent.is_pbi? && new_status.is_closed?
+          pbi = @issue.parent
+          if pbi.children.all?(&:closed?) && (closed_id = Scrum::Setting.closed_pbi_status_id).present?
+            closed_status = IssueStatus.find_by(id: closed_id)
+            if closed_status && pbi.new_statuses_allowed_to.include?(closed_status)
+              pbi.init_journal(User.current)
+              pbi.status = closed_status
+              pbi.save
+            end
+          end
+        end
+      end
     else
       # Exception replaced by an instance variable
       # Create error message if new status not allowed

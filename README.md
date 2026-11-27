@@ -40,6 +40,8 @@ Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rai
 ### 3. Sprint Lifecycle, Spillover & Capacity
 - **Configurable Sprint Spillover:** Choose **Manual** (one-click `⤹ Spillover Incomplete Issues` button on the board) or **Automatic** (runs when a sprint is closed) targeting either the **Next Sprint** or **Product Backlog**, with full journal audit trails.
 - **Capacity & Leave Planning Warning:** Automatically compares committed estimated hours against available team effort and alerts when a sprint is over-allocated.
+- **Definition of Done (DoD) & Auto-Close PBI:** Optionally block closing a PBI until all child tasks are closed, and auto-close PBIs when their last task finishes.
+- **Scope Creep Indicator:** Automatically flags PBIs added after the sprint start date with a `Mid-Sprint` badge.
 - **On-Board Quick Add & Edit:** `+ Add Task` inline shortcuts and AJAX edit modals.
 
 ### 4. Project Management & Agile Analytics

@@ -72,6 +72,18 @@ document.addEventListener('DOMContentLoaded', function() {
                        Setting.plugin_scrum['webhook_url'], :size => 60, :placeholder => 'https://hooks.slack.com/services/...') %>
   </p>
   <p>
+    <label>Enforce Definition of Done (DoD):</label>
+    <%= hidden_field_tag('settings[dod_enforce]', 0) %>
+    <%= check_box_tag('settings[dod_enforce]', 1, Setting.plugin_scrum['dod_enforce'] == '1') %>
+    <em>Require all child tasks to be closed before closing a PBI.</em>
+  </p>
+  <p>
+    <label>Highlight Mid-Sprint Scope Creep:</label>
+    <%= hidden_field_tag('settings[show_scope_creep]', 0) %>
+    <%= check_box_tag('settings[show_scope_creep]', 1, Setting.plugin_scrum['show_scope_creep'] == '1') %>
+    <em>Flag PBIs created after the sprint start date on the board.</em>
+  </p>
+  <p>
     <label><%= l(:label_setting_story_points_custom_field) %>:</label>
     <%- custom_fields = CustomField.where(:type => 'IssueCustomField', :field_format => ['int', 'float', 'string', 'list'])
         custom_fields = custom_fields.collect{|c| [c.name, c.id]}
