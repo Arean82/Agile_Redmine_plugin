@@ -3,7 +3,8 @@
 <table id="<%= pbi_id %>"
        class="<%= pbi.post_it_css_class(:rotate => true,
                                         :scale => true,
-                                        :draggable => true) %>">
+                                        :draggable => true) %>"
+       data-priority-id="<%= pbi.priority_id %>">
   <tr>
     <td class="content" colspan="3">
       <%- if User.current.allowed_to?(:edit_sprint_board, project) and

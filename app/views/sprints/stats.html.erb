@@ -176,3 +176,35 @@
 <%- end -%>
 
 <%= render :partial => 'common/scrum_footer' %>
+
+<h3 align="center">Sprint Velocity &amp; Cycle Time</h3>
+<div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
+  <%-
+    recent_sprints = @project.sprints.order(:sprint_start_date => :asc).last(6)
+    max_sp = recent_sprints.map { |s| s.story_points.to_f }.max || 1.0
+    max_sp = 1.0 if max_sp <= 0
+    closed_issues = @sprint.issues.select { |i| i.closed? && i.closed_on.present? }
+    avg_cycle_days = if closed_issues.any?
+                       (closed_issues.sum { |i| ((i.closed_on.to_time - i.created_on.to_time) / 86400.0) } / closed_issues.size).round(1)
+                     else
+                       0.0
+                     end
+  -%>
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 12px;">
+    <div><strong>Velocity (Story Points Completed per Sprint)</strong></div>
+    <div class="scrum-metric-pill">
+      <span><strong>Avg Cycle Time (Current Sprint):</strong> <%= avg_cycle_days %> days (<%= closed_issues.size %> closed)</span>
+    </div>
+  </div>
+  <div style="display: flex; align-items: flex-end; gap: 16px; height: 140px; padding-top: 20px; border-bottom: 1px solid #cbd5e1;">
+    <%- recent_sprints.each do |sp| -%>
+      <%- completed_sp = sp.closed_story_points.to_f -%>
+      <%- pct = ((completed_sp / max_sp) * 100).round(0) -%>
+      <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%;">
+        <span style="font-size: 11px; font-weight: 600; color: #334155; margin-bottom: 4px;"><%= completed_sp.round(1) %> SP</span>
+        <div style="width: 60%; max-width: 48px; height: <%= [pct, 4].max %>%; background: <%= sp.id == @sprint.id ? '#3b82f6' : '#94a3b8' %>; border-radius: 4px 4px 0 0;"></div>
+        <span style="font-size: 11px; color: #475569; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;" title="<%= sp.name %>"><%= sp.name %></span>
+      </div>
+    <%- end -%>
+  </div>
+</div>

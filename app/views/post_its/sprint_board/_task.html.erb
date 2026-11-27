@@ -3,7 +3,8 @@
        class="<%= task.post_it_css_class(:rotate => true,
                                          :scale => true,
                                          :draggable => true) %>"
-       old-status="<%= task.status.id %>">
+       old-status="<%= task.status.id %>"
+       data-priority-id="<%= task.priority_id %>">
   <tr>
     <td class="content" colspan="3">
       <div class="content">

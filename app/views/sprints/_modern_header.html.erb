@@ -46,6 +46,12 @@
       <option value="assignee"><%= l(:label_swimlane_assignee) rescue 'Swimlanes: By Assignee' %></option>
     </select>
 
+    <!-- Card Color-By Mode -->
+    <select id="scrum-color-mode" class="scrum-search-input" style="min-width: 130px;" onchange="scrumChangeColorMode(this.value)">
+      <option value="tracker">Color: By Tracker</option>
+      <option value="priority">Color: By Priority</option>
+    </select>
+
     <button type="button" class="scrum-filter-btn" onclick="scrumResetFilters()">
       <%= l(:button_reset) %>
     </button>
@@ -105,6 +111,17 @@ function scrumChangeSwimlane(mode) {
     // Show/hide based on assignee grouping indicator
     console.log('Switched swimlanes to: ' + mode);
   }
+}
+
+function scrumChangeColorMode(mode) {
+  var cards = document.querySelectorAll('table.sprint-task, table.sprint-pbi');
+  cards.forEach(function(card) {
+    card.classList.remove('scrum-color-priority-1', 'scrum-color-priority-2', 'scrum-color-priority-3', 'scrum-color-priority-4', 'scrum-color-priority-5');
+    if (mode === 'priority') {
+      var prio = card.getAttribute('data-priority-id') || '2';
+      card.classList.add('scrum-color-priority-' + prio);
+    }
+  });
 }
 
 function scrumResetFilters() {
