@@ -2,7 +2,7 @@
   <div class="<%= css_class %>">
 
     <%= avatar(user, :size => '14') %>
-    <%- if user.respond_to?('has_alias?') and user.has_alias? -%>
+    <%- if user.respond_to?('has_alias?') and user.has_alias? and user.alias.present? -%>
       <%= link_to(user.alias, user_url(user), :class => user.css_classes) %>
     <%- else -%>
       <%= link_to_user(user) %>

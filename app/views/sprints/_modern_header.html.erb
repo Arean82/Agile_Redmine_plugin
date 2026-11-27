@@ -49,6 +49,14 @@
     <button type="button" class="scrum-filter-btn" onclick="scrumResetFilters()">
       <%= l(:button_reset) %>
     </button>
+
+    <%- if User.current.allowed_to?(:edit_issues, @project) && User.current.allowed_to?(:edit_sprint_board, @project) && @sprint.open? -%>
+      <%= link_to "⤹ #{l(:label_spillover_button)}", spillover_sprint_path(@sprint),
+                  :method => :post,
+                  :data => { :confirm => l(:text_are_you_sure) },
+                  :class => "scrum-filter-btn",
+                  :style => "background: #fff1f2; color: #be123c; border-color: #fecdd3; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center;" %>
+    <%- end -%>
   </div>
 </div>
 

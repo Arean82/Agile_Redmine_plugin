@@ -262,7 +262,7 @@ class Sprint < ActiveRecord::Base
 
   def sps_by_pbi_creation_date
     return sps_by_pbi_field(:created_on, :to_date, :created_on, :to_date, self.sprint_start_date,
-                            l(:label_date_previous_to, :date => self.sprint_start_date))
+                            I18n.t(:label_date_previous_to, :date => self.sprint_start_date))
   end
 
   def self.fields_for_order_statement(table = nil)

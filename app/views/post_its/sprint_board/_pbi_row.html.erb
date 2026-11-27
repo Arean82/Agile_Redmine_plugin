@@ -13,7 +13,7 @@
                              :read_only => false} %>
       <%- if User.current.allowed_to?(:add_issues, project) && sprint_board_id.present? -%>
         <div class="scrum-quick-add">
-          <%- task_trackers = Tracker.task_trackers(project) -%>
+          <%- task_trackers = Tracker.task_trackers -%>
           <%- if task_trackers.any? -%>
             <%= link_to "+ #{l(:button_add)} #{task_trackers.first.name}",
                         new_task_path(pbi, task_trackers.first),

@@ -30,8 +30,12 @@ module Scrum
           Scrum::Setting.task_tracker_ids
         end
 
-        def self.task_trackers
-          Tracker.where(:id => task_trackers_ids)
+        def self.task_trackers(project = nil)
+          if project
+            project.trackers.where(:id => task_trackers_ids)
+          else
+            Tracker.where(:id => task_trackers_ids)
+          end
         end
 
         def is_task?

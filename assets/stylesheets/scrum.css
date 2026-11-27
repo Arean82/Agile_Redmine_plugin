@@ -833,3 +833,44 @@ table.scrum-stats-chart-table {
   line-height: 1.4;
   border: 1px solid var(--oc-gray-3, #cbd5e1);
 }
+
+/* Fix Redmine 7 / Additionals SVG & Contextual Menu Overlap */
+.contextual.scrum-menu {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  float: right;
+}
+
+.contextual.scrum-menu a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  position: static !important;
+  margin-left: 0.5em;
+  text-decoration: none;
+}
+
+/* Ensure all Scrum .icon elements have proper spacing and no repeating background */
+.icon-blocked,
+.icon-burndown,
+.icon-sprint-board,
+.icon-sprint-end,
+.icon-sprint-start,
+.icon-product-backlog,
+.icon-release-plan,
+.icon-move-top,
+.icon-move-bottom,
+.icon-fullscreen,
+.icon-normal-screen,
+.icon-major-deviation,
+.icon-minor-deviation,
+.icon-below-deviation,
+.icon-log-time,
+.icon-vertical-drag-and-drop {
+  background-position: left center !important;
+  background-repeat: no-repeat !important;
+  padding-left: 20px !important;
+}
+

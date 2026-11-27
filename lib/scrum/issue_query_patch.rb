@@ -10,30 +10,41 @@ require_dependency 'issue_query'
 module Scrum
   module IssueQueryPatch
     def self.included(base)
+      base.prepend(InstanceMethods)
       base.class_eval do
-
         self.available_columns << QueryColumn.new(:sprint,
                                                   :sortable => lambda {Sprint.fields_for_order_statement},
                                                   :groupable => true)
         self.available_columns << QueryColumn.new(:position,
                                                   :sortable => "#{Issue.table_name}.position")
+      end
+    end
 
-        alias_method :initialize_available_filters_without_scrum, :initialize_available_filters
-        def initialize_available_filters
-          filters = initialize_available_filters_without_scrum
-          if project
-            sprints = project.sprints_and_product_backlogs
-            if sprints.any?
-              add_available_filter 'sprint_id',
-                                   :type => :list_optional,
-                                   :values => sprints.sort.collect{|s| [s.name, s.id.to_s]}
-              add_available_filter 'position',
-                                   :type => :integer
-              add_associations_custom_fields_filters :sprint
-            end
+    module InstanceMethods
+      def initialize_available_filters
+        filters = super
+        if project
+          sprints = project.sprints_and_product_backlogs
+          if sprints.any?
+            add_available_filter 'sprint_id',
+                                 :type => :list_optional,
+                                 :values => sprints.sort.collect{|s| [s.name, s.id.to_s]}
+            add_available_filter 'position',
+                                 :type => :integer
+            add_associations_custom_fields_filters :sprint
           end
-          filters
         end
+        filters
+      end
+    end
+
+  end
+end
+
+module Scrum
+  module IssueQueryPatchLegacy
+    def self.included(base)
+      base.class_eval do
 
         alias_method :issues_without_scrum, :issues
         def issues(options = {})
