@@ -1,0 +1,35 @@
+<%= render :partial => 'common/scrum_sprint_menu' %>
+
+<h2>Release &amp; Sprint Roadmap Timeline — <%= @project.name %></h2>
+
+<%-
+  all_dates = (@sprints.map(&:sprint_start_date) + @sprints.map(&:sprint_end_date)).compact
+  min_date = all_dates.min || Date.today
+  max_date = all_dates.max || (Date.today + 30)
+  total_days = [(max_date - min_date).to_i, 1].max
+-%>
+
+<div class="box" style="border-radius: 8px; background: #fff; border: 1px solid #e2e8f0; padding: 16px;">
+  <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748b; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
+    <span><strong>Timeline Start:</strong> <%= format_date(min_date) %></span>
+    <span><strong>Timeline End:</strong> <%= format_date(max_date) %></span>
+  </div>
+
+  <%- @sprints.each do |sp| -%>
+    <%-
+      left_pct = sp.sprint_start_date ? (((sp.sprint_start_date - min_date).to_f / total_days) * 100).round(1) : 0
+      span_days = (sp.sprint_start_date && sp.sprint_end_date) ? [(sp.sprint_end_date - sp.sprint_start_date).to_i, 1].max : 7
+      width_pct = [((span_days.to_f / total_days) * 100).round(1), 4].max
+      bar_color = sp.status == 'closed' ? '#94a3b8' : (sp.id == @sprint.id ? '#3b82f6' : '#10b981')
+    -%>
+    <div style="margin-bottom: 12px;">
+      <div style="font-size: 12px; font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between;">
+        <span><%= link_to sp.name, sprint_path(sp) %> (<%= sp.status %>)</span>
+        <span style="color: #64748b;"><%= format_date(sp.sprint_start_date) %> &rarr; <%= format_date(sp.sprint_end_date) %> | <%= sp.closed_story_points.to_f %> / <%= sp.story_points.to_f %> SP</span>
+      </div>
+      <div style="position: relative; height: 20px; background: #f1f5f9; border-radius: 4px; overflow: hidden;">
+        <div style="position: absolute; left: <%= left_pct %>%; width: <%= [width_pct, 100 - left_pct].min %>%; height: 100%; background: <%= bar_color %>; border-radius: 4px;"></div>
+      </div>
+    </div>
+  <%- end -%>
+</div>

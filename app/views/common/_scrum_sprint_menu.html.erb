@@ -19,6 +19,11 @@
                 @sprint ? stats_sprint_path(@sprint) : stats_index_project_sprints_path(@project),
                 :class => 'icon icon-stats') %>
   <%- end -%>
+  <%- if @sprint && User.current.allowed_to?(:view_sprint_board, @project) -%>
+    <%= link_to('Retrospective', retrospective_sprint_path(@sprint), :class => 'icon icon-comment') %>
+    <%= link_to('Epics', epics_sprint_path(@sprint), :class => 'icon icon-folder') %>
+    <%= link_to('Roadmap', roadmap_sprint_path(@sprint), :class => 'icon icon-calendar') %>
+  <%- end -%>
   <%- if User.current.allowed_to?(:manage_sprints, @project) and @sprint -%>
     <%= link_to('', new_project_sprint_path(@project, :back_url => url_for(params.permit!)),
                 :class => 'icon icon-add', :title => l(:button_add)) %>

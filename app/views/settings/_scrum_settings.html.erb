@@ -67,6 +67,11 @@ document.addEventListener('DOMContentLoaded', function() {
                        Scrum::Setting.monthly_report_receivers, :size => 60) %>
   </p>
   <p>
+    <label>Slack / Webhook URL (Sprint events):</label>
+    <%= text_field_tag('settings[webhook_url]',
+                       Setting.plugin_scrum['webhook_url'], :size => 60, :placeholder => 'https://hooks.slack.com/services/...') %>
+  </p>
+  <p>
     <label><%= l(:label_setting_story_points_custom_field) %>:</label>
     <%- custom_fields = CustomField.where(:type => 'IssueCustomField', :field_format => ['int', 'float', 'string', 'list'])
         custom_fields = custom_fields.collect{|c| [c.name, c.id]}

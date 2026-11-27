@@ -16,6 +16,10 @@ resources :projects do
       get :burndown
       get :burndown_graph
       get :stats
+      get :retrospective
+      post :save_retrospective
+      get :roadmap
+      get :epics
       post :sort
       post :spillover
       get :show, :format => :json  

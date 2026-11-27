@@ -12,10 +12,10 @@ class SprintsController < ApplicationController
 
   before_action :find_model_object,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
-                          :stats, :sort, :spillover]
+                          :stats, :sort, :spillover, :retrospective, :save_retrospective, :roadmap, :epics]
   before_action :find_project_from_association,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
-                          :stats, :sort, :spillover]
+                          :stats, :sort, :spillover, :retrospective, :save_retrospective, :roadmap, :epics]
   before_action :find_project_by_project_id,
                 :only => [:index, :new, :create, :change_issue_status, :burndown_index,
                           :stats_index]
@@ -188,6 +188,18 @@ class SprintsController < ApplicationController
       # Check if automated sprint spillover is enabled and sprint was just closed
       notice_msg = l(:notice_successful_update)
       if was_open && @sprint.status == 'closed'
+        webhook_url = Setting.plugin_scrum['webhook_url'].to_s.strip
+        if webhook_url.present?
+          Thread.new do
+            begin
+              require 'net/http'
+              require 'uri'
+              uri = URI.parse(webhook_url)
+              Net::HTTP.post(uri, { text: "Sprint *#{@sprint.name}* in *#{@project.name}* was closed!" }.to_json, 'Content-Type' => 'application/json')
+            rescue
+            end
+          end
+        end
         if Scrum::Setting.notify_on_sprint_completed == '1'
           recipients = @project.members.includes(:user).map(&:user).compact.select(&:mail).map(&:mail).uniq
           if recipients.any?
@@ -461,6 +473,34 @@ class SprintsController < ApplicationController
       end
     end
     render :body => nil
+  end
+
+  def retrospective
+    @retro_data = Setting.plugin_scrum["retro_sprint_#{@sprint.id}"] || {}
+  end
+
+  def save_retrospective
+    s = Setting.plugin_scrum || {}
+    s["retro_sprint_#{@sprint.id}"] = {
+      'went_well' => params[:went_well].to_s,
+      'didnt_go_well' => params[:didnt_go_well].to_s,
+      'action_items' => params[:action_items].to_s,
+      'updated_by' => User.current.name,
+      'updated_at' => Time.now.strftime('%Y-%m-%d %H:%M')
+    }
+    Setting.plugin_scrum = s
+    flash[:notice] = l(:notice_successful_update)
+    redirect_to retrospective_sprint_path(@sprint)
+  end
+
+  def epics
+    @pbis = @sprint.pbis.includes(:children, :fixed_version, :status, :assigned_to)
+    @epics = @pbis.group_by(&:fixed_version)
+  end
+
+  def roadmap
+    @sprints = @project.sprints.order(:sprint_start_date => :asc)
+    @versions = @project.versions.order(:effective_date => :asc)
   end
 
   def spillover

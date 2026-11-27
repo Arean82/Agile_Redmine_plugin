@@ -20,6 +20,15 @@
     <div class="scrum-metric-pill">
       <span><strong>PBIs:</strong> <%= @sprint.closed_pbis.size %> / <%= @sprint.pbis.size %></span>
     </div>
+    <%-
+      committed_hours = @sprint.issues.sum { |i| i.estimated_hours.to_f }
+      team_capacity = @sprint.efforts.sum(:effort).to_f
+      if team_capacity > 0 && committed_hours > team_capacity
+    -%>
+      <div class="scrum-metric-pill" style="background: #fef2f2; border-color: #fecaca; color: #991b1b;">
+        <span><strong>Capacity Warning:</strong> <%= committed_hours.round(1) %>h committed &gt; <%= team_capacity.round(1) %>h available</span>
+      </div>
+    <%- end -%>
   </div>
 
   <div class="scrum-filters-toolbar">
