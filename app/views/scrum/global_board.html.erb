@@ -1,0 +1,90 @@
+<h2>Global Scrum Board (All Active Sprints)</h2>
+
+<div class="scrum-modern-header">
+  <div class="scrum-filters-toolbar">
+    <input type="text" id="global-scrum-search" class="scrum-search-input" placeholder="Search across all projects..." onkeyup="filterGlobalBoard()" />
+    <select id="global-project-filter" class="scrum-search-input" onchange="filterGlobalBoard()">
+      <option value="">All Projects</option>
+      <%- @sprints.map(&:project).uniq.each do |proj| -%>
+        <option value="<%= proj.id %>"><%= proj.name %></option>
+      <%- end -%>
+    </select>
+    <button type="button" class="scrum-filter-btn" onclick="saveGlobalPreset()">Save View Preset</button>
+    <button type="button" class="scrum-filter-btn" onclick="loadGlobalPreset()">Load Saved View</button>
+    <button type="button" class="scrum-filter-btn" onclick="resetGlobalBoard()">Reset</button>
+  </div>
+</div>
+
+<%- if @sprints.empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <%- @sprints.each do |sprint| -%>
+    <div class="box global-sprint-group" data-project-id="<%= sprint.project_id %>" style="margin-bottom: 18px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0; padding: 14px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3 style="margin: 0;">
+          <%= link_to sprint.project.name, project_path(sprint.project) %> &raquo;
+          <%= link_to sprint.name, sprint_path(sprint) %>
+        </h3>
+        <span class="scrum-metric-pill">
+          <strong><%= sprint.sprint_start_date %> &rarr; <%= sprint.sprint_end_date %></strong> |
+          PBIs: <%= sprint.closed_pbis.size %> / <%= sprint.pbis.size %>
+        </span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+        <%- @task_statuses.each do |status| -%>
+          <%- issues = sprint.issues.select { |i| i.status_id == status.id } -%>
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px;">
+            <div style="font-weight: 600; font-size: 12px; color: #334155; margin-bottom: 6px; display: flex; justify-content: space-between;">
+              <span><%= status.name %></span>
+              <span><%= issues.size %></span>
+            </div>
+            <%- issues.each do |issue| -%>
+              <div class="global-board-card" style="background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px;">
+                <div><%= link_to "##{issue.id} #{issue.subject}", issue_path(issue) %></div>
+                <%- if issue.assigned_to -%>
+                  <div style="font-size: 11px; color: #64748b; margin-top: 2px;"><%= issue.assigned_to.name %></div>
+                <%- end -%>
+              </div>
+            <%- end -%>
+          </div>
+        <%- end -%>
+      </div>
+    </div>
+  <%- end -%>
+<%- end -%>
+
+<script>
+function filterGlobalBoard() {
+  var q = document.getElementById('global-scrum-search').value.toLowerCase();
+  var projId = document.getElementById('global-project-filter').value;
+  document.querySelectorAll('.global-sprint-group').forEach(function(group) {
+    var matchProj = !projId || group.getAttribute('data-project-id') === projId;
+    group.style.display = matchProj ? '' : 'none';
+    if (matchProj) {
+      group.querySelectorAll('.global-board-card').forEach(function(card) {
+        card.style.display = (!q || card.textContent.toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+      });
+    }
+  });
+}
+function saveGlobalPreset() {
+  localStorage.setItem('scrum_global_preset', JSON.stringify({
+    q: document.getElementById('global-scrum-search').value,
+    projId: document.getElementById('global-project-filter').value
+  }));
+  alert('Board view preset saved!');
+}
+function loadGlobalPreset() {
+  var raw = localStorage.getItem('scrum_global_preset');
+  if (!raw) return;
+  var data = JSON.parse(raw);
+  document.getElementById('global-scrum-search').value = data.q || '';
+  document.getElementById('global-project-filter').value = data.projId || '';
+  filterGlobalBoard();
+}
+function resetGlobalBoard() {
+  document.getElementById('global-scrum-search').value = '';
+  document.getElementById('global-project-filter').value = '';
+  filterGlobalBoard();
+}
+</script>

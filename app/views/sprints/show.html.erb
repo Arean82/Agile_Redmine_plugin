@@ -15,12 +15,33 @@
 <%= render :layout => 'common/fullscreen_content' do %>
   <table class="sprint-board">
     <thead class="sprint-board">
+      <%-
+        task_statuses = IssueStatus.task_statuses
+        grouped_headers = []
+        task_statuses.each do |st|
+          prefix = st.name.include?(':') ? st.name.split(':', 2).first.strip : nil
+          if grouped_headers.any? && prefix && grouped_headers.last[:prefix] == prefix
+            grouped_headers.last[:colspan] += 1
+          else
+            grouped_headers << { :prefix => prefix, :label => (prefix || st.name), :colspan => 1 }
+          end
+        end
+        has_subcolumns = grouped_headers.any? { |g| g[:colspan] > 1 }
+      -%>
+      <%- if has_subcolumns -%>
+        <tr class="sprint-board">
+          <th></th>
+          <th class="sprint-board pbi-column"></th>
+          <%- grouped_headers.each do |g| -%>
+            <th class="sprint-board" colspan="<%= g[:colspan] %>" style="text-align: center; background: #e2e8f0;"><%= g[:label] %></th>
+          <%- end -%>
+        </tr>
+      <%- end -%>
       <tr class="sprint-board">
         <th></th>
         <th class="sprint-board pbi-column"><%= l(:label_pbi_plural) %></th>
-        <%- task_statuses = IssueStatus.task_statuses
-            task_statuses.each do |status| -%>
-          <th class="sprint-board"><%= status.name %></th>
+        <%- task_statuses.each do |status| -%>
+          <th class="sprint-board"><%= status.name.include?(':') ? status.name.split(':', 2).last.strip : status.name %></th>
         <%- end -%>
       </tr>
     </thead>

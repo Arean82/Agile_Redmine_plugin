@@ -31,7 +31,8 @@ class ScrumController < ApplicationController
                             :move_to_last_sprint,
                             :move_not_closed_pbis_to_last_sprint,
                             :move_to_product_backlog,
-                            :new_time_entry, :create_time_entry]
+                            :new_time_entry, :create_time_entry,
+                            :global_board]
   before_action :authorize_add_issues,
                 :only => [:new_pbi, :create_pbi, :new_task, :create_task]
   before_action :authorize_edit_issues,
@@ -51,6 +52,14 @@ class ScrumController < ApplicationController
   accept_api_auth :change_story_points, :change_remaining_story_points,
                   :change_pending_effort, :change_assigned_to,
                   :create_pbi, :create_task, :pbi_tasks
+
+  def global_board
+    @sprints = Sprint.joins(:project)
+                     .where(projects: { status: Project::STATUS_ACTIVE })
+                     .where(is_product_backlog: false, status: 'open')
+                     .select { |s| User.current.allowed_to?(:view_sprint_board, s.project) }
+    @task_statuses = IssueStatus.task_statuses
+  end
 
   def change_story_points
     begin

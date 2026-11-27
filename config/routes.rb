@@ -54,6 +54,8 @@ resources :projects do
   get "issues/:id/tasks.json", :controller => :scrum, :action => :pbi_tasks, :format => :json      
 end
 
+get "scrum/board", :controller => :scrum, :action => :global_board, :as => :scrum_global_board
+
 post "issues/:id/story_points",
      :controller => :scrum, :action => :change_story_points,
      :as => :change_story_points

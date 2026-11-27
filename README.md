@@ -126,6 +126,8 @@ Redmine Scrum provides full REST API capabilities with token (`X-Redmine-API-Key
 | `POST` | `/scrum/:sprint_id/create_pbi.json` | Create a PBI directly assigned to a sprint |
 | `POST` | `/scrum/:pbi_id/create_task.json` | Create a task under a PBI |
 | `GET` | `/issues/:id/tasks.json` | Get all task breakdown details for a PBI |
+| `GET` | `/sprints/:id/user_stats.json` | Get per-user effort & task completion stats for a sprint |
+| `GET` | `/sprints/:id/burndown_data.json` | Get sprint burndown chart data series in JSON |
 
 ---
 

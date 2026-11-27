@@ -208,3 +208,26 @@
     <%- end -%>
   </div>
 </div>
+
+<h3 align="center">Cumulative Flow (Issues by Status)</h3>
+<div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
+  <%-
+    status_counts = @sprint.issues.group_by(&:status).transform_values(&:size)
+    total_sprint_issues = [@sprint.issues.size, 1].max
+    cfd_colors = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#64748b', '#ef4444']
+  -%>
+  <div style="display: flex; height: 28px; border-radius: 6px; overflow: hidden; margin-bottom: 12px; background: #f1f5f9;">
+    <%- status_counts.each_with_index do |(st, cnt), idx| -%>
+      <%- width_pct = ((cnt.to_f / total_sprint_issues) * 100).round(1) -%>
+      <div style="width: <%= width_pct %>%; background: <%= cfd_colors[idx % cfd_colors.size] %>;" title="<%= st ? st.name : 'Unknown' %>: <%= cnt %> (<%= width_pct %>%)"></div>
+    <%- end -%>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px;">
+    <%- status_counts.each_with_index do |(st, cnt), idx| -%>
+      <span style="display: inline-flex; align-items: center; gap: 6px;">
+        <span style="width: 10px; height: 10px; border-radius: 2px; background: <%= cfd_colors[idx % cfd_colors.size] %>;"></span>
+        <strong><%= st ? st.name : 'Unknown' %>:</strong> <%= cnt %>
+      </span>
+    <%- end -%>
+  </div>
+</div>
