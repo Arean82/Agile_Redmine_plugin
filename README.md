@@ -11,7 +11,7 @@
 
 ## Overview
 
-The **Scrum Redmine Plugin** introduces full Scrum and Agile methodology support to Redmine projects. It allows teams to plan sprints, track product backlogs, visualize velocity, manage story points, and monitor sprint burndown charts directly inside Redmine.
+The **Redmine Scrum Plugin** is a modern, full-featured Agile & Scrum project management suite for Redmine. It transforms Redmine projects into responsive, real-time Agile workspaces with sprint boards, backlog planning, automated sprint spillover, capacity warnings, retrospectives, roadmaps, executive analytics, and a complete REST API.
 
 Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rails 7+**.
 
@@ -19,85 +19,60 @@ Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rai
 
 ## Key Features
 
-- **Sprint Spillover (Jira-Style Rollover):**
-  - **Automated Mode:** Automatically moves incomplete/open PBIs to the next upcoming sprint or product backlog whenever a sprint is closed.
-  - **Manual Mode:** One-click action button directly on the Sprint Board allowing instant spillover of incomplete items.
-  - **Configurable Destination:** Choose whether spilled-over issues move to the **Next upcoming Sprint** or to the **Product Backlog**.
-  - Adds transparent audit trail notes to issue journals documenting the spillover.
-- **Modern Agile Board & Card UI:**
-  - Modern card design with rounded corners, subtle elevation shadows, and clean hover transitions (eliminating 2010 harsh drop shadows and janky 1.14x scaling).
-  - Modern column borders and clean flexbox layout headers.
-- **Sprint Header Metrics Bar:**
-  - Live progress pills at the top of the board: Status, Days Left countdown, Story Points completion ratio, and PBIs count.
-- **Instant Client-Side Filtering & Search:**
-  - **Live Search bar:** Instant card search by keyword as you type.
-  - **"My Tasks" filter button:** Toggle to view only tickets assigned to you with one click.
-- **Card Tag Chips:**
-  - Automatically displays tags on cards as clean visual badges with support for tag plugins.
-- **Quick Task Addition:**
-  - Instant `+ Add Task` shortcut under each PBI column row.
-- **Sprint Planning & Interactive Board:**
-  - Visual post-it style sprint taskboard with drag-and-drop status changes.
-  - Sprints list with dates, speed, estimated vs. spent hours, and progress metrics.
-  - Color-coded tasks by role (doer, reviewer).
-- **Product Backlog Management:**
-  - Backlog prioritization with drag-and-drop reordering.
-  - Multi-sprint planning and PBI (Product Backlog Item) sorting.
-- **Burndown & Velocity Charts:**
-  - Sprint burndown charts (hours & story points).
-  - Product backlog release planning and velocity tracking.
-- **Effort & Estimation:**
-  - Story points and remaining story points tracking.
-  - Pending effort calculations per sprint and per team member.
-- **REST API Integration:**
-  - Endpoints for managing Sprints, PBIs, and Sprint Boards programmatically.
+### 1. Modern Sprint Board & Global Board
+- **Trello/Jira-Style Card UI:** Clean rounded cards, soft elevation shadows, color-coded tag chips, and smooth hover micro-interactions.
+- **Workflow-Aware Drag & Drop:** Dragging any task highlights workflow-allowed status columns in **green** and blocked columns with **red stripes**.
+- **Collapsible Columns & Sub-Columns:** Click any column header to collapse/expand it; statuses sharing a `Prefix: Name` format (e.g., `Dev: Review`, `Dev: Test`) automatically group under a merged parent header.
+- **WIP Limit Warnings:** Live card counters per column with automatic amber/red alerts when a column exceeds its Work-In-Progress limit.
+- **Global Cross-Project Board (`/scrum/board`):** View all active sprints across every project in one unified view, with **Save / Load View Presets**.
 
----
+### 2. Instant Filtering, Swimlanes & Shortcuts
+- **Live Search & Quick Filters:** Real-time card search, **Assignee** dropdown, **My Tasks** toggle, and **Due Date** filters (**Overdue**, **Today**, **This Week**).
+- **Dynamic Swimlanes:** Group board rows by **PBI**, **Assignee**, **Tracker**, or **Priority**.
+- **Card Color-By Mode:** Color-code cards by **Tracker**, **Priority**, or **Project**.
+- **Compact Card View:** Toggle between full and compact card layouts.
+- **Keyboard Shortcuts:**
+  - `o` — Toggle **My Tasks**
+  - `e` — Reset all filters
+  - `s` — Switch to **Compact** card view
+  - `n` — Switch to **Normal** card view
 
-## Requirements
+### 3. Sprint Lifecycle, Spillover & Capacity
+- **Configurable Sprint Spillover:** Choose **Manual** (one-click `⤹ Spillover Incomplete Issues` button on the board) or **Automatic** (runs when a sprint is closed) targeting either the **Next Sprint** or **Product Backlog**, with full journal audit trails.
+- **Capacity & Leave Planning Warning:** Automatically compares committed estimated hours against available team effort and alerts when a sprint is over-allocated.
+- **On-Board Quick Add & Edit:** `+ Add Task` inline shortcuts and AJAX edit modals.
 
-- **Redmine:** 5.0.0 or higher (including Redmine 6.x and 7.x)
-- **Ruby:** 3.0+
-- **Database:** PostgreSQL, MySQL, or SQLite3
+### 4. Project Management & Agile Analytics
+- **Sprint Retrospective (`/sprints/:id/retrospective`):** Structured 3-column board (*What Went Well*, *What Didn't Go Well*, *Action Items*).
+- **Epic → PBI → Task Rollup (`/sprints/:id/epics`):** 3-level hierarchy view grouped by Target Version/Epic with Story Point progress bars.
+- **Release & Sprint Roadmap (`/sprints/:id/roadmap`):** Visual timeline of project sprints and schedules.
+- **Charts & Metrics (`/sprints/:id/stats`):**
+  - **Sprint Burndown** (Hours & Story Points)
+  - **Sprint Burnup** (Completed vs. Total Scope SPs)
+  - **Cumulative Flow Diagram (CFD)**
+  - **Velocity** (Last 6 sprints)
+  - **Lead Time & Cycle Time**
+
+### 5. Notifications & Webhooks
+- **Email Reports:** Automated Sprint Completion summaries and Monthly Sprint Reports (`SprintMailer`).
+- **Slack / Webhook Integration:** Configure a webhook URL in plugin settings to receive automated JSON notifications when sprints close.
 
 ---
 
 ## Installation
 
-1. Navigate to your Redmine plugins directory:
+1. Clone the repository into your Redmine `plugins/` directory:
    ```bash
    cd /path/to/redmine/plugins
-   ```
-
-2. Clone this repository:
-   ```bash
    git clone https://github.com/Arean82/scrum.git
    ```
-
-3. Install bundle dependencies and run migrations:
+2. Run plugin database migrations:
    ```bash
    cd /path/to/redmine
-   bundle config set --local without 'development test'
-   bundle install
    bundle exec rake redmine:plugins:migrate RAILS_ENV=production
    ```
-
-4. Restart your Redmine application:
-   ```bash
-   touch tmp/restart.txt
-   ```
-   *(or `sudo systemctl restart redmine`)*
-
----
-
-## Configuration
-
-1. Log in as an Administrator and go to **Administration** → **Plugins**.
-2. Click **Configure** next to **Scrum Redmine plugin**:
-   - Map trackers used for **PBIs** (e.g. Feature, User Story) and **Tasks**.
-   - Select custom fields for **Story Points**, **Remaining Story Points**, and **Blocked**.
-   - Configure sprint taskboard colors and auto-update options.
-3. Enable the **Scrum** module in your project's settings (**Project** → **Settings** → **Modules**).
+3. Restart Redmine.
+4. Configure the plugin under **Administration → Plugins → Scrum → Configure** (organized into **General & Spillover**, **Sprint Board & Trackers**, and **Charts & PBI Display** tabs).
 
 ---
 
@@ -128,6 +103,11 @@ Redmine Scrum provides full REST API capabilities with token (`X-Redmine-API-Key
 | `GET` | `/issues/:id/tasks.json` | Get all task breakdown details for a PBI |
 | `GET` | `/sprints/:id/user_stats.json` | Get per-user effort & task completion stats for a sprint |
 | `GET` | `/sprints/:id/burndown_data.json` | Get sprint burndown chart data series in JSON |
+
+---
+
+## Documentation
+- See [USER_MANUAL.md](USER_MANUAL.md) for a complete end-user guide to board controls, keyboard shortcuts, spillover, and analytics.
 
 ---
 
