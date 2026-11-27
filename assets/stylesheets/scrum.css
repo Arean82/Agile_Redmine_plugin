@@ -922,3 +922,15 @@ td.scrum-col-collapsed > * {
   display: none !important;
 }
 
+/* Compact Card View */
+table.sprint-board.scrum-compact-mode table.post-it .doers-reviewers-post-its-container,
+table.sprint-board.scrum-compact-mode table.post-it .scrum-card-tags,
+table.sprint-board.scrum-compact-mode table.post-it tr:nth-child(2) {
+  display: none !important;
+}
+
+table.sprint-board.scrum-compact-mode table.post-it {
+  min-height: 36px !important;
+  margin-bottom: 4px !important;
+}
+

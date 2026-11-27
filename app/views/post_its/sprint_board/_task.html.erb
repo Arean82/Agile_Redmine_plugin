@@ -5,7 +5,8 @@
                                          :draggable => true) %>"
        old-status="<%= task.status.id %>"
        data-priority-id="<%= task.priority_id %>"
-       data-project-id="<%= task.project_id %>">
+       data-project-id="<%= task.project_id %>"
+       data-due-date="<%= task.due_date ? task.due_date.strftime('%Y-%m-%d') : '' %>">
   <tr>
     <td class="content" colspan="3">
       <div class="content">

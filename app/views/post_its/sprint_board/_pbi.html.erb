@@ -5,7 +5,8 @@
                                         :scale => true,
                                         :draggable => true) %>"
        data-priority-id="<%= pbi.priority_id %>"
-       data-project-id="<%= pbi.project_id %>">
+       data-project-id="<%= pbi.project_id %>"
+       data-due-date="<%= pbi.due_date ? pbi.due_date.strftime('%Y-%m-%d') : '' %>">
   <tr>
     <td class="content" colspan="3">
       <%- if User.current.allowed_to?(:edit_sprint_board, project) and

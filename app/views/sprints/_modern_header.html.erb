@@ -55,6 +55,19 @@
       <option value="project">Color: By Project</option>
     </select>
 
+    <!-- Due Date Quick Filter -->
+    <select id="scrum-duedate-filter" class="scrum-search-input" style="min-width: 130px;" onchange="scrumFilterByDueDate(this.value)">
+      <option value="">Due: Any</option>
+      <option value="overdue">Due: Overdue</option>
+      <option value="today">Due: Today</option>
+      <option value="week">Due: This Week</option>
+    </select>
+
+    <!-- Compact Card Toggle -->
+    <button type="button" id="scrum-compact-btn" class="scrum-filter-btn" onclick="scrumToggleCompact()" title="Shortcut: s / n">
+      Compact Cards
+    </button>
+
     <button type="button" class="scrum-filter-btn" onclick="scrumResetFilters()">
       <%= l(:button_reset) %>
     </button>
@@ -169,6 +182,36 @@ function scrumToggleColumn(colIndex) {
     }
   });
 }
+
+function scrumToggleCompact() {
+  var board = document.querySelector('table.sprint-board');
+  var btn = document.getElementById('scrum-compact-btn');
+  if (!board) return;
+  board.classList.toggle('scrum-compact-mode');
+  if (btn) btn.classList.toggle('active', board.classList.contains('scrum-compact-mode'));
+}
+
+function scrumFilterByDueDate(mode) {
+  var today = new Date().toISOString().slice(0, 10);
+  var weekEnd = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  document.querySelectorAll('table.sprint-task, table.sprint-pbi').forEach(function(card) {
+    if (!mode) { card.style.display = ''; return; }
+    var due = card.getAttribute('data-due-date') || '';
+    if (!due) { card.style.display = 'none'; return; }
+    if (mode === 'overdue') card.style.display = (due < today) ? '' : 'none';
+    else if (mode === 'today') card.style.display = (due === today) ? '' : 'none';
+    else if (mode === 'week') card.style.display = (due >= today && due <= weekEnd) ? '' : 'none';
+  });
+}
+
+// Keyboard Shortcuts (o=My Tasks, e=All, s=Compact, n=Normal)
+document.addEventListener('keydown', function(e) {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'o') { scrumToggleMyIssues(<%= User.current.id %>); }
+  else if (e.key === 'e') { scrumResetFilters(); }
+  else if (e.key === 's') { var b = document.querySelector('table.sprint-board'); if (b && !b.classList.contains('scrum-compact-mode')) scrumToggleCompact(); }
+  else if (e.key === 'n') { var b = document.querySelector('table.sprint-board'); if (b && b.classList.contains('scrum-compact-mode')) scrumToggleCompact(); }
+});
 
 function scrumResetFilters() {
   document.getElementById('scrum-live-search').value = '';

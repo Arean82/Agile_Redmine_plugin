@@ -1,8 +1,29 @@
 <div class="contextual scrum-menu">
   <%= render_scrum_help %>
 </div>
-<br />
-<br />
+<div class="tabs" id="scrum-settings-tabs" style="margin-bottom: 14px;">
+  <ul>
+    <li><a href="#tab-general" class="selected" onclick="scrumSwitchTab(this, 0); return false;">General &amp; Spillover</a></li>
+    <li><a href="#tab-board" onclick="scrumSwitchTab(this, 1); return false;">Sprint Board &amp; Trackers</a></li>
+    <li><a href="#tab-charts" onclick="scrumSwitchTab(this, 2); return false;">Charts &amp; PBI Display</a></li>
+  </ul>
+</div>
+<script>
+function scrumSwitchTab(el, idx) {
+  document.querySelectorAll('#scrum-settings-tabs a').forEach(function(a) { a.classList.remove('selected'); });
+  el.classList.add('selected');
+  var sets = document.querySelectorAll('#settings form fieldset, form[action*="scrum"] fieldset');
+  sets.forEach(function(fs, i) {
+    if (idx === 0) fs.style.display = (i === 0 || i === 1) ? '' : 'none';
+    else if (idx === 1) fs.style.display = (i === 2) ? '' : 'none';
+    else fs.style.display = (i >= 3) ? '' : 'none';
+  });
+}
+document.addEventListener('DOMContentLoaded', function() {
+  var first = document.querySelector('#scrum-settings-tabs a.selected');
+  if (first) scrumSwitchTab(first, 0);
+});
+</script>
 
 <fieldset>
   <legend><%= l(:label_settings) %></legend>
