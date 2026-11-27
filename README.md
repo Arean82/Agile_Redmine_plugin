@@ -3,7 +3,7 @@
 [![Version](https://img.shields.io/badge/version-0.24.0-green.svg)](https://github.com/Arean82/scrum/releases)
 [![Redmine](https://img.shields.io/badge/redmine->=5.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
 [![Ruby](https://img.shields.io/badge/ruby->=3.0-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
-[![License: GPL-2.0](https://img.shields.io/badge/License-GPLv2-green.svg)](license.txt)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](license.txt)
 
 *Maintained and developed by **Arean Narrayan** (<arean@synorastudio.in>)*
 
@@ -122,4 +122,4 @@ Redmine Scrum provides full REST API capabilities with token (`X-Redmine-API-Key
 
 ## License
 
-This plugin is distributed under the GNU General Public License v2 (GPLv2). See [license.txt](license.txt) for full details.
+This plugin is distributed under the MIT License. See [license.txt](license.txt) for full details.
