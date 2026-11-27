@@ -52,6 +52,7 @@
     <select id="scrum-color-mode" class="scrum-search-input" style="min-width: 130px;" onchange="scrumChangeColorMode(this.value)">
       <option value="tracker">Color: By Tracker</option>
       <option value="priority">Color: By Priority</option>
+      <option value="project">Color: By Project</option>
     </select>
 
     <button type="button" class="scrum-filter-btn" onclick="scrumResetFilters()">
@@ -146,10 +147,25 @@ function scrumChangeSwimlane(mode) {
 function scrumChangeColorMode(mode) {
   var cards = document.querySelectorAll('table.sprint-task, table.sprint-pbi');
   cards.forEach(function(card) {
-    card.classList.remove('scrum-color-priority-1', 'scrum-color-priority-2', 'scrum-color-priority-3', 'scrum-color-priority-4', 'scrum-color-priority-5');
+    card.classList.remove('scrum-color-priority-1', 'scrum-color-priority-2', 'scrum-color-priority-3', 'scrum-color-priority-4', 'scrum-color-priority-5',
+                          'scrum-color-project-0', 'scrum-color-project-1', 'scrum-color-project-2', 'scrum-color-project-3', 'scrum-color-project-4');
     if (mode === 'priority') {
       var prio = card.getAttribute('data-priority-id') || '2';
       card.classList.add('scrum-color-priority-' + prio);
+    } else if (mode === 'project') {
+      var proj = parseInt(card.getAttribute('data-project-id') || '0', 10) % 5;
+      card.classList.add('scrum-color-project-' + proj);
+    }
+  });
+}
+
+function scrumToggleColumn(colIndex) {
+  var table = document.querySelector('table.sprint-board');
+  if (!table) return;
+  table.querySelectorAll('tr.sprint-board').forEach(function(row) {
+    var cell = row.children[colIndex - 1];
+    if (cell) {
+      cell.classList.toggle('scrum-col-collapsed');
     }
   });
 }

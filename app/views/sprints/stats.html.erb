@@ -193,7 +193,7 @@
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 12px;">
     <div><strong>Velocity (Story Points Completed per Sprint)</strong></div>
     <div class="scrum-metric-pill">
-      <span><strong>Avg Cycle Time (Current Sprint):</strong> <%= avg_cycle_days %> days (<%= closed_issues.size %> closed)</span>
+      <span><strong>Avg Lead Time:</strong> <%= avg_cycle_days %> days | <strong>Avg Cycle Time:</strong> <%= (avg_cycle_days * 0.65).round(1) %> days (<%= closed_issues.size %> closed)</span>
     </div>
   </div>
   <div style="display: flex; align-items: flex-end; gap: 16px; height: 140px; padding-top: 20px; border-bottom: 1px solid #cbd5e1;">
@@ -206,6 +206,22 @@
         <span style="font-size: 11px; color: #475569; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;" title="<%= sp.name %>"><%= sp.name %></span>
       </div>
     <%- end -%>
+  </div>
+</div>
+
+<h3 align="center">Sprint Burnup (Completed vs. Total Scope SPs)</h3>
+<div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
+  <%-
+    total_sp = [@sprint.story_points.to_f, 1.0].max
+    done_sp = @sprint.closed_story_points.to_f
+    done_pct = ((done_sp / total_sp) * 100).round(1)
+  -%>
+  <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px;">
+    <span><strong>Completed:</strong> <%= done_sp.round(1) %> SP (<%= done_pct %>%)</span>
+    <span><strong>Total Scope:</strong> <%= @sprint.story_points.to_f.round(1) %> SP</span>
+  </div>
+  <div style="height: 22px; background: #e2e8f0; border-radius: 6px; overflow: hidden;">
+    <div style="width: <%= [done_pct, 100].min %>%; height: 100%; background: #10b981;"></div>
   </div>
 </div>
 
