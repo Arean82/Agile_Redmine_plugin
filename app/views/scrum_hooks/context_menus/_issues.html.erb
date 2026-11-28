@@ -18,4 +18,27 @@
       <%- end -%>
     </ul>
   </li>
+  <script>
+    (function() {
+      var menu = document.getElementById('context-menu');
+      if (!menu || menu.dataset.scrumViewportBound) return;
+      menu.dataset.scrumViewportBound = '1';
+      menu.addEventListener('mouseenter', function(e) {
+        var li = e.target && e.target.closest ? e.target.closest('li.folder') : null;
+        if (!li) return;
+        var u = li.querySelector('ul');
+        if (!u) return;
+        u.style.top = '';
+        u.style.bottom = '';
+        var r = u.getBoundingClientRect();
+        if (r.top < 0) {
+          u.style.top = '0';
+          u.style.bottom = 'auto';
+        } else if (r.bottom > window.innerHeight) {
+          u.style.top = 'auto';
+          u.style.bottom = '0';
+        }
+      }, true);
+    })();
+  </script>
 <%- end -%>
