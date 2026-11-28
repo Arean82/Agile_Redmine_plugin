@@ -1,8 +1,9 @@
 <%- if defined?(@project) and !(@project.nil?) and @project.scrum? %>
   <%- issue_ids = @issues.collect{ |issue| issue.id } -%>
   <li class="folder">
-    <a href="#" class="submenu"><%= l(:field_sprint) %> &rsaquo;</a>
-    <ul style="max-height: 280px; overflow-y: auto; top: 0;">
+    <a href="#" class="submenu"><%= l(:field_sprint) %></a>
+    <span class="icon-only"><%= sprite_icon('angle-right', rtl: true) %></span>
+    <ul>
       <li><%= context_menu_link l(:label_none),
                                 bulk_update_issues_path(:ids => issue_ids, :issue => {'sprint_id' => 'none'},
                                                         :back_url => @back),
