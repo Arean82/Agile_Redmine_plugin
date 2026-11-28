@@ -452,7 +452,7 @@ table.sprint-pbi tr td.estimation, table.sprint-task tr td.estimation {
 }
 
 table.sprint-pbi tr td.spent, table.sprint-task tr td.spent {
-	text-align: center;
+	text-align: start;
 	vertical-align: middle;
 }
 
@@ -555,7 +555,7 @@ table.sprint-pbi input, table.sprint-task input {
 
 .burndown {
 	width: 90%;
-	text-align: center;
+	text-align: start;
 }
 
 .scrum-dialog {
@@ -801,7 +801,7 @@ table.scrum-stats-chart-table {
   padding: 6px;
   border-radius: 6px;
   border: 1px dashed var(--oc-gray-3, #cbd5e1);
-  text-align: center;
+  text-align: start;
   background: #ffffff;
 }
 
@@ -914,7 +914,7 @@ td.scrum-col-collapsed {
   max-width: 34px !important;
   overflow: hidden;
   padding: 4px 2px !important;
-  text-align: center;
+  text-align: start;
   opacity: 0.6;
 }
 
@@ -934,3 +934,15 @@ table.sprint-board.scrum-compact-mode table.post-it {
   margin-bottom: 4px !important;
 }
 
+
+/* Align Sprints and Product backlogs tables to start (LTR/RTL) */
+#tab-content-sprints table.list th,
+#tab-content-sprints table.list td,
+#tab-content-product_backlogs table.list th,
+#tab-content-product_backlogs table.list td,
+.controller-sprints table.list th,
+.controller-sprints table.list td,
+.controller-product_backlogs table.list th,
+.controller-product_backlogs table.list td {
+  text-align: start !important;
+}
