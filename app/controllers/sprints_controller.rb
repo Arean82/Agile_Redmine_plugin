@@ -968,4 +968,15 @@ private
     return efforts.compact.sum
   end
 
+  def quick_note
+    issue = Issue.find(params[:issue_id])
+    return render(json: { status: 'error', message: 'Unauthorized' }, status: :forbidden) unless issue.editable?(User.current)
+
+    issue.init_journal(User.current, params[:notes].to_s)
+    if issue.save
+      render json: { status: 'ok', issue_id: issue.id }
+    else
+      render json: { status: 'error', message: issue.errors.full_messages.join(', ') }, status: :unprocessable_entity
+    end
+  end
 end

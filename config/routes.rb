@@ -117,3 +117,5 @@ post "scrum/:sprint_id/move_not_closed_pbis_to_last_sprint",
 post "scrum/:pbi_id/move_to_product_backlog",
      :controller => :scrum, :action => :move_to_product_backlog,
      :as => :move_to_product_backlog
+
+post 'sprints/quick_note', to: 'sprints#quick_note'
