@@ -6,6 +6,7 @@
 # Take a look to licence.txt file at plugin root folder for further details.
 
 class ProductBacklogController < ApplicationController
+  accept_api_auth :show, :sort
 
   menu_item :product_backlog
   self.model_object = Sprint
