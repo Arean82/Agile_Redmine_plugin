@@ -71,7 +71,7 @@ module ScrumHelper
     svg = +''
     svg << %(<svg viewBox="0 0 #{CHART_WIDTH} #{CHART_HEIGHT}" class="scrum-chart" role="img">)
     days.each_with_index do |day, index|
-      x = CHART_PAD_LEFT + column_width * index
+      x = CHART_PAD_LEFT + (column_width * index)
       y = CHART_PAD_TOP + plot_height
       status_ids.each_with_index do |status_id, color_index|
         count = day[:counts][status_id].to_f
@@ -87,8 +87,10 @@ module ScrumHelper
     svg << %(<line x1="#{CHART_PAD_LEFT}" y1="#{CHART_PAD_TOP + plot_height}" x2="#{CHART_WIDTH - CHART_PAD_RIGHT}" y2="#{CHART_PAD_TOP + plot_height}" stroke="#cbd5e1"/>)
     step = (days.size / 8) + 1
     days.each_with_index do |day, index|
-      next unless days.size <= 12 || index % step == 0
-      svg << %(<text x="#{(CHART_PAD_LEFT + column_width * (index + 0.5)).round(1)}" y="#{CHART_HEIGHT - 8}" text-anchor="middle" font-size="10" fill="#64748b">#{h(day[:date].strftime('%d/%m'))}</text>)
+      next unless days.size <= 12 || (index % step).zero?
+      label_x = (CHART_PAD_LEFT + (column_width * (index + 0.5))).round(1)
+      label_y = CHART_HEIGHT - 8
+      svg << %(<text x="#{label_x}" y="#{label_y}" text-anchor="middle" font-size="10" fill="#64748b">#{h(day[:date].strftime('%d/%m'))}</text>)
     end
     svg << '</svg>'
     svg.html_safe

@@ -1,0 +1,18 @@
+<h2><%= l(:label_my_scrum_reports) %></h2>
+
+<p><%= l(:text_my_scrum_reports) %></p>
+
+<%= form_tag(my_scrum_reports_path, :method => :put) do %>
+  <div class="box tabular">
+    <p>
+      <label><%= l(:label_receive_reports) %></label>
+      <%= check_box_tag 'opted_out', '1', !@opted_out, :id => 'scrum_opted_out' %>
+      <em class="info"><%= l(:text_receive_reports_help) %></em>
+    </p>
+    <p>
+      <label for="reason"><%= l(:field_reason) %></label>
+      <%= text_field_tag 'reason', @optout && @optout.reason, :size => 50 %>
+    </p>
+  </div>
+  <%= submit_tag l(:button_save) %>
+<% end %>

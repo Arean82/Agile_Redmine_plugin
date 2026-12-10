@@ -6,6 +6,8 @@ module Scrum
   module SprintBoardActions
     # Board interactions: status changes, ordering and quick notes.
 
+    MAX_SERIES = 10
+
     def change_issue_status
       result = params[:task].to_s.match(/^(task|pbi)_(\d+)$/)
       issue_id = result ? result[2].to_i : (params[:issue_id] || params[:task_id]).to_i
@@ -107,8 +109,6 @@ module Scrum
     rescue ActiveRecord::RecordNotFound
       render_404
     end
-
-    MAX_SERIES = 10
 
   end
 end

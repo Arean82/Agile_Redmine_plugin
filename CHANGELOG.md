@@ -20,11 +20,60 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   endpoint.
 - Board header, global board, retrospective, epics and the Mid-Sprint badge are
   translated; 70 additional keys added to `es`, `fr` and `zh`.
+- German, Brazilian Portuguese and Japanese locales added, complete for every key;
+  seven locales are now at parity.
 - Plugin patches are applied through `Scrum::Patches.apply!`, guarded per class so
   it is safe to re-run on every code reload.
 
 ### Added
-- Board and product backlog are paginated instead of loading every PBI at once.
+- Board, product backlog and epics rollup are paginated instead of loading every
+  PBI at once, and the JSON sprint list accepts `limit` / `offset`.
+- Sprint statistics and retrospectives export CSV and PDF as well.
+- The sprint board PDF is board-shaped: status columns, with tasks nested under
+  their PBI, instead of a flat issue list.
+- `openapi/scrum.yml` describes all 19 API operations; a test pins it against the
+  router so it cannot drift.
+- `redmine:plugins:scrum:lint` syntax-checks every Ruby file, compiles every ERB
+  template and parses every locale file; a CI job runs it on each push.
+- Rubocop runs in CI with a plugin-local `.rubocop.yml` over the `Lint` and
+  `Security` departments. Fixing the 37 offences it found changed real behaviour in
+  four places: nine `rescue Exception` clauses narrowed to `StandardError`, a
+  `private` marker that never applied to the class methods it preceded, a constant
+  declared after `private`, and `Integer(x) rescue nil` replaced by
+  `Integer(x, exception: false)`.
+- Administrators can create any number of report schedules in the browser:
+  scope, audience, cron, timezone and optional PDF, with **Send now**.
+  `redmine:plugins:scrum:run_schedules` is the single entry point for the OS
+  scheduler; deliveries run as ActiveJob jobs and are capped per run.
+- A runner heartbeat table backs a visible warning on the admin screen when the
+  scheduler has not ticked recently, and the page states whether the scheduler
+  daemon is running or stopped.
+- Scheduled mails attach the sprint PDF when the schedule asks for it.
+- Failed deliveries are retried with polynomial backoff (5 attempts) and the
+  outcome is written to `last_status`.
+- Users can stop scheduled reports from **My account**, and administrators can do
+  the same from the schedules page. The filter applies to every audience,
+  including addresses typed by hand.
+- The legacy `monthly_report` path refuses to run while schedules exist, so a site
+  cannot send the same report twice.
+- PDF export pads or truncates a ragged row to the header width instead of
+  silently dropping cells.
+- The admin list computes delivery counts in one pass instead of reloading members
+  per schedule, and no longer multiplies a project-scoped schedule by every
+  project on the site.
+- CSV export honours `issues_export_limit`, and its header row is translated.
+- The report mailer renders the summary it is given instead of querying sprints
+  again, and renders in the recipient's language.
+- Webhook delivery is queued as a job instead of an unmanaged thread.
+- `run_schedules` takes the scheduler lease, and `last_status_code` gives
+  monitoring a stable value.
+- Webhooks can be signed: `X-Scrum-Signature: sha256=<HMAC of the body>` from a
+  configurable secret.
+- Schedules run without any OS cron entry. A background thread inside the Sidekiq
+  server performs the tick (configurable interval, default 60 s), guarded by a
+  database lease so two processes cannot deliver the same report. Deployments
+  without Sidekiq fall back to an after-page-load tick. A **Run scheduler now**
+  button triggers a run immediately.
 - Sprint board and product backlog export CSV and PDF. The PDF is built on
   Redmine's `ITCPDF` (`Redmine::Export::PDF`), the same class core uses, so no
   gem is added; both formats honour `issues_export_limit`.
@@ -65,8 +114,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - `product_backlog#sort` raised without the `pbi` order parameter and renumbered
   PBIs that were not in the submitted order.
 - Duplicate `private` declaration in the sprint board actions module.
-- `fr` was missing four keys and `zh` fourteen; all four locales now define the
-  same 279 keys.
+- `fr` was missing four keys and `zh` fourteen; every locale now defines the same
+  key set, and a test enforces the parity.
 - `render_api_error` does not exist in Redmine 7, so every API error path returned
   HTTP 500 instead of 422. All call sites use `render_api_errors`.
 - `GET /issues/:id/tasks.json` was nested under `resources :projects` and required a

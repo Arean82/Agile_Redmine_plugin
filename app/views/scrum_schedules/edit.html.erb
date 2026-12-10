@@ -1,0 +1,65 @@
+<h2><%= @schedule.new_record? ? l(:label_new_report_schedule) : l(:label_edit_report_schedule) %></h2>
+
+<%= error_messages_for 'schedule' %>
+
+<%= labelled_form_for @schedule, :url => (@schedule.new_record? ? scrum_schedules_path : scrum_schedule_path(@schedule)),
+                      :html => {:method => (@schedule.new_record? ? :post : :put)} do |f| %>
+
+  <div class="box tabular">
+    <p><%= f.text_field :name, :required => true, :size => 60 %></p>
+
+    <p>
+      <%= f.text_field :cron, :required => true, :size => 20 %>
+      <em class="info"><%= l(:text_cron_help) %></em>
+    </p>
+
+    <p>
+      <%= f.select :timezone,
+                   ActiveSupport::TimeZone.all.map { |zone| [zone.to_s, zone.name] },
+                   {:selected => @schedule.timezone.presence || Time.zone.name} %>
+    </p>
+
+    <p>
+      <%= f.select :scope_type,
+                   [[l(:label_all_projects), 'all_projects'], [l(:label_one_project), 'project']] %>
+    </p>
+
+    <p>
+      <%= f.select :project_id,
+                   Project.active.has_module(:scrum).order(:name).map { |project| [project.name, project.id] },
+                   {:include_blank => true, :label => l(:field_project)} %>
+    </p>
+
+    <p>
+      <%= f.select :audience,
+                   [[l(:label_audience_project_members), 'project_members'],
+                    [l(:label_audience_roles), 'roles'],
+                    [l(:label_audience_users), 'users'],
+                    [l(:label_audience_emails), 'emails']] %>
+    </p>
+
+    <p>
+      <label><%= l(:label_roles) %></label>
+      <%= select_tag 'scrum_report_schedule[audience_ids]',
+                     options_from_collection_for_select(Role.givable.sorted, :id, :name,
+                                                        @schedule.audience_ids.to_s.split(',').map(&:to_i)),
+                     :multiple => true, :size => 5 %>
+      <em class="info"><%= l(:text_audience_roles_help) %></em>
+    </p>
+
+    <p>
+      <%= f.text_area :emails, :rows => 3, :cols => 60 %>
+      <em class="info"><%= l(:text_audience_emails_help) %></em>
+    </p>
+
+    <p>
+      <%= f.check_box :attach_pdf %>
+      <em class="info"><%= l(:text_attach_pdf_help) %></em>
+    </p>
+
+    <p><%= f.check_box :enabled %></p>
+  </div>
+
+  <%= submit_tag l(:button_save) %>
+  <%= link_to l(:button_cancel), scrum_schedules_path %>
+<% end %>

@@ -12,7 +12,7 @@ module Scrum
       else
         render_error l(:error_no_sprints)
       end
-    rescue Exception => _exception
+    rescue StandardError => _exception
       render_404
     end
 

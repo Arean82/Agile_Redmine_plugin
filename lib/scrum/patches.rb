@@ -13,6 +13,7 @@ module Scrum
   module Patches
 
     PATCHES = {
+      :ApplicationController => 'Scrum::SchedulerHook',
       :ApplicationHelper => 'Scrum::ApplicationHelperPatch',
       :CalendarsController => 'Scrum::CalendarsControllerPatch',
       :Issue => 'Scrum::IssuePatch',

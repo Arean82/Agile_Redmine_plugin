@@ -1,4 +1,8 @@
 <%= render :partial => 'common/scrum_sprint_menu' %>
+<p>
+  <%= link_to l(:label_export_csv), retrospective_sprint_path(@sprint, :format => 'csv'), :class => 'icon icon-file' %>
+  <%= link_to l(:label_export_pdf), retrospective_sprint_path(@sprint, :format => 'pdf'), :class => 'icon icon-file' %>
+</p>
 
 <h2><%= l(:label_sprint_retrospective) %> — <%= @sprint.name %></h2>
 

@@ -67,6 +67,15 @@ module Scrum
       @cycle_time_stats = @sprint.cycle_time_stats
       @burnup_by_day = @sprint.burnup_by_day
       @status_counts_by_day = @sprint.status_counts_by_day
+
+      respond_to do |format|
+        format.html
+        format.csv { send_data sprint_stats_csv, :type => 'text/csv; header=present',
+                                                :filename => "sprint-stats-#{@sprint.id}.csv" }
+        format.pdf { send_data sprint_stats_pdf, :type => 'application/pdf',
+                                                :filename => "sprint-stats-#{@sprint.id}.pdf",
+                                                :disposition => 'inline' }
+      end
     end
 
     def user_stats
@@ -162,6 +171,39 @@ module Scrum
     end
     private
 
+    # Sprint totals per member plus the sprint level figures, shared by the CSV
+    # and the PDF so the two exports cannot drift.
+    def sprint_stats_export
+      headers = [I18n.t(:label_member), I18n.t(:label_estimated_effort),
+                 I18n.t(:label_done_effort)]
+      rows = (@members_efforts || []).map do |entry|
+        [entry[:member].to_s,
+         entry[:estimated_efforts][:total].round(2),
+         entry[:done_efforts][:total].round(2)]
+      end
+      rows << [I18n.t(:label_total),
+               @estimated_efforts_totals[:total].round(2),
+               @done_efforts_totals[:total].round(2)]
+      rows << [I18n.t(:label_story_points), @sprint.story_points.to_f.round(2),
+               @sprint.closed_story_points.to_f.round(2)]
+      rows << [I18n.t(:label_avg_lead_time), @cycle_time_stats[:lead_time], nil]
+      rows << [I18n.t(:label_avg_cycle_time), @cycle_time_stats[:cycle_time], nil]
+      [headers, rows]
+    end
+
+    def sprint_stats_csv
+      headers, rows = sprint_stats_export
+      CSV.generate do |csv|
+        csv << headers
+        rows.each { |row| csv << row }
+      end
+    end
+
+    def sprint_stats_pdf
+      headers, rows = sprint_stats_export
+      Scrum::PdfExport.table("#{I18n.t(:label_sprint_stats)} - #{@sprint.name}", headers, rows, 'P')
+    end
+
     def init_members_efforts(members_efforts, member)
       unless members_efforts.include?(member.id)
         members_efforts[member.id] = {
@@ -178,7 +220,7 @@ module Scrum
       end
     end
 
-    def init_member_efforts_days(members_efforts, sprint, member, date, estimated)
+    def init_member_efforts_days(members_efforts, _sprint, member, date, estimated)
       member_efforts_days = members_efforts[member.id][estimated ? :estimated_efforts : :done_efforts][:days]
       unless member_efforts_days.include?(date)
         member_efforts_days[date] = 0.0

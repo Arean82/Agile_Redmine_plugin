@@ -7,6 +7,13 @@
 require_dependency File.dirname(__FILE__) + '/lib/scrum/helper_hooks'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/view_hooks'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/pdf_export'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/cron_expression'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/report_delivery_job'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/schedule_runner'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/scheduler_tick_job'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/scheduler_hook'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/sidekiq_ticker'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/webhook_delivery_job'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_board_actions'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_effort_planning'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_burndown'
@@ -19,6 +26,10 @@ require_dependency File.dirname(__FILE__) + '/lib/scrum/patches'
 # class reload. Scrum::Patches.apply! is guarded per class, so repeats are no-ops.
 Scrum::Patches.apply!
 Rails.application.config.to_prepare { Scrum::Patches.apply! }
+
+# The schedules run from the Sidekiq service. install! returns false when the
+# deployment has no Sidekiq, in which case the page-load hook is the fallback.
+Scrum::SidekiqTicker.install!
 
 Redmine::Plugin.register :scrum do
   name              'Scrum Redmine plugin'
@@ -79,6 +90,9 @@ Redmine::Plugin.register :scrum do
                     :require => :member
   end
 
+  menu              :account_menu, :scrum_reports, {:controller => :scrum_reports, :action => :show},
+                    :caption => :label_my_scrum_reports, :after => :my_account, :if => Proc.new { User.current.logged? }
+
   menu              :project_menu, :product_backlog, {:controller => :product_backlog, :action => :index},
                     :caption => :label_menu_product_backlog, :after => :activity, :param => :project_id
   menu              :project_menu, :sprint, {:controller => :sprints, :action => :index},
@@ -133,6 +147,9 @@ Redmine::Plugin.register :scrum do
                                  :webhook_url => '',
                                  :dod_enforce => '0',
                                  :show_scope_creep => '0',
-                                 :wip_limit => 6},
+                                 :wip_limit => 6,
+                                 :max_report_deliveries => '200',
+                                 :scheduler_interval_seconds => '60',
+                                 :webhook_secret => ''},
                     :partial => 'settings/scrum_settings'
 end

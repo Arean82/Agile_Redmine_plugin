@@ -1,4 +1,5 @@
 <%= render :partial => 'common/scrum_sprint_menu' %>
+<%# pagination below the rollup %>
 
 <h2><%= l(:label_epics_rollup) %> — <%= @sprint.name %></h2>
 
@@ -41,4 +42,7 @@
       <%- end -%>
     </div>
   <%- end -%>
+<%- end -%>
+<%- if @epic_paginator and @epic_paginator.multiple_pages? -%>
+  <p class="pagination"><%= pagination_links_full @epic_paginator, @epic_pbi_count %></p>
 <%- end -%>

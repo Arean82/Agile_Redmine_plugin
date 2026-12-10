@@ -1,0 +1,317 @@
+openapi: 3.0.3
+info:
+  title: Redmine Scrum plugin API
+  version: 1.0.0
+  description: |
+    REST surface of the Scrum plugin. Every path accepts the `.json` suffix and
+    authenticates with `X-Redmine-API-Key` or HTTP Basic; the API must be enabled
+    in Administration → Settings → API. Actions are authorized against the Redmine
+    permissions listed in README.md.
+  license:
+    name: MIT
+    url: https://github.com/Arean82/scrum/blob/main/license.txt
+servers:
+  - url: /
+security:
+  - apiKey: []
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-Redmine-API-Key
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: integer}
+    ProjectId:
+      name: project_id
+      in: path
+      required: true
+      schema: {type: integer}
+    Format:
+      name: format
+      in: query
+      required: false
+      schema: {type: string, enum: [json]}
+  schemas:
+    Error:
+      type: object
+      properties:
+        errors:
+          type: array
+          items: {type: string}
+    Sprint:
+      type: object
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        start_date: {type: string, format: date, nullable: true}
+        end_date: {type: string, format: date, nullable: true}
+        status: {type: string, enum: [open, closed]}
+        is_product_backlog: {type: boolean}
+        shared: {type: boolean}
+        description: {type: string, nullable: true}
+paths:
+  /projects/{project_id}/sprints:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      summary: List sprints and product backlogs
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, default: 25}
+        - name: offset
+          in: query
+          schema: {type: integer, default: 0}
+      responses:
+        '200':
+          description: Paginated sprint list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_count: {type: integer}
+                  limit: {type: integer}
+                  offset: {type: integer}
+                  sprints:
+                    type: array
+                    items: {$ref: '#/components/schemas/Sprint'}
+        '401': {description: Missing or invalid API key}
+    post:
+      summary: Create a sprint
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                sprint[name]: {type: string}
+                sprint[sprint_start_date]: {type: string, format: date}
+                sprint[sprint_end_date]: {type: string, format: date}
+      responses:
+        '201': {description: Created}
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /projects/{project_id}/sprints/change_issue_status:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    post:
+      summary: Move an issue to another status
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                task: {type: string, description: 'task_<id> or pbi_<id>'}
+                issue_id: {type: integer}
+                status: {type: integer}
+      responses:
+        '204': {description: Status changed}
+        '403': {description: Not allowed by the workflow}
+  /sprints/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Sprint detail with PBIs, story points and tasks
+      responses:
+        '200':
+          description: Sprint
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sprint: {$ref: '#/components/schemas/Sprint'}
+        '404': {description: Not found}
+    put:
+      summary: Update a sprint
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                sprint[name]: {type: string}
+                sprint[status]: {type: string, enum: [open, closed]}
+      responses:
+        '204': {description: Updated}
+        '422': {description: Validation failed}
+    delete:
+      summary: Delete an empty sprint
+      responses:
+        '204': {description: Deleted}
+        '422': {description: Sprint still holds issues}
+  /sprints/{id}/spillover:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Move the incomplete items out of the sprint
+      responses:
+        '200': {description: Spillover result}
+        '422': {description: No target sprint or product backlog}
+  /sprints/{id}/user_stats:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Per-user effort and completion statistics
+      responses:
+        '200': {description: Statistics}
+  /sprints/{id}/burndown_data:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Burndown series
+      responses:
+        '200': {description: Burndown data}
+  /sprints/quick_note:
+    post:
+      summary: Append a note to an issue
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [issue_id, notes]
+              properties:
+                issue_id: {type: integer}
+                notes: {type: string}
+      responses:
+        '200': {description: '{"status":"ok"}'}
+        '403': {description: Issue not editable}
+  /issues/{id}/tasks:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Task breakdown of a PBI
+      responses:
+        '200': {description: Tasks}
+  /issues/{id}/story_points:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Set the story points of a PBI
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: {type: number}
+      responses:
+        '200': {description: Updated}
+  /issues/{id}/remaining_story_points:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Set the remaining story points of a PBI
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: {type: number}
+      responses:
+        '200': {description: Updated}
+  /issues/{id}/pending_effort:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Set the pending effort of a task, in hours
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: {type: number}
+      responses:
+        '200': {description: Updated}
+  /issues/{id}/assigned_to:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Set the assignee
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: {type: integer, description: user id}
+      responses:
+        '200': {description: Updated}
+  /scrum/{sprint_id}/create_pbi:
+    post:
+      summary: Create a PBI directly in a sprint
+      parameters:
+        - name: sprint_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '201': {description: Created}
+  /scrum/{pbi_id}/create_task:
+    post:
+      summary: Create a task under a PBI
+      parameters:
+        - name: pbi_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '201': {description: Created}
+  /product_backlog/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Product backlog with its PBIs and totals
+      responses:
+        '200':
+          description: Backlog
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  product_backlog:
+                    type: object
+                    properties:
+                      id: {type: integer}
+                      name: {type: string}
+                      project_id: {type: integer}
+                      total_story_points: {type: number}
+                      total_pbis: {type: integer}
+                      closed_pbis: {type: integer}
+                      pbis:
+                        type: array
+                        items: {type: object}
+  /product_backlog/{id}/sort:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Reorder the backlog
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                'pbi[]':
+                  type: array
+                  items: {type: integer}
+      responses:
+        '200': {description: Array of dependency warnings, empty on success}

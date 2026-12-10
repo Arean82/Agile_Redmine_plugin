@@ -104,7 +104,7 @@ module Scrum
         end
 
         def total_sps(filters)
-          return pbis(filters).collect {|pbi| pbi.story_points.to_f || 0.0}.sum
+          return pbis(filters).collect {|pbi| pbi.story_points.to_f}.sum
         end
 
         def closed_sps(filters)
@@ -115,7 +115,7 @@ module Scrum
 
         def pbis(filters)
           the_filters = filters ? filters.clone : {}
-          the_filters[:filter_by_project] = Integer(the_filters[:filter_by_project]) rescue nil
+          the_filters[:filter_by_project] = Integer(the_filters[:filter_by_project], exception: false)
           filter_conditions = {}
           filter_conditions[:project_id] = the_filters[:filter_by_project] if the_filters[:filter_by_project]
           Issue.visible.includes(:custom_values).where(pbis_conditons(the_filters)).where(filter_conditions)

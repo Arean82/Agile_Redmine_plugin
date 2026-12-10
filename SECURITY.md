@@ -93,6 +93,10 @@ connect and read timeouts. The client:
   rejected, not only a literal private IP.
 - Applies connect and read timeouts of 3s and 5s on the worker.
 - Logs failures instead of raising into the request cycle.
+- Signs the body when **Webhook signing secret** is set: the request carries
+  `X-Scrum-Signature: sha256=<HMAC-SHA256 of the exact body>`, so a receiver can
+  prove the payload came from this installation. The secret is stored in the
+  plugin settings and is visible to plugin administrators.
 
 The address that passes the check is the address the connection is opened to,
 so a DNS answer that changes after validation cannot redirect the request.

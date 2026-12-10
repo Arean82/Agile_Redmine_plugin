@@ -1,0 +1,22 @@
+# Rubocop configuration for this plugin.
+#
+# Redmine's own .rubocop.yml excludes plugins, and the plugin predates modern
+# style rules, so a full default run produces thousands of style offences.
+# Enforcing correctness instead of taste is the useful contract: the cops enabled
+# here catch real bugs (ambiguous blocks, shadowed variables, unreachable code,
+# useless comparisons, unsafe eval, and so on) and do not argue about hash syntax.
+inherit_mode:
+  merge:
+    - Exclude
+
+AllCops:
+  TargetRubyVersion: 3.3
+  NewCops: enable
+  Exclude:
+    - 'db/migrate/**/*'
+
+Style/FrozenStringLiteralComment:
+  Enabled: false
+
+Style/Documentation:
+  Enabled: false

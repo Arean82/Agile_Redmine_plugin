@@ -28,7 +28,7 @@ class SprintAnalyticsTest < ActiveSupport::TestCase
   def test_status_counts_by_day_returns_one_entry_per_working_day
     result = @sprint.status_counts_by_day
     assert_equal @sprint.send(:sprint_working_days).size, result[:days].size
-    assert result[:days].all? { |day| day[:counts].is_a?(Hash) }
+    assert(result[:days].all? { |day| day[:counts].is_a?(Hash) })
   end
 
   def test_burnup_by_day_returns_scope_and_completed_series

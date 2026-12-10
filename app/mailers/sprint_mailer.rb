@@ -17,10 +17,17 @@ class SprintMailer < ActionMailer::Base
     mail to: recipients, subject: "[#{@project.name}] #{I18n.t(:mail_subject_sprint_completed, :sprint => @sprint.name)}"
   end
 
-  def monthly_report(project, recipients, summary)
+  def monthly_report(project, recipients, summary, pdf = nil)
     @project = project
     @summary = summary
     return unless @project
+
+    if pdf.present?
+      attachments["#{@project.identifier}-sprint-report.pdf"] = {
+        :mime_type => 'application/pdf',
+        :content => pdf
+      }
+    end
 
     mail to: recipients, subject: "[#{@project.name}] #{I18n.t(:mail_subject_monthly_sprint_report)}"
   end

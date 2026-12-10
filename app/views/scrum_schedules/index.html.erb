@@ -1,0 +1,133 @@
+<h2><%= l(:label_scrum_report_schedules) %></h2>
+
+<%- if @daemon_running -%>
+  <p class="nodata icon icon-checked">
+    <strong><%= l(:label_daemon_running) %></strong>
+    <%= l(:label_daemon_last_tick, :when => (@daemon_last_tick_at ? format_time(@daemon_last_tick_at) : l(:label_never)),
+                                   :by => @daemon_last_tick_by.presence || '-') %>
+  </p>
+<%- else -%>
+  <p class="nodata icon icon-warning">
+    <strong><%= l(:label_daemon_not_running) %></strong>
+    <%= l(:text_daemon_not_running_help) %>
+  </p>
+<%- end -%>
+
+<%- if @heartbeat.nil? -%>
+  <div class="flash warning">
+    <strong><%= l(:warning_runner_never_ran) %></strong>
+    <p><%= l(:text_scheduler_automatic) %></p>
+  </div>
+<%- elsif @heartbeat.ran_at < @stale_after_minutes.minutes.ago -%>
+  <div class="flash warning">
+    <strong><%= l(:warning_runner_stale, :when => format_time(@heartbeat.ran_at)) %></strong>
+    <p><%= l(:text_scheduler_automatic) %></p>
+  </div>
+<%- else -%>
+  <p class="nodata">
+    <%= l(:label_runner_last_run, :when => format_time(@heartbeat.ran_at),
+                                 :due => @heartbeat.due_count, :enqueued => @heartbeat.enqueued_count) %>
+  </p>
+<%- end -%>
+
+<div class="contextual">
+  <%= link_to l(:button_run_scheduler_now), run_now_scrum_schedules_path,
+              :method => :post, :class => 'icon icon-reload' %>
+  <%= link_to l(:button_add), new_scrum_schedule_path, :class => 'icon icon-add' %>
+</div>
+
+<p class="info"><%= l(:text_scheduler_daemon) %></p>
+
+<%- if @schedules.empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:field_name) %></th>
+        <th><%= l(:field_cron) %></th>
+        <th><%= l(:field_timezone) %></th>
+        <th><%= l(:label_scope) %></th>
+        <th><%= l(:label_audience) %></th>
+        <th><%= l(:label_estimated_mails) %></th>
+        <th><%= l(:label_next_run) %></th>
+        <th><%= l(:label_last_run) %></th>
+        <th><%= l(:field_status) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @schedules.each do |schedule| -%>
+        <tr class="<%= cycle('odd', 'even') %>">
+          <td class="name"><%= link_to schedule.name, edit_scrum_schedule_path(schedule) %></td>
+          <td><code><%= schedule.cron %></code> <span class="info"><%= schedule.describe_cron %></span></td>
+          <td><%= schedule.timezone.presence || Time.zone.name %></td>
+          <td><%= schedule.scope_type == 'project' ? (schedule.project && schedule.project.name) : l(:label_all_projects) %></td>
+          <td><%= l("label_audience_#{schedule.audience}") %></td>
+          <td><%= @delivery_counts[schedule.id] %></td>
+          <td><%= schedule.next_run_at ? format_time(schedule.next_run_at) : '-' %></td>
+          <td><%= schedule.last_run_at ? format_time(schedule.last_run_at) : l(:label_never) %></td>
+          <td>
+            <%- if schedule.enabled? -%>
+              <span class="icon icon-checked"><%= l(:label_enabled) %></span>
+            <%- else -%>
+              <span class="icon icon-lock"><%= l(:label_disabled) %></span>
+            <%- end -%>
+            <%- if schedule.last_status.present? -%>
+              <div class="info">
+                <code><%= schedule.last_status_code.presence || '?' %></code>
+                <%= schedule.last_status %>
+                <%- if schedule.last_status_at -%>
+                  <span class="info">(<%= format_time(schedule.last_status_at) %>)</span>
+                <%- end -%>
+              </div>
+            <%- end -%>
+          </td>
+          <td class="buttons">
+            <%= link_to l(:button_send_now), send_now_scrum_schedule_path(schedule),
+                        :method => :post, :class => 'icon icon-email' %>
+            <%= link_to l(:button_delete), scrum_schedule_path(schedule),
+                        :method => :delete, :class => 'icon icon-del',
+                        :data => {:confirm => l(:text_are_you_sure)} %>
+          </td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+  <p class="pagination"><%= l(:label_schedules_count, :count => @schedules.size) %></p>
+<%- end -%>
+
+<h3><%= l(:label_report_optouts) %></h3>
+<%= form_tag(opt_out_scrum_schedules_path, :method => :post, :class => 'inline') do %>
+  <label for="optout_login"><%= l(:label_login) %></label>
+  <%= text_field_tag 'login', '', :size => 25, :id => 'optout_login' %>
+  <label for="optout_reason"><%= l(:field_reason) %></label>
+  <%= text_field_tag 'reason', '', :size => 30, :id => 'optout_reason' %>
+  <%= submit_tag l(:button_add) %>
+<% end %>
+
+<%- if @optouts.empty? -%>
+  <p class="nodata"><%= l(:label_no_optouts) %></p>
+<%- else -%>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:label_user) %></th>
+        <th><%= l(:field_reason) %></th>
+        <th><%= l(:label_created_on) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @optouts.each do |optout| -%>
+        <tr>
+          <td><%= optout.user ? link_to_user(optout.user) : "##{optout.user_id}" %></td>
+          <td><%= optout.reason %></td>
+          <td><%= format_time(optout.created_on) if optout.created_on %></td>
+          <td><%= link_to l(:button_opt_in), opt_in_scrum_schedules_path(:user_id => optout.user_id),
+                          :method => :post, :class => 'icon icon-del' %></td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+<%- end -%>

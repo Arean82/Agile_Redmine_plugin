@@ -88,16 +88,41 @@ What appears on each card is configurable — position, category, target version
 author, assignee and last-update time can each be toggled per installation.
 Story points and the blocked marker come from the mapped custom fields.
 
+### Scheduled reports
+
+Administrators manage report schedules at **Administration → Plugins → Scrum →
+Configure → Scheduled reports**.
+
+- **Scope** — all projects with the Scrum module, or one project.
+- **Audience** — all project members, members holding chosen roles, specific
+  users (one mail each), or a comma separated list of addresses.
+- **Frequency** — five cron fields (minute hour day-of-month month day-of-week)
+  plus a timezone. `0 9 1 * *` is 09:00 on the first of every month.
+- **Send now** delivers immediately without moving the schedule.
+- Schedules run in the background inside the Sidekiq service, so they fire even
+  when nobody uses Redmine. A database lease makes sure only one process runs
+  them. The interval is configurable and defaults to 60 seconds.
+- **Run scheduler now** triggers a run immediately.
+- The page states whether the **scheduler daemon is running**; if it is not,
+  restarting Sidekiq starts it.
+- Any user can stop scheduled reports from **My account → Scrum reports**.
+  Administrators see the same list on the schedules page. An opt-out covers every
+  audience, including addresses typed by hand.
+- Each schedule shows a stable status code (`delivered`, `error`) with the detail
+  and time beside it.
+
 ### Export
 
-**Export CSV** and **Export PDF** sit under the backlog and under the board.
+**Export CSV** and **Export PDF** sit under the backlog, the board, the sprint
+statistics and the retrospective.
 
 - CSV carries position, tracker, status, assignee, story points and the closed
   flag; the board adds pending effort.
-- PDF renders the same data as a printable table — landscape for the board,
-  portrait for the backlog — with the export date in the header.
-- Both honour **Administration → Settings → Issues → Maximum number of issues in
-  CSV / PDF exports**.
+- The board PDF keeps the board's shape: a block per status column, with each PBI
+  and its tasks listed underneath. The backlog PDF is a portrait table. Both carry
+  the export date in the header.
+- CSV and PDF both honour **Administration → Settings → Issues → Maximum number of
+  issues in CSV / PDF exports**, and both use translated column headings.
 
 ### Product burndown
 

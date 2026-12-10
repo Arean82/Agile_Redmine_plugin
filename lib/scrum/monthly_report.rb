@@ -7,8 +7,14 @@ module Scrum
   # dormant. This builds the entry point the rake task and any scheduler use.
   class MonthlyReport
 
+    # Deprecated: schedules own report delivery now. Refusing here is what
+    # stops a site from sending the same report twice when both paths are on.
     def self.deliver!
       return [] unless Scrum::Setting.monthly_report_enabled == '1'
+      if ScrumReportSchedule.enabled.exists?
+        Rails.logger.warn('Scrum monthly report skipped: report schedules are configured')
+        return []
+      end
 
       recipients = receivers
       return [] if recipients.empty?

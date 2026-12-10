@@ -53,8 +53,14 @@ class SprintsController < ApplicationController
         end
       }
       format.api {
-        @sprints = @project.sprints_and_product_backlogs
+        all_sprints = @project.sprints_and_product_backlogs
+        limit = (params[:limit] || 25).to_i
+        offset = (params[:offset] || 0).to_i
+        @sprints = all_sprints.limit(limit).offset(offset)
         render :json => {
+          :total_count => all_sprints.count,
+          :limit => limit,
+          :offset => offset,
           :sprints => @sprints.map do |sprint|
             {
               :id => sprint.id,
@@ -84,7 +90,8 @@ class SprintsController < ApplicationController
     @board_pbis = board_scope.limit(per_page_option).offset(@board_paginator.offset)
     respond_to do |format|
       format.html
-      format.csv { send_data sprint_csv(@sprint.issues.visible), :type => 'text/csv; header=present',
+      format.csv { send_data sprint_csv(@sprint.issues.visible.limit(Setting.issues_export_limit.to_i)),
+                               :type => 'text/csv; header=present',
                                                              :filename => "sprint-#{@sprint.id}.csv" }
       format.pdf { send_data sprint_pdf, :type => 'application/pdf',
                                          :filename => "sprint-#{@sprint.id}.pdf",
@@ -295,6 +302,14 @@ class SprintsController < ApplicationController
 
   def retrospective
     @retro_data = @sprint.retrospective ? @sprint.retrospective.to_h : {}
+    respond_to do |format|
+      format.html
+      format.csv { send_data retrospective_csv, :type => 'text/csv; header=present',
+                                               :filename => "retrospective-#{@sprint.id}.csv" }
+      format.pdf { send_data retrospective_pdf, :type => 'application/pdf',
+                                               :filename => "retrospective-#{@sprint.id}.pdf",
+                                               :disposition => 'inline' }
+    end
   end
 
   def save_retrospective
@@ -304,7 +319,11 @@ class SprintsController < ApplicationController
   end
 
   def epics
-    @pbis = @sprint.pbis.includes(:fixed_version, :status, :assigned_to)
+    epic_scope = @sprint.pbis
+    @epic_pbi_count = epic_scope.count
+    @epic_paginator = Redmine::Pagination::Paginator.new(@epic_pbi_count, per_page_option, params[:page])
+    @pbis = epic_scope.includes(:fixed_version, :status, :assigned_to)
+                      .limit(per_page_option).offset(@epic_paginator.offset)
     children = Issue.where(:parent_id => @pbis.map(&:id)).visible.includes(:status, :assigned_to)
     @tasks_by_parent = children.group_by(&:parent_id)
     @epics = @pbis.group_by(&:fixed_version)
@@ -345,27 +364,84 @@ class SprintsController < ApplicationController
     end
   end
 
+  RETROSPECTIVE_LABELS = {
+    'went_well' => :label_retro_went_well,
+    'didnt_go_well' => :label_retro_didnt_go_well,
+    'action_items' => :label_retro_action_items
+  }.freeze
+
   private
 
-  def sprint_pdf
-    issues = @sprint.issues.visible.limit(Setting.issues_export_limit.to_i)
-    rows = issues.map do |issue|
-      [issue.id, issue.tracker && issue.tracker.name, issue.subject,
-       issue.status && issue.status.name,
-       issue.priority && issue.priority.name,
-       issue.assigned_to && issue.assigned_to.name,
-       issue.story_points.to_f, issue.pending_effort.to_f]
+  def retrospective_rows
+    RETROSPECTIVE_LABELS.map do |key, label|
+      [I18n.t(label), @retro_data[key].to_s]
     end
+  end
+
+  def retrospective_csv
+    CSV.generate do |csv|
+      csv << [I18n.t(:label_sprint), @sprint.name]
+      retrospective_rows.each { |row| csv << row }
+      csv << [I18n.t(:label_updated_by), @retro_data['updated_by']]
+    end
+  end
+
+  def retrospective_pdf
+    Scrum::PdfExport.table("#{I18n.t(:label_retrospective)} - #{@sprint.name}",
+                           [I18n.t(:label_retro_heading), I18n.t(:label_comment)],
+                           retrospective_rows, 'P')
+  end
+
+  # Mirrors the board rather than flattening it: one block per status column,
+  # each listing the PBIs in that column with their tasks nested underneath.
+  def sprint_pdf
     Scrum::PdfExport.table(
       "#{l(:label_sprint_board)} - #{@sprint.name}",
-      [l(:field_id), l(:field_tracker), l(:field_subject), l(:field_status),
-       l(:field_priority), l(:field_assigned_to), l(:label_story_points), l(:field_pending_effort)],
-      rows)
+      [l(:field_status), l(:label_pbi_plural), l(:field_subject),
+       l(:field_tracker), l(:field_assigned_to),
+       l(:label_story_points), l(:field_pending_effort)],
+      sprint_board_rows)
+  end
+
+  def sprint_board_rows
+    limit = Setting.issues_export_limit.to_i
+    emitted = 0
+    pbis = @sprint.pbis.to_a
+    rows = []
+
+    IssueStatus.task_statuses.each do |status|
+      pbis.each do |pbi|
+        break if emitted >= limit
+        tasks = if pbi.is_simple_pbi?
+                  pbi.status_id == status.id ? [pbi] : []
+                else
+                  pbi.children.select { |child| child.status_id == status.id && child.visible? }
+                end
+        next if tasks.empty?
+
+        tasks.each do |task|
+          break if emitted >= limit
+          rows << [status.name,
+                   pbi.is_simple_pbi? ? '' : pbi.subject,
+                   task.subject,
+                   task.tracker && task.tracker.name,
+                   task.assigned_to && task.assigned_to.name,
+                   task.is_simple_pbi? ? pbi.story_points.to_f : '',
+                   task.pending_effort.to_f]
+          emitted += 1
+        end
+      end
+      break if emitted >= limit
+    end
+
+    rows
   end
 
   def sprint_csv(issues)
     CSV.generate do |csv|
-      csv << ['id', 'subject', 'tracker', 'status', 'assigned_to', 'pending_effort', 'story_points']
+      csv << [I18n.t(:field_id), I18n.t(:field_subject), I18n.t(:field_tracker),
+              I18n.t(:field_status), I18n.t(:field_assigned_to),
+              I18n.t(:field_pending_effort), I18n.t(:label_story_points)]
       issues.each do |issue|
         csv << [issue.id, issue.subject,
                 issue.tracker && issue.tracker.name, issue.status && issue.status.name,

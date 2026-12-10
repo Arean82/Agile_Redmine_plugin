@@ -6,6 +6,7 @@ require 'net/http'
 require 'uri'
 require 'ipaddr'
 require 'resolv'
+require 'openssl'
 
 module Scrum
   # Posts sprint lifecycle events to a webhook. The host is resolved before the
@@ -24,16 +25,13 @@ module Scrum
       ::/128 ::1/128 fc00::/7 fe80::/10 ff00::/8
     ).map { |range| IPAddr.new(range) }.freeze
 
-    # Delivers without holding the request for the connect and read timeouts;
-    # the worker thread logs its own failures.
+    # Queues the delivery so the request is not held for the connect and read
+    # timeouts. Falls back to an inline send when no queue adapter can enqueue.
     def self.notify_later(url, payload)
-      Thread.new do
-        begin
-          notify(url, payload)
-        rescue StandardError => e
-          Rails.logger.error("Scrum webhook worker failed: #{e.class}: #{e.message}")
-        end
-      end
+      Scrum::WebhookDeliveryJob.perform_later(url, payload)
+    rescue StandardError => e
+      Rails.logger.warn("Scrum webhook could not be queued (#{e.class}: #{e.message}), sending inline")
+      notify(url, payload)
     end
 
     def self.notify(url, payload)
@@ -56,13 +54,24 @@ module Scrum
       http.read_timeout = READ_TIMEOUT
       request = Net::HTTP::Post.new(uri.request_uri)
       request['Content-Type'] = 'application/json'
-      request.body = payload.to_json
+      body = payload.to_json
+      signature = signature_for(body)
+      request['X-Scrum-Signature'] = signature if signature
+      request.body = body
       response = http.request(request)
       Rails.logger.info("Scrum webhook delivered: #{response.code}")
       true
     rescue StandardError => e
       Rails.logger.error("Scrum webhook failed: #{e.class}: #{e.message}")
       false
+    end
+
+    # sha256=<hex> over the exact body, so a receiver can prove the payload came
+    # from this installation. Absent when no secret is configured.
+    def self.signature_for(body)
+      secret = Scrum::Setting.respond_to?(:webhook_secret) ? Scrum::Setting.webhook_secret.to_s : ''
+      return nil if secret.empty?
+      "sha256=#{OpenSSL::HMAC.hexdigest('SHA256', secret, body)}"
     end
 
     def self.blocked_host?(host)

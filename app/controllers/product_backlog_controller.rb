@@ -47,7 +47,8 @@ class ProductBacklogController < ApplicationController
     @page_pbis = @product_backlog.pbis(@pbi_filter).limit(per_page_option).offset(@pagination.offset)
     respond_to do |format|
       format.html
-      format.csv { send_data product_backlog_csv(@product_backlog.pbis(@pbi_filter)), :type => 'text/csv; header=present',
+      format.csv { send_data product_backlog_csv(@product_backlog.pbis(@pbi_filter).limit(Setting.issues_export_limit.to_i)),
+                               :type => 'text/csv; header=present',
                                                                     :filename => "backlog-#{@project.identifier}.csv" }
       format.pdf { send_data product_backlog_pdf, :type => 'application/pdf',
                                                    :filename => "backlog-#{@project.identifier}.pdf",
@@ -264,7 +265,10 @@ private
 
   def product_backlog_csv(pbis)
     CSV.generate do |csv|
-      csv << ['id', 'position', 'subject', 'tracker', 'status', 'assigned_to', 'story_points', 'closed']
+      csv << [I18n.t(:field_id), I18n.t(:field_position), I18n.t(:field_subject),
+              I18n.t(:field_tracker), I18n.t(:field_status),
+              I18n.t(:field_assigned_to), I18n.t(:label_story_points),
+              I18n.t(:label_closed)]
       pbis.each do |pbi|
         csv << [pbi.id, pbi.position, pbi.subject,
                 pbi.tracker && pbi.tracker.name, pbi.status && pbi.status.name,

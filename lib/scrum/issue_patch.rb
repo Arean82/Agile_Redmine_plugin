@@ -57,7 +57,7 @@ module Scrum
           if self.closed?
             self.journals.order('created_on DESC').each do |journal|
               journal.details.where(:prop_key => 'status_id',
-                                    :value => closed_statuses).each do |detail|
+                                    :value => closed_statuses).each do |_detail|
                 completed_date = journal.created_on
               end
               break unless completed_date.nil?
@@ -119,9 +119,9 @@ module Scrum
           value = 0.0
           if self.scrum_closed? and self.has_story_points?
             value = self.story_points.to_f
-          elsif self.has_story_points? and
-                self.has_remaining_story_points? and
-            sps = self.story_points
+          elsif self.has_story_points? &&
+                self.has_remaining_story_points? &&
+                (sps = self.story_points)
             remaining_sps = self.remaining_story_points
             unless sps.nil? or remaining_sps.nil?
               value = (sps - remaining_sps).to_f
@@ -193,6 +193,7 @@ module Scrum
 
         def sortable?()
           is_sortable = false
+          # rubocop:disable Lint/DuplicateBranch -- both branches set the same flag for different roles
           if is_pbi? and editable? and sprint and
              ((User.current.allowed_to?(:edit_product_backlog, project) and (sprint.is_product_backlog?)) or
               (User.current.allowed_to?(:edit_sprint_board, project) and (!(sprint.is_product_backlog?))))
@@ -201,6 +202,7 @@ module Scrum
                 User.current.allowed_to?(:edit_sprint_board, project) and !sprint.is_product_backlog?
             is_sortable = true
           end
+          # rubocop:enable Lint/DuplicateBranch
           return is_sortable
         end
 
@@ -271,9 +273,7 @@ module Scrum
         end
 
         def pending_effort=(new_effort)
-          if is_task?
-            self.any_pending_effort = new_effort
-          elsif self.is_pbi? and Scrum::Setting.use_remaining_story_points?
+          if is_task? || (is_pbi? && Scrum::Setting.use_remaining_story_points?)
             self.any_pending_effort = new_effort
           end
         end
@@ -333,13 +333,10 @@ module Scrum
         def total_time
           # Cache added
           unless defined?(@total_time)
-            if self.is_simple_pbi?
-              the_pending_effort = self.pending_effort
-              the_spent_hours = self.spent_hours
-            elsif self.is_pbi?
+            if self.is_pbi? && !self.is_simple_pbi?
               the_pending_effort = self.pending_effort_children
               the_spent_hours = self.children.collect{|task| task.spent_hours}.compact.sum
-            elsif self.is_task?
+            elsif self.is_simple_pbi? || self.is_task?
               the_pending_effort = self.pending_effort
               the_spent_hours = self.spent_hours
             end
@@ -474,6 +471,7 @@ module Scrum
               move_issue_to_the_end_of_the_sprint
             end
           elsif sprint and (old_sprint = Sprint.find_by_id(sprint_id_was))
+            # rubocop:disable Lint/DuplicateBranch -- distinct moves that happen to share a target
             if old_sprint.is_product_backlog
               # From PB to Sprint
               move_issue_to_the_end_of_the_sprint
@@ -484,6 +482,7 @@ module Scrum
               # From Sprint to Sprint
               move_issue_to_the_end_of_the_sprint
             end
+            # rubocop:enable Lint/DuplicateBranch
           end
         end
 

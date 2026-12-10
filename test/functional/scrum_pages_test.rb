@@ -122,12 +122,27 @@ class SprintPagesTest < Redmine::ControllerTest
     assert_equal assigns(:board_pbi_count), assigns(:board_pbis).to_a.size + assigns(:board_paginator).offset
   end
 
+  def test_board_csv_honours_the_export_limit_and_localised_headers
+    Setting.issues_export_limit = 1
+    put_issue_in_sprint(issues(:issues_001), @sprint)
+    put_issue_in_sprint(issues(:issues_002), @sprint)
+
+    get :show, :params => {:id => @sprint.id, :format => 'csv'}
+    assert_response :success
+
+    rows = response.body.split("\n").reject(&:empty?)
+    assert_equal 2, rows.size, 'one header row plus one issue, capped by the export limit'
+    assert_includes rows.first, I18n.t(:field_subject)
+  ensure
+    Setting.issues_export_limit = 500
+  end
+
   def test_board_exports_csv
     put_issue_in_sprint(issues(:issues_001), @sprint)
     get :show, :params => {:id => @sprint.id, :format => 'csv'}
     assert_response :success
     assert_match 'text/csv', response.content_type
-    assert_includes response.body, 'subject'
+    assert_includes response.body, I18n.t(:field_subject)
   end
 
   def test_board_exports_pdf
@@ -136,6 +151,53 @@ class SprintPagesTest < Redmine::ControllerTest
     assert_response :success
     assert_equal 'application/pdf', response.content_type
     assert response.body.start_with?('%PDF'), 'response is not a PDF document'
+  end
+
+  def test_board_rows_group_tasks_under_their_status
+    pbi = issues(:issues_001)
+    task = issues(:issues_002)
+    pbi.update_columns(:sprint_id => @sprint.id, :tracker_id => 1, :status_id => 1)
+    task.update_columns(:sprint_id => @sprint.id, :tracker_id => 2, :status_id => 1,
+                        :parent_id => pbi.id)
+
+    get :show, :params => {:id => @sprint.id, :format => 'pdf'}
+    rows = @controller.send(:sprint_board_rows)
+    assert rows.any?, 'the board export must contain rows'
+    statuses = rows.map(&:first).uniq
+    assert statuses.all? { |name| IssueStatus.task_statuses.map(&:name).include?(name) },
+           'every row must sit in a board column'
+    task_row = rows.detect { |row| row[2] == task.subject }
+    assert_not_nil task_row, 'the task must appear'
+    assert_equal pbi.subject, task_row[1], 'the task row must name its parent PBI'
+  end
+
+  def test_stats_export_csv_and_pdf
+    put_issue_in_sprint(issues(:issues_001), @sprint)
+    get :stats, :params => {:id => @sprint.id, :format => 'csv'}
+    assert_response :success
+    assert_match 'text/csv', response.content_type
+
+    get :stats, :params => {:id => @sprint.id, :format => 'pdf'}
+    assert_response :success
+    assert_equal 'application/pdf', response.content_type
+    assert response.body.start_with?('%PDF')
+  end
+
+  def test_retrospective_export_csv_and_pdf
+    SprintRetrospective.record!(@sprint.id, {'went_well' => 'Deployed on time'}, User.find(1))
+    get :retrospective, :params => {:id => @sprint.id, :format => 'csv'}
+    assert_response :success
+    assert_includes response.body, 'Deployed on time'
+
+    get :retrospective, :params => {:id => @sprint.id, :format => 'pdf'}
+    assert_response :success
+    assert_equal 'application/pdf', response.content_type
+  end
+
+  def test_epics_is_paginated
+    get :epics, :params => {:id => @sprint.id}
+    assert_response :success
+    assert_not_nil assigns(:epic_paginator)
   end
 
   def test_epics_page_renders
@@ -215,7 +277,7 @@ class ProductBacklogJsonTest < Redmine::ControllerTest
     get :show, :params => {:id => @backlog.id, :format => 'csv', :key => @token.value}
     assert_response :success
     assert_match 'text/csv', response.content_type
-    assert_includes response.body, 'story_points'
+    assert_includes response.body, I18n.t(:label_story_points)
   end
 
   def test_sort_json_reorders_the_backlog

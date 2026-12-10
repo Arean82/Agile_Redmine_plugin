@@ -29,10 +29,10 @@ module Scrum
        dod_enforce
        show_scope_creep).each do |setting|
       src = <<-END_SRC
-      def self.#{setting}
+    def self.#{setting}
         setting_or_default_boolean(:#{setting})
       end
-      def self.#{setting}?
+    def self.#{setting}?
         setting_or_default_boolean(:#{setting})
       end
       END_SRC
@@ -48,9 +48,12 @@ module Scrum
        notify_on_sprint_completed
        monthly_report_enabled
        monthly_report_receivers
-       webhook_url).each do |setting|
+       webhook_url
+       max_report_deliveries
+       scheduler_interval_seconds
+       webhook_secret).each do |setting|
       src = <<-END_SRC
-      def self.#{setting}
+    def self.#{setting}
         setting_or_default(:#{setting})
       end
       END_SRC
@@ -63,7 +66,7 @@ module Scrum
        task_tracker_ids
        verification_activity_ids).each do |setting|
       src = <<-END_SRC
-      def self.#{setting}
+    def self.#{setting}
         collect_ids(:#{setting})
       end
       END_SRC
@@ -76,7 +79,7 @@ module Scrum
        story_points_custom_field_id
        doer_reviewer_postit_user_field_id).each do |setting|
       src = <<-END_SRC
-      def self.#{setting}
+    def self.#{setting}
         ::Setting.plugin_scrum[:#{setting}.to_s]
       end
       END_SRC
@@ -90,78 +93,76 @@ module Scrum
       SPRINT_BOARD_CUSTOM_FIELDS = 'sprint_board_custom_fields'
     end
 
-    def self.tracker_fields(tracker, type = TrackerFields::FIELDS)
+  def self.tracker_fields(tracker, type = TrackerFields::FIELDS)
       collect("tracker_#{tracker}_#{type}")
     end
 
-    def self.tracker_field?(tracker, field, type = TrackerFields::FIELDS)
+  def self.tracker_field?(tracker, field, type = TrackerFields::FIELDS)
       tracker_fields(tracker, type).include?(field.to_s)
     end
 
-    def self.sprint_board_fields
+  def self.sprint_board_fields
       [:status_id, :category_id, :fixed_version_id]
     end
 
-    def self.task_tracker
+  def self.task_tracker
       Tracker.all(task_tracker_ids)
     end
 
-    def self.tracker_id_color(id)
-      setting_or_default("tracker_#{id.to_s}_color")
+  def self.tracker_id_color(id)
+      setting_or_default("tracker_#{id}_color")
     end
 
-    def self.product_burndown_sprints
+  def self.product_burndown_sprints
       setting_or_default_integer(:product_burndown_sprints, :min => 0)
     end
 
-    def self.product_burndown_extra_sprints
+  def self.product_burndown_extra_sprints
       setting_or_default_integer(:product_burndown_extra_sprints, :min => 0)
     end
 
-    def self.lowest_speed
+  def self.lowest_speed
       setting_or_default_integer(:lowest_speed, :min => 0, :max => 99)
     end
 
-    def self.low_speed
+  def self.low_speed
       setting_or_default_integer(:low_speed, :min => 0, :max => 99)
     end
 
-    def self.high_speed
+  def self.high_speed
       setting_or_default_integer(:high_speed, :min => 101, :max => 10000)
     end
 
-    def self.wip_limit
+  def self.wip_limit
       setting_or_default_integer(:wip_limit, :min => 1, :max => 100)
     end
 
-    def self.default_sprint_days
+  def self.default_sprint_days
       setting_or_default_integer(:default_sprint_days, :min => 1, :max => 20)
     end
 
-  private
-
-    def self.setting_or_default(setting)
+  def self.setting_or_default(setting)
       ::Setting.plugin_scrum[setting.to_s] || Redmine::Plugin::registered_plugins[:scrum].settings[:default][setting]
     end
 
-    def self.setting_or_default_boolean(setting)
+  def self.setting_or_default_boolean(setting)
       setting_or_default(setting) == '1'
     end
 
-    def self.setting_or_default_integer(setting, options = {})
+  def self.setting_or_default_integer(setting, options = {})
       value = setting_or_default(setting).to_i
       value = options[:min] if options[:min] and value < options[:min]
       value = options[:max] if options[:max] and value > options[:max]
       value
     end
 
-    def self.collect_ids(setting)
-      (::Setting.plugin_scrum[setting.to_s] || []).collect{|value| value.to_i}
-    end
-
-    def self.collect(setting)
-      (::Setting.plugin_scrum[setting.to_s] || [])
-    end
-
+  def self.collect_ids(setting)
+    (::Setting.plugin_scrum[setting.to_s] || []).collect{|value| value.to_i}
   end
+
+  def self.collect(setting)
+    (::Setting.plugin_scrum[setting.to_s] || [])
+  end
+
+end
 end

@@ -8,3 +8,7 @@ Thumbs.db
 .idea/
 tmp/
 log/
+
+# Working analysis, not shipped with the plugin
+TELEMETRY-ZABBIX.md
+LLM_ANALYSIS.md

@@ -7,11 +7,11 @@
 
 <h3><%= l(:label_recent_sprints) %></h3>
 <ul>
-  <% (@project.sprints.limit(5) rescue []).each do |sprint| %>
+  <% Array(@summary && @summary[:sprints]).each do |sprint| %>
     <li>
-      <strong><%= link_to sprint.name, sprint_url(sprint) %></strong>
-      (<%= sprint.status.capitalize %>) -
-      <%= sprint.closed_story_points %> / <%= sprint.story_points %> SP
+      <strong><%= sprint[:name] %></strong>
+      (<%= sprint[:status].to_s.capitalize %>) -
+      <%= sprint[:closed_story_points] %> / <%= sprint[:story_points] %> SP
     </li>
   <% end %>
 </ul>

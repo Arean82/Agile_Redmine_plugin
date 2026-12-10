@@ -112,3 +112,20 @@ post "scrum/:pbi_id/move_to_product_backlog",
      :as => :move_to_product_backlog
 
 post 'sprints/quick_note', to: 'sprints#quick_note'
+
+# Admin: report schedules. Not project scoped and not part of the API.
+get    'scrum_schedules',            :to => 'scrum_schedules#index',   :as => 'scrum_schedules'
+get    'scrum_schedules/new',        :to => 'scrum_schedules#new',     :as => 'new_scrum_schedule'
+post   'scrum_schedules',            :to => 'scrum_schedules#create'
+get    'scrum_schedules/:id/edit',   :to => 'scrum_schedules#edit',    :as => 'edit_scrum_schedule'
+put    'scrum_schedules/:id',        :to => 'scrum_schedules#update',  :as => 'scrum_schedule'
+patch  'scrum_schedules/:id',        :to => 'scrum_schedules#update'
+delete 'scrum_schedules/:id',        :to => 'scrum_schedules#destroy'
+post   'scrum_schedules/:id/send_now', :to => 'scrum_schedules#send_now', :as => 'send_now_scrum_schedule'
+post   'scrum_schedules/run_now',      :to => 'scrum_schedules#run_now',  :as => 'run_now_scrum_schedules'
+post   'scrum_schedules/opt_out',      :to => 'scrum_schedules#opt_out',  :as => 'opt_out_scrum_schedules'
+post   'scrum_schedules/opt_in',       :to => 'scrum_schedules#opt_in',   :as => 'opt_in_scrum_schedules'
+
+get    'my/scrum_reports', :to => 'scrum_reports#show',   :as => 'my_scrum_reports'
+put    'my/scrum_reports', :to => 'scrum_reports#update'
+patch  'my/scrum_reports', :to => 'scrum_reports#update'

@@ -14,6 +14,19 @@ class MonthlyReportTest < ActiveSupport::TestCase
     @project = projects(:projects_001)
     EnabledModule.create!(:project_id => @project.id, :name => 'scrum')
     @project.reload
+    ScrumReportSchedule.delete_all
+  end
+
+  # The legacy path must not compete with schedules, or a site sends twice.
+  def test_refuses_to_send_when_schedules_are_configured
+    ScrumReportSchedule.create!(:name => 'Scheduled', :cron => '0 9 * * *',
+                                :timezone => 'UTC', :scope_type => 'project',
+                                :project_id => @project.id, :audience => 'emails',
+                                :emails => 'a@example.com')
+    Scrum::Setting.stubs(:monthly_report_enabled).returns('1')
+    Scrum::Setting.stubs(:monthly_report_receivers).returns('a@example.com')
+    SprintMailer.expects(:monthly_report).never
+    assert_equal [], Scrum::MonthlyReport.deliver!
   end
 
   def test_receivers_are_split_and_stripped
@@ -45,7 +58,7 @@ class MonthlyReportTest < ActiveSupport::TestCase
     summary = Scrum::MonthlyReport.summary_for(@project)
     assert_equal Date.today, summary[:generated_on]
     assert_kind_of Array, summary[:sprints]
-    assert summary[:sprints].all? { |entry| entry.key?(:closed_story_points) }
+    assert(summary[:sprints].all? { |entry| entry.key?(:closed_story_points) })
   end
 
 end

@@ -72,10 +72,18 @@ class WebhookNotifierTest < ActiveSupport::TestCase
     assert_nil Scrum::WebhookNotifier.allowed_address(nil)
   end
 
-  def test_notify_later_hands_off_and_returns_a_thread
-    thread = Scrum::WebhookNotifier.notify_later('http://127.0.0.1/hook', :text => 'x')
-    assert_kind_of Thread, thread
-    thread.join(10)
+  def test_notify_later_queues_the_delivery
+    previous = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    ActiveJob::Base.queue_adapter.enqueued_jobs.clear
+
+    assert_difference 'ActiveJob::Base.queue_adapter.enqueued_jobs.size', 1 do
+      Scrum::WebhookNotifier.notify_later('http://127.0.0.1/hook', :text => 'x')
+    end
+    assert_equal 'Scrum::WebhookDeliveryJob',
+                 ActiveJob::Base.queue_adapter.enqueued_jobs.last[:job].to_s
+  ensure
+    ActiveJob::Base.queue_adapter = previous
   end
 
 end

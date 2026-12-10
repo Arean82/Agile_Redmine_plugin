@@ -116,10 +116,47 @@ jobs:
       - name: Run plugin tests
         working-directory: redmine
         run: |
-          for file in plugins/scrum/test/unit/*_test.rb plugins/scrum/test/functional/*_test.rb; do
+          for file in plugins/scrum/test/unit/*_test.rb plugins/scrum/test/functional/*_test.rb plugins/scrum/test/integration/*_test.rb; do
             echo "== $file"
             bundle exec ruby -Itest "$file"
           done
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Redmine
+        uses: actions/checkout@v6
+        with:
+          repository: redmine/redmine
+          ref: '7.0-stable'
+          path: redmine
+
+      - name: Checkout plugin
+        uses: actions/checkout@v6
+        with:
+          path: redmine/plugins/scrum
+
+      - name: Install Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: redmine
+
+      - name: Syntax-check Ruby, compile ERB, parse locales
+        working-directory: redmine
+        run: bundle exec rake redmine:plugins:scrum:lint
+
+      # Rubocop runs outside the app bundle: the gem is in Redmine's development
+      # group, which the CI install skips, and the plugin must not add a runtime
+      # dependency for a lint check.
+      - name: Install Rubocop
+        run: gem install rubocop --no-document --version '~> 1.88'
+
+      - name: Rubocop correctness cops (Lint, Security)
+        working-directory: redmine/plugins/scrum
+        run: rubocop -c .rubocop.yml --only Lint,Security app lib test db
 
   javascript-tests:
     name: JavaScript tests

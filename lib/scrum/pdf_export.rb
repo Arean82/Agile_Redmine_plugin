@@ -26,8 +26,9 @@ module Scrum
       pdf.RDMCell(0, 5, I18n.l(User.current.today), 0, 1, 'L')
       pdf.ln(2)
 
-      width = pdf.get_page_width - 2 * MARGIN
-      widths = column_widths(headers.size, width)
+      width = pdf.get_page_width - (2 * MARGIN)
+      column_count = headers.size
+      widths = column_widths(column_count, width)
 
       pdf.SetFontStyle('B', 7)
       headers.each_with_index do |header, index|
@@ -37,7 +38,8 @@ module Scrum
 
       pdf.SetFontStyle('', 7)
       rows.each do |row|
-        row.each_with_index do |value, index|
+        cells = normalise_row(row, column_count)
+        cells.each_with_index do |value, index|
           pdf.RDMCell(widths[index], ROW_HEIGHT, clip(value), 1, 0, 'L')
         end
         pdf.ln
@@ -54,6 +56,14 @@ module Scrum
       narrow = total * 0.1
       wide = total - (narrow * (column_count - 1))
       Array.new(column_count) { |index| index == subject ? wide : narrow }
+    end
+
+    # A ragged row would silently lose cells or leave columns blank, so it is
+    # padded or truncated to the header width instead.
+    def self.normalise_row(row, column_count)
+      cells = Array(row).first(column_count)
+      cells += [nil] * (column_count - cells.size)
+      cells
     end
 
     def self.clip(value)

@@ -217,7 +217,7 @@ class ScrumController < ApplicationController
       @pbi.sprint = @sprint
       update_attributes(@pbi, params)
       @pbi.save!
-    rescue Exception => @exception
+    rescue StandardError => @exception
       logger.error("Exception: #{@exception.inspect}")
     end
     respond_to do |format|
@@ -252,7 +252,7 @@ class ScrumController < ApplicationController
       @pbi.init_journal(User.current, params[:issue][:notes])
       update_attributes(@pbi, params)
       @pbi.save!
-    rescue Exception => @exception
+    rescue StandardError => @exception
       logger.error("Exception: #{@exception.inspect}")
     end
     respond_to do |format|
@@ -291,7 +291,7 @@ class ScrumController < ApplicationController
         else
           raise "Invalid position: #{@position.inspect}"
       end
-    rescue Exception => @exception
+    rescue StandardError => @exception
       logger.error("Exception: #{@exception.inspect}")
     end
   end
@@ -301,7 +301,7 @@ class ScrumController < ApplicationController
       raise "The project hasn't defined any Sprint yet" unless @project.last_sprint
       @previous_sprint = @pbi.sprint
       move_issue_to_sprint(@pbi, @project.last_sprint)
-    rescue Exception => @exception
+    rescue StandardError => @exception
       logger.error("Exception: #{@exception.inspect}")
     end
     respond_to do |format|
@@ -328,7 +328,7 @@ class ScrumController < ApplicationController
         flash[:notice] = l(:label_pbis_moved,
                            :pbis => not_closed_pbis_links.join(', '))
       end
-    rescue Exception => exception
+    rescue StandardError => exception
       logger.error("Exception: #{exception.inspect}")
       flash[:error] = exception
     end
@@ -339,7 +339,7 @@ class ScrumController < ApplicationController
     begin
       product_backlog = @project.product_backlogs.find(params[:id])
       move_issue_to_sprint(@pbi, product_backlog)
-    rescue Exception => @exception
+    rescue StandardError => @exception
       logger.error("Exception: #{@exception.inspect}")
     end
     respond_to do |format|
@@ -362,7 +362,7 @@ class ScrumController < ApplicationController
       format.html
       format.js
     end
-  rescue Exception => e
+  rescue StandardError => e
     logger.error("Exception: #{e.inspect}")
     render_404
   end
@@ -383,7 +383,7 @@ class ScrumController < ApplicationController
       update_attributes(@task, params)
       @task.save!
       @task.pending_effort = params[:issue][:pending_effort]
-    rescue Exception => @exception
+    rescue StandardError => @exception
       logger.error("Exception: #{@exception.inspect}")
     end
     respond_to do |format|
@@ -421,7 +421,7 @@ class ScrumController < ApplicationController
       update_attributes(@issue, params)
       @issue.save!
       @issue.pending_effort = params[:issue][:pending_effort]
-    rescue Exception => @exception
+    rescue StandardError => @exception
       logger.error("Exception: #{@exception.inspect}")
     end
     respond_to do |format|

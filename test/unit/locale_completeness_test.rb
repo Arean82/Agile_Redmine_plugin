@@ -9,7 +9,7 @@ require File.expand_path('../../test_helper', __FILE__)
 # parity so a new English key forces a translation decision.
 class LocaleCompletenessTest < ActiveSupport::TestCase
 
-  LOCALES = %w(en es fr zh).freeze
+  LOCALES = %w(en es fr zh de pt-BR ja).freeze
 
   def locale_path(code)
     File.join(File.dirname(__FILE__), '..', '..', 'config', 'locales', "#{code}.yml")

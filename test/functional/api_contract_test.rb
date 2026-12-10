@@ -46,6 +46,18 @@ class SprintsApiContractTest < Redmine::ControllerTest
     stub_scrum_settings
   end
 
+  def test_sprint_index_honours_limit_and_offset
+    get :index, :params => {:project_id => @project.id, :format => 'json', :key => @token.value,
+                            :limit => 1, :offset => 0}
+
+    assert_response :success
+    payload = JSON.parse(response.body)
+    assert_equal 1, payload['limit']
+    assert_equal 0, payload['offset']
+    assert payload.key?('total_count')
+    assert_equal 1, payload['sprints'].size
+  end
+
   def test_sprint_index_json_contract
     get :index, :params => {:project_id => @project.id, :format => 'json', :key => @token.value}
 
