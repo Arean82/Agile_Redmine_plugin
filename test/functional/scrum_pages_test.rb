@@ -45,6 +45,13 @@ module ScrumPagesHelpers
     issue.update_columns(:sprint_id => sprint.id, :tracker_id => 1, :status_id => 1)
   end
 
+  # `assigns` was extracted to the rails-controller-testing gem, which this
+  # plugin's CI bundle does not include. Reading the controller's instance
+  # variables keeps the tests identical in meaning without adding a dependency.
+  def scrum_assigns(name)
+    @controller.instance_variable_get("@#{name}")
+  end
+
 end
 
 class SprintPagesTest < Redmine::ControllerTest
@@ -118,8 +125,8 @@ class SprintPagesTest < Redmine::ControllerTest
     @sprint.pbis.length
     get :show, :params => {:id => @sprint.id}
     assert_response :success
-    assert_not_nil assigns(:board_paginator)
-    assert_equal assigns(:board_pbi_count), assigns(:board_pbis).to_a.size + assigns(:board_paginator).offset
+    assert_not_nil scrum_assigns(:board_paginator)
+    assert_equal scrum_assigns(:board_pbi_count), scrum_assigns(:board_pbis).to_a.size + scrum_assigns(:board_paginator).offset
   end
 
   def test_board_csv_honours_the_export_limit_and_localised_headers
@@ -197,7 +204,7 @@ class SprintPagesTest < Redmine::ControllerTest
   def test_epics_is_paginated
     get :epics, :params => {:id => @sprint.id}
     assert_response :success
-    assert_not_nil assigns(:epic_paginator)
+    assert_not_nil scrum_assigns(:epic_paginator)
   end
 
   def test_epics_page_renders
@@ -322,15 +329,15 @@ class GlobalBoardTest < Redmine::ControllerTest
   def test_global_board_shows_nothing_to_an_anonymous_visitor
     get :global_board
     assert_response :success
-    assert_equal [], assigns(:sprints)
+    assert_equal [], scrum_assigns(:sprints)
   end
 
   def test_global_board_lists_open_sprints_of_visible_projects
     login_as_admin
     get :global_board
     assert_response :success
-    assert_not_nil assigns(:sprints)
-    assert_includes assigns(:sprints).map(&:id), sprints(:scrum_sprint_open).id
+    assert_not_nil scrum_assigns(:sprints)
+    assert_includes scrum_assigns(:sprints).map(&:id), sprints(:scrum_sprint_open).id
   end
 
 end
