@@ -1,4 +1,4 @@
-<div class="scrum-board-header" data-current-user-id="<%= User.current.id %>" data-wip-limit="<%= Scrum::Setting.wip_limit %>">
+<div class="scrum-board-header" data-current-user-id="<%= User.current.id %>" data-wip-limit="<%= Scrum::Setting.wip_limit %>" data-scrum-text-quick-note="<%= l(:label_quick_note_prompt) %>" data-scrum-text-add-note="<%= l(:label_add_note) %>" data-scrum-text-note-added="<%= l(:label_note_added) %>" data-scrum-text-card-moved="<%= l(:label_card_moved) %>" data-scrum-text-card-move-failed="<%= l(:label_card_move_failed) %>">
   <div class="scrum-metrics-bar">
     <div class="scrum-metric-pill <%= @sprint.open? ? 'success' : '' %>">
       <span><strong><%= l(:field_status) %>:</strong> <%= l(:"sprint_status_#{@sprint.status}") %></span>

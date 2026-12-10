@@ -2,6 +2,8 @@
 # Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
 # Licence: MIT - see license.txt at the plugin root for the full text.
 
+require 'csv'
+
 class SprintsController < ApplicationController
 
   menu_item :sprint
@@ -27,7 +29,8 @@ class SprintsController < ApplicationController
   before_action :calculate_stats, :only => [:show, :burndown, :stats]
   before_action :authorize
 
-  accept_api_auth :index, :show, :create, :update, :destroy, :spillover, :change_issue_status, :user_stats, :burndown_data
+  accept_api_auth :index, :show, :create, :update, :destroy, :spillover, :change_issue_status,
+                  :user_stats, :burndown_data, :quick_note
 
   helper :custom_fields
   helper :scrum
@@ -75,8 +78,17 @@ class SprintsController < ApplicationController
     if @sprint.is_product_backlog?
       redirect_to project_product_backlog_index_path(@project) and return
     end
+    board_scope = @sprint.pbis
+    @board_pbi_count = board_scope.count
+    @board_paginator = Redmine::Pagination::Paginator.new(@board_pbi_count, per_page_option, params[:page])
+    @board_pbis = board_scope.limit(per_page_option).offset(@board_paginator.offset)
     respond_to do |format|
       format.html
+      format.csv { send_data sprint_csv(@sprint.issues.visible), :type => 'text/csv; header=present',
+                                                             :filename => "sprint-#{@sprint.id}.csv" }
+      format.pdf { send_data sprint_pdf, :type => 'application/pdf',
+                                         :filename => "sprint-#{@sprint.id}.pdf",
+                                         :disposition => 'inline' }
       format.api {
         render :json => {
           :sprint => {
@@ -197,16 +209,21 @@ class SprintsController < ApplicationController
       if was_open && @sprint.status == 'closed'
         webhook_url = Scrum::Setting.webhook_url.to_s.strip
         if webhook_url.present?
-          Scrum::WebhookNotifier.notify(webhook_url,
-                                        :text => "Sprint *#{@sprint.name}* in *#{@project.name}* was closed!")
+          Scrum::WebhookNotifier.notify_later(webhook_url,
+                                              :text => "Sprint *#{@sprint.name}* in *#{@project.name}* was closed!")
         end
         if Scrum::Setting.notify_on_sprint_completed == '1'
           recipients = @project.members.includes(:user).map(&:user).compact.select(&:mail).map(&:mail).uniq
           if recipients.any?
             begin
               SprintMailer.sprint_completed(@sprint.id, recipients).deliver_later
-            rescue
-              SprintMailer.sprint_completed(@sprint.id, recipients).deliver_now rescue nil
+            rescue StandardError => e
+              Rails.logger.warn("Scrum sprint report enqueue failed (#{e.class}: #{e.message}), sending inline")
+              begin
+                SprintMailer.sprint_completed(@sprint.id, recipients).deliver_now
+              rescue StandardError => inner
+                Rails.logger.error("Scrum sprint report email failed: #{inner.class}: #{inner.message}")
+              end
             end
           end
         end
@@ -287,7 +304,9 @@ class SprintsController < ApplicationController
   end
 
   def epics
-    @pbis = @sprint.pbis.includes(:children, :fixed_version, :status, :assigned_to)
+    @pbis = @sprint.pbis.includes(:fixed_version, :status, :assigned_to)
+    children = Issue.where(:parent_id => @pbis.map(&:id)).visible.includes(:status, :assigned_to)
+    @tasks_by_parent = children.group_by(&:parent_id)
     @epics = @pbis.group_by(&:fixed_version)
   end
 
@@ -323,6 +342,36 @@ class SprintsController < ApplicationController
           render_api_errors(result[:message])
         end
       }
+    end
+  end
+
+  private
+
+  def sprint_pdf
+    issues = @sprint.issues.visible.limit(Setting.issues_export_limit.to_i)
+    rows = issues.map do |issue|
+      [issue.id, issue.tracker && issue.tracker.name, issue.subject,
+       issue.status && issue.status.name,
+       issue.priority && issue.priority.name,
+       issue.assigned_to && issue.assigned_to.name,
+       issue.story_points.to_f, issue.pending_effort.to_f]
+    end
+    Scrum::PdfExport.table(
+      "#{l(:label_sprint_board)} - #{@sprint.name}",
+      [l(:field_id), l(:field_tracker), l(:field_subject), l(:field_status),
+       l(:field_priority), l(:field_assigned_to), l(:label_story_points), l(:field_pending_effort)],
+      rows)
+  end
+
+  def sprint_csv(issues)
+    CSV.generate do |csv|
+      csv << ['id', 'subject', 'tracker', 'status', 'assigned_to', 'pending_effort', 'story_points']
+      issues.each do |issue|
+        csv << [issue.id, issue.subject,
+                issue.tracker && issue.tracker.name, issue.status && issue.status.name,
+                issue.assigned_to && issue.assigned_to.name,
+                issue.pending_effort.to_f, issue.story_points.to_f]
+      end
     end
   end
 

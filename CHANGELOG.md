@@ -24,6 +24,22 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   it is safe to re-run on every code reload.
 
 ### Added
+- Board and product backlog are paginated instead of loading every PBI at once.
+- Sprint board and product backlog export CSV and PDF. The PDF is built on
+  Redmine's `ITCPDF` (`Redmine::Export::PDF`), the same class core uses, so no
+  gem is added; both formats honour `issues_export_limit`.
+- Cards are keyboard operable: `←` / `→` move a focused card to the adjacent
+  workflow-permitted status, columns and cards carry ARIA roles and labels, and
+  moves are announced through a live region.
+- The webhook connects to the address it validated, closing the DNS-rebinding
+  window.
+- `sprints#epics` preloads child tasks instead of querying per PBI.
+- `redmine:plugins:scrum:monthly_report` rake task: the monthly report mailer
+  existed but nothing invoked it. The task sends one mail per active project with
+  the Scrum module to the configured receivers.
+- Board, statistics, roadmap and settings strings are translatable. Titles,
+  column labels, prompts and the "note added" message come from the locale files
+  instead of being hardcoded English in the views and in `scrum.js`.
 - WIP limit per status column is configurable (`Administration > Plugins > Scrum`).
 - Named, multiple view presets on the global board (save, load, delete).
 - Retrospective content is stored in a dedicated `sprint_retrospectives` table
@@ -37,6 +53,20 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   JavaScript tests.
 
 ### Fixed
+- `sprints#epics` crashed with `AssociationNotFoundError` on `:children`:
+  `Issue#children` is a method on the nested set, not an association.
+- `Sprint#pbis` and `Sprint#tasks` filtered visibility with
+  `select { |issue| issue.visible? }`, running one query per issue; they now use
+  the `Issue.visible` scope.
+- Sprint-completion email failures were swallowed twice, leaving a broken mailer
+  silent; both the enqueue and the inline fallback now log the error.
+- The webhook ran inside the sprint-close request; delivery moved to a worker
+  thread that logs its own failures.
+- `product_backlog#sort` raised without the `pbi` order parameter and renumbered
+  PBIs that were not in the submitted order.
+- Duplicate `private` declaration in the sprint board actions module.
+- `fr` was missing four keys and `zh` fourteen; all four locales now define the
+  same 279 keys.
 - `render_api_error` does not exist in Redmine 7, so every API error path returned
   HTTP 500 instead of 422. All call sites use `render_api_errors`.
 - `GET /issues/:id/tasks.json` was nested under `resources :projects` and required a
@@ -74,6 +104,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `database.yml.example`, which left `encoding: utf8mb4` in the file and aborted
   `db:migrate` on PostgreSQL. The workflow now writes a self-contained
   PostgreSQL configuration, and the service health check names the database user.
+
+### Security
+- The webhook address guard parsed only IP literals, so a hostname such as
+  `internal.example.com` passed the check and `0.0.0.0` was not covered at all.
+- The webhook address guard resolved nothing: it only parsed IP literals, so a
+  hostname such as `internal.example.com` passed the check, and `0.0.0.0` was
+  not covered. The host is now resolved before the request and refused if any
+  resolved address is loopback, link-local, private, carrier-grade NAT,
+  multicast or reserved, for IPv4 and IPv6.
+- `quick_note` renders JSON but was not registered for API authentication, so an
+  API key was rejected. It is now in `accept_api_auth`.
 
 ### Documentation
 - `README.md` rewritten as a production reference: table of contents, feature

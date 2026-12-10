@@ -12,14 +12,21 @@
   <%= render :partial => 'product_backlog/actions',
              :locals => {:project => @project, :top => true} %>
   <div id="messages"></div>
-  <ul id="pbis" class="pbis">
-    <%- @product_backlog.pbis(@pbi_filter).each do |pbi| -%>
+  <ul id="pbis" class="pbis" role="list">
+    <%- @page_pbis.each do |pbi| -%>
       <%= render :partial => 'post_its/product_backlog/pbi',
                  :locals => {:project => @project, :pbi => pbi, :read_only => false} %>
     <%- end -%>
   </ul>
   <%= render :partial => 'product_backlog/actions',
              :locals => {:project => @project, :top => false} %>
+  <%- if @pagination and @pagination.multiple_pages? -%>
+    <p class="pagination"><%= pagination_links_full @pagination, @pbi_count %></p>
+  <%- end -%>
+  <p>
+    <%= link_to l(:label_export_csv), product_backlog_path(@product_backlog, :format => 'csv'), :class => 'icon icon-file' %>
+    <%= link_to l(:label_export_pdf), product_backlog_path(@product_backlog, :format => 'pdf'), :class => 'icon icon-file' %>
+  </p>
 <% end %>
 
 <%- if User.current.allowed_to?(:edit_product_backlog, @project) -%>

@@ -3,9 +3,9 @@
 </div>
 <div class="tabs" id="scrum-settings-tabs" style="margin-bottom: 14px;">
   <ul>
-    <li><a href="#tab-general" class="selected">General &amp; Spillover</a></li>
-    <li><a href="#tab-board">Sprint Board &amp; Trackers</a></li>
-    <li><a href="#tab-charts">Charts &amp; PBI Display</a></li>
+    <li><a href="#tab-general" class="selected"><%= l(:label_setting_tab_general_spillover) %></a></li>
+    <li><a href="#tab-board"><%= l(:label_setting_tab_board_trackers) %></a></li>
+    <li><a href="#tab-charts"><%= l(:label_setting_tab_charts_pbi) %></a></li>
   </ul>
 </div>
 
@@ -52,21 +52,21 @@
                        Scrum::Setting.monthly_report_receivers, :size => 60) %>
   </p>
   <p>
-    <label>Slack / Webhook URL (Sprint events):</label>
+    <label><%= l(:label_setting_webhook_url) %>:</label>
     <%= text_field_tag('settings[webhook_url]',
                        Scrum::Setting.webhook_url, :size => 60, :placeholder => 'https://hooks.slack.com/services/...') %>
   </p>
   <p>
-    <label>Enforce Definition of Done (DoD):</label>
+    <label><%= l(:label_setting_dod_enforce) %>:</label>
     <%= hidden_field_tag('settings[dod_enforce]', 0) %>
     <%= check_box_tag('settings[dod_enforce]', 1, Scrum::Setting.dod_enforce) %>
-    <em>Require all child tasks to be closed before closing a PBI.</em>
+    <em><%= l(:label_setting_dod_enforce_explanation) %></em>
   </p>
   <p>
-    <label>Highlight Mid-Sprint Scope Creep:</label>
+    <label><%= l(:label_setting_show_scope_creep) %>:</label>
     <%= hidden_field_tag('settings[show_scope_creep]', 0) %>
     <%= check_box_tag('settings[show_scope_creep]', 1, Scrum::Setting.show_scope_creep) %>
-    <em>Flag PBIs created after the sprint start date on the board.</em>
+    <em><%= l(:label_setting_show_scope_creep_explanation) %></em>
   </p>
   <p>
     <label><%= l(:label_setting_wip_limit) %>:</label>

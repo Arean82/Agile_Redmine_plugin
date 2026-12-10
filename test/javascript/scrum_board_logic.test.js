@@ -85,3 +85,22 @@ test('WIP exceeded is a strict comparison', () => {
   assert.strictEqual(scrumWipExceeded(6, 6), false);
   assert.strictEqual(scrumWipExceeded(7, 6), true);
 });
+
+const {scrumAdjacentStatusId} = require('../../assets/javascripts/scrum.js');
+
+test('keyboard move picks the next allowed status', () => {
+  assert.equal(scrumAdjacentStatusId([1, 2, 4], 2, 1), 4);
+  assert.equal(scrumAdjacentStatusId([1, 2, 4], 2, -1), 1);
+});
+
+test('keyboard move stops at the ends and without permissions', () => {
+  assert.equal(scrumAdjacentStatusId([1, 2], 2, 1), null);
+  assert.equal(scrumAdjacentStatusId([1, 2], 1, -1), null);
+  assert.equal(scrumAdjacentStatusId(null, 1, 1), null);
+  assert.equal(scrumAdjacentStatusId([], 1, 1), null);
+});
+
+test('an unrestricted card starts from the first allowed status', () => {
+  assert.equal(scrumAdjacentStatusId([3, 5], 9, 1), 3);
+  assert.equal(scrumAdjacentStatusId([3, 5], 9, -1), 5);
+});

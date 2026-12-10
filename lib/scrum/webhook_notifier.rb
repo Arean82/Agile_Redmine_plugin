@@ -5,14 +5,36 @@
 require 'net/http'
 require 'uri'
 require 'ipaddr'
+require 'resolv'
 
 module Scrum
-  # Posts sprint lifecycle events to a webhook without blocking the request
-  # for longer than the configured timeout, and without hiding failures.
+  # Posts sprint lifecycle events to a webhook. The host is resolved before the
+  # request so a hostname pointing at the server's own network is refused just
+  # like a literal private address.
   class WebhookNotifier
 
     OPEN_TIMEOUT = 3
     READ_TIMEOUT = 5
+
+    # Loopback, link-local, private, carrier-grade NAT, multicast and reserved
+    # ranges, for both address families.
+    BLOCKED_RANGES = %w(
+      0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16
+      172.16.0.0/12 192.168.0.0/16 198.18.0.0/15 224.0.0.0/4 240.0.0.0/4
+      ::/128 ::1/128 fc00::/7 fe80::/10 ff00::/8
+    ).map { |range| IPAddr.new(range) }.freeze
+
+    # Delivers without holding the request for the connect and read timeouts;
+    # the worker thread logs its own failures.
+    def self.notify_later(url, payload)
+      Thread.new do
+        begin
+          notify(url, payload)
+        rescue StandardError => e
+          Rails.logger.error("Scrum webhook worker failed: #{e.class}: #{e.message}")
+        end
+      end
+    end
 
     def self.notify(url, payload)
       uri = URI.parse(url)
@@ -20,11 +42,15 @@ module Scrum
         Rails.logger.warn("Scrum webhook ignored: unsupported scheme #{uri.scheme.inspect}")
         return false
       end
-      if private_address?(uri.host)
-        Rails.logger.warn("Scrum webhook ignored: private address #{uri.host.inspect}")
+      pinned = allowed_address(uri.host)
+      if pinned.nil?
+        Rails.logger.warn("Scrum webhook ignored: blocked address #{uri.host.inspect}")
         return false
       end
       http = Net::HTTP.new(uri.host, uri.port)
+      # Connect to the address that was checked, so a DNS answer that changes
+      # between the check and the connection cannot redirect the request.
+      http.ipaddr = pinned
       http.use_ssl = (uri.scheme == 'https')
       http.open_timeout = OPEN_TIMEOUT
       http.read_timeout = READ_TIMEOUT
@@ -39,12 +65,39 @@ module Scrum
       false
     end
 
-    def self.private_address?(host)
-      return true if host.nil?
-      return true if host == 'localhost'
-      address = IPAddr.new(host) rescue nil
-      return false if address.nil?
-      address.loopback? || address.private? || address.link_local?
+    def self.blocked_host?(host)
+      allowed_address(host).nil?
+    end
+
+    # Returns the address to connect to when every resolved address is allowed,
+    # nil when the host is missing, unresolvable or points somewhere internal.
+    def self.allowed_address(host)
+      return nil if host.nil?
+      name = host.strip
+      return nil if name.empty?
+      literal = ip_address(name)
+      return nil if literal && blocked_address?(literal)
+      return nil if name.downcase == 'localhost'
+      addresses = literal ? [literal] : resolved_addresses(name)
+      return nil if addresses.empty?
+      return nil if addresses.any? { |address| blocked_address?(address) }
+      addresses.first.to_s
+    end
+
+    def self.resolved_addresses(host)
+      Resolv.getaddresses(host).map { |value| ip_address(value) }.compact
+    rescue StandardError
+      []
+    end
+
+    def self.ip_address(value)
+      IPAddr.new(value)
+    rescue StandardError
+      nil
+    end
+
+    def self.blocked_address?(address)
+      BLOCKED_RANGES.any? { |range| range.include?(address) }
     end
 
   end

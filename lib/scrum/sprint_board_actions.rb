@@ -110,7 +110,5 @@ module Scrum
 
     MAX_SERIES = 10
 
-    private
-
   end
 end

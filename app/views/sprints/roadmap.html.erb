@@ -1,6 +1,6 @@
 <%= render :partial => 'common/scrum_sprint_menu' %>
 
-<h2>Release &amp; Sprint Roadmap Timeline — <%= @project.name %></h2>
+<h2><%= l(:label_roadmap_heading) %> — <%= @project.name %></h2>
 
 <%-
   all_dates = (@sprints.map(&:sprint_start_date) + @sprints.map(&:sprint_end_date)).compact
@@ -11,8 +11,8 @@
 
 <div class="box" style="border-radius: 8px; background: #fff; border: 1px solid #e2e8f0; padding: 16px;">
   <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748b; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
-    <span><strong>Timeline Start:</strong> <%= format_date(min_date) %></span>
-    <span><strong>Timeline End:</strong> <%= format_date(max_date) %></span>
+    <span><strong><%= l(:label_timeline_start) %>:</strong> <%= format_date(min_date) %></span>
+    <span><strong><%= l(:label_timeline_end) %>:</strong> <%= format_date(max_date) %></span>
   </div>
 
   <%- @sprints.each do |sp| -%>

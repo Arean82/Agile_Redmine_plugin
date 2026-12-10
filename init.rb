@@ -6,6 +6,7 @@
 
 require_dependency File.dirname(__FILE__) + '/lib/scrum/helper_hooks'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/view_hooks'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/pdf_export'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_board_actions'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_effort_planning'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_burndown'

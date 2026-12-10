@@ -2,6 +2,8 @@
 # Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
 # Licence: MIT - see license.txt at the plugin root for the full text.
 
+require 'csv'
+
 class ProductBacklogController < ApplicationController
   accept_api_auth :show, :sort
 
@@ -40,8 +42,16 @@ class ProductBacklogController < ApplicationController
     unless @product_backlog.is_product_backlog?
       render_404 and return
     end
+    @pbi_count = @product_backlog.pbis(@pbi_filter).count
+    @pagination = Redmine::Pagination::Paginator.new(@pbi_count, per_page_option, params[:page])
+    @page_pbis = @product_backlog.pbis(@pbi_filter).limit(per_page_option).offset(@pagination.offset)
     respond_to do |format|
       format.html
+      format.csv { send_data product_backlog_csv(@product_backlog.pbis(@pbi_filter)), :type => 'text/csv; header=present',
+                                                                    :filename => "backlog-#{@project.identifier}.csv" }
+      format.pdf { send_data product_backlog_pdf, :type => 'application/pdf',
+                                                   :filename => "backlog-#{@project.identifier}.pdf",
+                                                   :disposition => 'inline' }
       format.json {
         render :json => {
           :product_backlog => {
@@ -79,10 +89,13 @@ class ProductBacklogController < ApplicationController
   def sort
     # First, detect dependent issues.
     error_messages = []
+    order = Array(params['pbi']).map(&:to_s)
     the_pbis = @product_backlog.pbis
     the_pbis.each do |pbi|
+      index = order.index(pbi.id.to_s)
+      next if index.nil?
       pbi.init_journal(User.current)
-      pbi.position = params['pbi'].index(pbi.id.to_s) + 1
+      pbi.position = index + 1
       message = pbi.check_bad_dependencies(false)
       error_messages << message unless message.nil?
     end
@@ -233,6 +246,33 @@ class ProductBacklogController < ApplicationController
   end
 
 private
+
+  def product_backlog_pdf
+    pbis = @product_backlog.pbis(@pbi_filter).limit(Setting.issues_export_limit.to_i)
+    rows = pbis.map do |pbi|
+      [pbi.position, pbi.id, pbi.tracker && pbi.tracker.name, pbi.subject,
+       pbi.status && pbi.status.name,
+       pbi.assigned_to && pbi.assigned_to.name,
+       pbi.story_points.to_f]
+    end
+    Scrum::PdfExport.table(
+      "#{l(:label_product_backlog)} - #{@project.name}",
+      [l(:field_position), l(:field_id), l(:field_tracker), l(:field_subject),
+       l(:field_status), l(:field_assigned_to), l(:label_story_points)],
+      rows, 'P')
+  end
+
+  def product_backlog_csv(pbis)
+    CSV.generate do |csv|
+      csv << ['id', 'position', 'subject', 'tracker', 'status', 'assigned_to', 'story_points', 'closed']
+      pbis.each do |pbi|
+        csv << [pbi.id, pbi.position, pbi.subject,
+                pbi.tracker && pbi.tracker.name, pbi.status && pbi.status.name,
+                pbi.assigned_to && pbi.assigned_to.name,
+                pbi.story_points.to_f, pbi.scrum_closed?]
+      end
+    end
+  end
 
   def check_issue_positions
     check_issue_position(Issue.where(:sprint_id => @product_backlog, :position => nil))

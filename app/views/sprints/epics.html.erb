@@ -26,9 +26,10 @@
             <strong><%= link_to_issue(pbi) %></strong>
             <span style="font-size: 11px; color: #64748b;">(<%= pbi.status.name %> | <%= pbi.story_points.to_f %> SP)</span>
           </div>
-          <%- if pbi.children.any? -%>
+          <%- pbi_tasks = (@tasks_by_parent[pbi.id] || []) -%>
+          <%- if pbi_tasks.any? -%>
             <ul style="margin: 6px 0 0 18px; padding: 0; font-size: 12px;">
-              <%- pbi.children.each do |task| -%>
+              <%- pbi_tasks.each do |task| -%>
                 <li style="margin-bottom: 3px;">
                   <%= link_to_issue(task) %> — <span style="color: #475569;"><%= task.status.name %></span>
                   <%- if task.assigned_to -%> (<%= task.assigned_to.name %>)<%- end -%>

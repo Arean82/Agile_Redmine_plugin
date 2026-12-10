@@ -73,6 +73,18 @@ function scrumClassifyDropTargets(allowedIds, cells) {
   });
 }
 
+// Next or previous status a card may move to, for keyboard users. Returns null
+// when the card cannot move that way.
+function scrumAdjacentStatusId(allowedIds, currentId, direction) {
+  if (!allowedIds || !allowedIds.length) { return null; }
+  var index = allowedIds.indexOf(currentId);
+  if (index === -1) {
+    return direction > 0 ? allowedIds[0] : allowedIds[allowedIds.length - 1];
+  }
+  var next = index + (direction > 0 ? 1 : -1);
+  return allowedIds[next] === undefined ? null : allowedIds[next];
+}
+
 function scrumWipBadgeText(count, limit) {
   return count > limit ? count + ' (Max ' + limit + '!)' : String(count);
 }
@@ -85,6 +97,13 @@ function scrumWipExceeded(count, limit) {
   'use strict';
 
   var WIP_LIMIT = 6;
+
+  // Strings come from data attributes rendered by the views so the board speaks
+  // the user's language; the literals here are only a fallback.
+  function scrumText(name, fallback) {
+    var host = document.querySelector('[data-scrum-text-' + name + ']');
+    return host ? host.getAttribute('data-scrum-text-' + name) : fallback;
+  }
 
   function board() {
     return document.querySelector('table.sprint-board');
@@ -339,7 +358,7 @@ function scrumWipExceeded(count, limit) {
     var search = document.getElementById('global-scrum-search');
     var project = document.getElementById('global-project-filter');
     if (!search || !project) { return; }
-    var name = window.prompt('View name');
+    var name = window.prompt(scrumText('view-name', 'View name'));
     if (!name) { return; }
     name = name.trim();
     if (!name) { return; }
@@ -466,10 +485,11 @@ function scrumWipExceeded(count, limit) {
       var note = document.createElement('a');
       note.href = '#';
       note.className = 'scrum-quick-note';
-      note.textContent = '+ Note';
+      note.textContent = scrumText('add-note', '+ Note');
       note.addEventListener('click', function (event) {
         event.preventDefault();
-        var text = window.prompt('Quick note for #' + issueId + ':');
+        var promptText = scrumText('quick-note', 'Quick note for #%{id}:');
+        var text = window.prompt(promptText.replace('%{id}', issueId));
         if (!text) { return; }
         fetch('/sprints/quick_note', {
           method: 'POST',
@@ -478,7 +498,7 @@ function scrumWipExceeded(count, limit) {
         }).then(function (response) {
           return response.json();
         }).then(function (payload) {
-          if (payload.status === 'ok') { window.alert('Note added.'); }
+          if (payload.status === 'ok') { window.alert(scrumText('note-added', 'Note added.')); }
         });
       });
 
@@ -562,8 +582,45 @@ function scrumWipExceeded(count, limit) {
     if (reset) { reset.addEventListener('click', resetFilters); }
   }
 
+  function announce(message) {
+    var region = document.getElementById('scrum-announcer');
+    if (region) { region.textContent = message; }
+  }
+
+  // Keyboard equivalent of dragging a card: left/right move it to the adjacent
+  // workflow-permitted status.
+  function bindCardKeyboardMove() {
+    Array.prototype.forEach.call(document.querySelectorAll('.post-it[tabindex]'), function (card) {
+      card.addEventListener('keydown', function (event) {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') { return; }
+        var allowed = scrumAllowedStatusIds(card);
+        var current = scrumStatusIdOfCell(card.parentNode);
+        var target = scrumAdjacentStatusId(allowed, current, event.key === 'ArrowRight' ? 1 : -1);
+        if (target === null || current === null) { return; }
+        event.preventDefault();
+        var params = new URLSearchParams();
+        params.set('task', card.id);
+        params.set('status', String(target));
+        fetch('/projects/' + card.getAttribute('data-project-id') + '/sprints/change_issue_status', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': csrfToken()},
+          body: params.toString()
+        }).then(function (response) {
+          if (!response.ok) { throw new Error('status change failed'); }
+          var cell = document.getElementById('pbi_' + card.getAttribute('data-pbi-id') + '_status_' + target);
+          if (cell) { cell.appendChild(card); }
+          card.focus();
+          announce(scrumText('card-moved', 'Card moved'));
+        }).catch(function () {
+          announce(scrumText('card-move-failed', 'Could not move the card'));
+        });
+      });
+    });
+  }
+
   function bindKeyboardShortcuts() {
     if (!board()) { return; }
+    bindCardKeyboardMove();
     document.addEventListener('keydown', function (event) {
       var tag = (event.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') { return; }
@@ -641,6 +698,7 @@ if (typeof module !== 'undefined' && module.exports) {
     scrumStatusIdOfCell: scrumStatusIdOfCell,
     scrumIsDropAllowed: scrumIsDropAllowed,
     scrumClassifyDropTargets: scrumClassifyDropTargets,
+    scrumAdjacentStatusId: scrumAdjacentStatusId,
     scrumWipBadgeText: scrumWipBadgeText,
     scrumWipExceeded: scrumWipExceeded
   };

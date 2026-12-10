@@ -7,13 +7,14 @@
 <%= render :partial => 'sprints/modern_header' %>
 
 <div id="messages"></div>
+<div id="scrum-announcer" class="scrum-sr-only" aria-live="polite" role="status"></div>
 
 <%= render :partial => 'post_its/sprint_board/head',
            :locals => {:project => @project, :sprint => @sprint, :path => method(:sprint_path)} %>
 
 <%- sprint_board_id = 'sprint_board' -%>
 <%= render :layout => 'common/fullscreen_content' do %>
-  <table class="sprint-board">
+  <table class="sprint-board" role="grid" aria-label="<%= l(:label_sprint_board) %>">
     <thead class="sprint-board">
       <%-
         task_statuses = IssueStatus.task_statuses
@@ -39,16 +40,16 @@
       <%- end -%>
       <tr class="sprint-board">
         <th></th>
-        <th class="sprint-board pbi-column"><%= l(:label_pbi_plural) %></th>
+        <th class="sprint-board pbi-column" scope="col"><%= l(:label_pbi_plural) %></th>
         <%- task_statuses.each_with_index do |status, col_idx| -%>
-          <th class="sprint-board" style="cursor: pointer;" title="Click to collapse/expand column" data-scrum-column-index="<%= col_idx + 3 %>">
+          <th class="sprint-board" scope="col" style="cursor: pointer;" title="<%= l(:label_toggle_column) %>" data-scrum-column-index="<%= col_idx + 3 %>">
             <%= status.name.include?(':') ? status.name.split(':', 2).last.strip : status.name %>
           </th>
         <%- end -%>
       </tr>
     </thead>
     <tbody id="<%= sprint_board_id %>" class="sprint-board">
-    <%- @sprint.pbis.each do |pbi| -%>
+    <%- @board_pbis.each do |pbi| -%>
       <%= render :partial => 'post_its/sprint_board/pbi_row', :formats => [:html],
                  :locals => {:project => @project,
                              :sprint_board_id => sprint_board_id,
@@ -57,6 +58,14 @@
     <%- end -%>
     </tbody>
   </table>
+
+  <%- if @board_paginator and @board_paginator.multiple_pages? -%>
+    <p class="pagination"><%= pagination_links_full @board_paginator, @board_pbi_count %></p>
+  <%- end -%>
+  <p>
+    <%= link_to l(:label_export_csv), sprint_path(@sprint, :format => 'csv'), :class => 'icon icon-file' %>
+    <%= link_to l(:label_export_pdf), sprint_path(@sprint, :format => 'pdf'), :class => 'icon icon-file' %>
+  </p>
 
   <%= render :partial => 'post_its/sprint_board/footer',
              :locals => {:project => @project, :sprint => @sprint, :path => method(:sprint_path)} %>

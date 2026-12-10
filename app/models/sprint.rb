@@ -54,7 +54,7 @@ class Sprint < ActiveRecord::Base
       conditions[:position] = first_position..last_position
     end
     conditions[:project_id] = options[:filter_by_project] if options[:filter_by_project]
-    issues.where(conditions).order(order).select{|issue| issue.visible?}
+    issues.visible.where(conditions).order(order)
   end
 
   def closed_pbis(options = {})
@@ -131,7 +131,7 @@ class Sprint < ActiveRecord::Base
       modified_options.delete(:filter_by_project)
     end
     conditions.merge!(modified_options)
-    issues.where(conditions).select{|issue| issue.visible?}
+    issues.visible.where(conditions)
   end
 
   def orphan_tasks

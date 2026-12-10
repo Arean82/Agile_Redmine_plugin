@@ -88,6 +88,17 @@ What appears on each card is configurable — position, category, target version
 author, assignee and last-update time can each be toggled per installation.
 Story points and the blocked marker come from the mapped custom fields.
 
+### Export
+
+**Export CSV** and **Export PDF** sit under the backlog and under the board.
+
+- CSV carries position, tracker, status, assignee, story points and the closed
+  flag; the board adds pending effort.
+- PDF renders the same data as a printable table — landscape for the board,
+  portrait for the backlog — with the export date in the header.
+- Both honour **Administration → Settings → Issues → Maximum number of issues in
+  CSV / PDF exports**.
+
 ### Product burndown
 
 **Product backlog → Burndown** plots remaining scope across the last *N*
@@ -327,6 +338,7 @@ field.
 
 | Key | Action |
 | --- | --- |
+| `Tab` | Move focus onto a card, then `←` / `→` move it to the adjacent allowed status |
 | `o` | Toggle **My Tasks** |
 | `e` | Reset all filters |
 | `s` | Switch to **Compact** cards |
@@ -389,5 +401,7 @@ Check `notify_on_sprint_completed`, and check Redmine's mail configuration — t
 plugin sends through Redmine's own mailer.
 
 **The webhook does not fire.**
-Only `http` and `https` URLs are accepted, and loopback and private addresses are
-refused by design. Check the log for the rejection reason.
+Only `http` and `https` URLs are accepted. The host is resolved first, and the
+request is refused if any resolved address is loopback, link-local, private or
+reserved — so a name pointing at an internal host is rejected as well as a
+literal private IP. Check the log for the rejection reason.

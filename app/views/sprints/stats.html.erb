@@ -177,7 +177,7 @@
 
 <%= render :partial => 'common/scrum_footer' %>
 
-<h3 align="center">Sprint Velocity &amp; Cycle Time</h3>
+<h3 align="center"><%= l(:label_velocity_cycle_time_heading) %></h3>
 <div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
   <%-
     recent_sprints = @project.sprints.order(:sprint_start_date => :asc).last(6)
@@ -185,9 +185,9 @@
     max_sp = 1.0 if max_sp <= 0
   -%>
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 12px;">
-    <div><strong>Velocity (Story Points Completed per Sprint)</strong></div>
+    <div><strong><%= l(:label_velocity_per_sprint) %></strong></div>
     <div class="scrum-metric-pill">
-      <span><strong>Avg Lead Time:</strong> <%= @cycle_time_stats[:lead_time] %> days | <strong>Avg Cycle Time:</strong> <%= @cycle_time_stats[:cycle_time] %> days (<%= @cycle_time_stats[:closed_count] %> closed)</span>
+      <span><strong><%= l(:label_avg_lead_time) %>:</strong> <%= l(:label_days, :count => @cycle_time_stats[:lead_time]) %> | <strong><%= l(:label_avg_cycle_time) %>:</strong> <%= l(:label_days, :count => @cycle_time_stats[:cycle_time]) %> (<%= l(:label_closed_issues_count, :count => @cycle_time_stats[:closed_count]) %>)</span>
     </div>
   </div>
   <div style="display: flex; align-items: flex-end; gap: 16px; height: 140px; padding-top: 20px; border-bottom: 1px solid #cbd5e1;">
@@ -203,7 +203,7 @@
   </div>
 </div>
 
-<h3 align="center">Sprint Burnup (Scope vs. Completed Story Points)</h3>
+<h3 align="center"><%= l(:label_burnup_heading) %></h3>
 <div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
   <%- if @burnup_by_day.empty? -%>
     <p class="nodata"><%= l(:label_no_data) %></p>
@@ -219,7 +219,7 @@
   <%- end -%>
 </div>
 
-<h3 align="center">Cumulative Flow (Issues by Status, per Day)</h3>
+<h3 align="center"><%= l(:label_cfd_heading) %></h3>
 <div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
   <%- cfd_statuses = IssueStatus.where(:id => @status_counts_by_day[:status_ids]).index_by(&:id) -%>
   <%- if @status_counts_by_day[:days].empty? -%>

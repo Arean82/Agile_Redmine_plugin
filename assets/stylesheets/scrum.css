@@ -990,3 +990,22 @@ table.sprint-board.scrum-compact-mode table.post-it {
   color: #2563eb;
   text-decoration: none;
 }
+
+/* Visually hidden, readable by assistive technology. */
+.scrum-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.plottable .post-it:focus,
+.post-it:focus {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}

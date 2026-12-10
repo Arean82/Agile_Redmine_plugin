@@ -82,16 +82,20 @@ carries the permissions of its owning user only.
 
 ### Webhook egress
 
-When `webhook_url` is configured, sprint events POST JSON to that URL from a
-background thread. The client:
+When `webhook_url` is configured, closing a sprint POSTs JSON to that URL. The
+delivery runs on a detached worker, so the sprint close is not held for the
+connect and read timeouts. The client:
 
 - Requires an `http` or `https` URL.
-- Refuses `localhost`, loopback, link-local and RFC 1918 private addresses, so a
-  misconfigured or malicious setting cannot be used to probe the internal
-  network.
-- Applies open and read timeouts so a slow endpoint cannot exhaust worker
-  threads.
+- Resolves the host before connecting and refuses the request if any resolved
+  address is loopback, link-local, private, carrier-grade NAT, multicast or
+  reserved, for IPv4 and IPv6. A hostname pointing at an internal address is
+  rejected, not only a literal private IP.
+- Applies connect and read timeouts of 3s and 5s on the worker.
 - Logs failures instead of raising into the request cycle.
+
+The address that passes the check is the address the connection is opened to,
+so a DNS answer that changes after validation cannot redirect the request.
 
 Treat the webhook URL as a secret: it can contain a Slack or Teams token, and it
 is visible to anyone with plugin-administration rights.

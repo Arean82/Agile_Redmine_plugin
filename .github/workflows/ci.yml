@@ -15,10 +15,25 @@ jobs:
         include:
           - redmine: '6.0-stable'
             ruby: '3.3'
-            db: postgres
+            db: postgresql
+          - redmine: '6.0-stable'
+            ruby: '3.4'
+            db: postgresql
           - redmine: '7.0-stable'
             ruby: '3.3'
-            db: postgres
+            db: postgresql
+          - redmine: '7.0-stable'
+            ruby: '3.4'
+            db: postgresql
+          - redmine: '7.0-stable'
+            ruby: '4.0'
+            db: postgresql
+          - redmine: '7.0-stable'
+            ruby: '3.3'
+            db: mysql2
+          - redmine: '7.0-stable'
+            ruby: '3.3'
+            db: sqlite3
     env:
       RAILS_ENV: test
       DB: ${{ matrix.db }}
@@ -34,16 +49,25 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U redmine -d redmine_test"
           --health-interval 10s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: redmine_test
+          MYSQL_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
     steps:
       - name: Checkout Redmine ${{ matrix.redmine }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: redmine/redmine
           ref: ${{ matrix.redmine }}
           path: redmine
 
       - name: Checkout plugin
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           path: redmine/plugins/scrum
 
@@ -51,22 +75,31 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
-          bundler-cache: false
+          bundler-cache: true
           working-directory: redmine
 
       - name: Configure database
         working-directory: redmine
+        env:
+          DB_ADAPTER: ${{ matrix.db }}
         run: |
-          cat > config/database.yml <<'YAML'
-          test:
-            adapter: postgresql
-            database: redmine_test
-            host: 127.0.0.1
-            port: 5432
-            username: redmine
-            password: redminepass
-          YAML
-          ruby -ryaml -e "YAML.load_file('config/database.yml').fetch('test')"
+          ruby -ryaml -e '
+            config = {"test" => {"adapter" => ENV["DB_ADAPTER"]}}
+            test = config["test"]
+            case ENV["DB_ADAPTER"]
+            when "sqlite3"
+              test["database"] = "db/test.sqlite3"
+            when "mysql2"
+              test.merge!("database" => "redmine_test", "host" => "127.0.0.1",
+                          "username" => "root", "password" => "root",
+                          "encoding" => "utf8mb4")
+            else
+              test.merge!("database" => "redmine_test", "host" => "127.0.0.1",
+                          "username" => "redmine", "password" => "redminepass")
+            end
+            File.write("config/database.yml", config.to_yaml)
+          '
+          cat config/database.yml
 
       - name: Install dependencies
         working-directory: redmine
@@ -92,9 +125,9 @@ jobs:
     name: JavaScript tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
       - name: Run node --test
         run: node --test test/javascript/*.test.js
