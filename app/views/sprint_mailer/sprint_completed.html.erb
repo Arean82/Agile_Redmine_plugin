@@ -9,7 +9,7 @@
   <strong><%= l(:label_pbi_plural) %>:</strong> <%= @sprint.closed_pbis.size %> / <%= @sprint.pbis.size %>
 </p>
 
-<h3><%= l(:label_closed_pbis) rescue 'Completed PBIs' %></h3>
+<h3><%= l(:label_closed_pbis) %></h3>
 <ul>
   <% @sprint.closed_pbis.each do |pbi| %>
     <li><%= link_to_issue(pbi) %> (<%= pbi.story_points %> SP)</li>
@@ -17,7 +17,7 @@
 </ul>
 
 <% if @sprint.not_closed_pbis.any? %>
-  <h3><%= l(:label_not_closed_pbis) rescue 'Remaining / Incomplete PBIs' %></h3>
+  <h3><%= l(:label_not_closed_pbis) %></h3>
   <ul>
     <% @sprint.not_closed_pbis.each do |pbi| %>
       <li><%= link_to_issue(pbi) %></li>
@@ -27,5 +27,5 @@
 
 <hr />
 <p style="font-size: 11px; color: #777;">
-  <%= l(:text_email_sent_by_scrum_plugin) rescue 'Sent automatically by Redmine Scrum plugin.' %>
+  <%= l(:text_email_sent_by_scrum_plugin) %>
 </p>

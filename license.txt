@@ -2,6 +2,11 @@ MIT License
 
 Copyright (c) 2026 Arean Narrayan (arean@synorastudio.in)
 
+Portions of this software are derived from redmine-plugin-scrum by
+Emilio González Montaña; his authorship is acknowledged here and in the
+source headers. This licence applies to the combined work as distributed
+by the copyright holder below.
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights

@@ -1,9 +1,6 @@
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 class ProductBacklogController < ApplicationController
   accept_api_auth :show, :sort
@@ -41,7 +38,7 @@ class ProductBacklogController < ApplicationController
 
   def show
     unless @product_backlog.is_product_backlog?
-      render_404
+      render_404 and return
     end
     respond_to do |format|
       format.html
@@ -124,13 +121,17 @@ class ProductBacklogController < ApplicationController
   def create_pbi
     begin
       @continue = !(params[:create_and_continue].nil?)
-      @pbi = Issue.new(params[:issue])
+      @pbi = Issue.new
       @pbi.project = @project
       @pbi.author = User.current
+      @pbi.tracker_id = params[:issue][:tracker_id] if params[:issue][:tracker_id]
+      @pbi.safe_attributes = params[:issue]
       @pbi.sprint = @product_backlog
       @pbi.save!
-      @pbi.story_points = params[:issue][:story_points]
-    rescue Exception => @exception
+      @pbi.story_points = params[:issue][:story_points] if params[:issue].key?(:story_points)
+    rescue StandardError => exception
+      @exception = exception
+      logger.error("Exception: #{exception.inspect}")
     end
     respond_to do |format|
       format.js

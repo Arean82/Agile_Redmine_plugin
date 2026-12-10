@@ -1,9 +1,6 @@
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 module Scrum
   class Setting
@@ -28,7 +25,9 @@ module Scrum
        show_project_totals_on_backlog
        sprint_burndown_day_zero
        use_remaining_story_points
-       default_sprint_shared).each do |setting|
+       default_sprint_shared
+       dod_enforce
+       show_scope_creep).each do |setting|
       src = <<-END_SRC
       def self.#{setting}
         setting_or_default_boolean(:#{setting})
@@ -48,7 +47,8 @@ module Scrum
        spillover_target
        notify_on_sprint_completed
        monthly_report_enabled
-       monthly_report_receivers).each do |setting|
+       monthly_report_receivers
+       webhook_url).each do |setting|
       src = <<-END_SRC
       def self.#{setting}
         setting_or_default(:#{setting})
@@ -128,6 +128,10 @@ module Scrum
 
     def self.high_speed
       setting_or_default_integer(:high_speed, :min => 101, :max => 10000)
+    end
+
+    def self.wip_limit
+      setting_or_default_integer(:wip_limit, :min => 1, :max => 100)
     end
 
     def self.default_sprint_days

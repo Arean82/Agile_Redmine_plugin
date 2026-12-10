@@ -1,0 +1,74 @@
+require File.expand_path('../../test_helper', __FILE__)
+
+# Guards the bug where routed actions had no permission mapping and were
+# therefore denied to every non-admin user while still being linked in the UI.
+class ScrumPermissionsTest < ActiveSupport::TestCase
+
+  # Actions that deliberately rely on a core Redmine permission check
+  # (add_issues, edit_issues, log_time) instead of a plugin permission.
+  EXEMPT = {
+    'scrum' => %w(new_pbi create_pbi new_task create_task move_to_last_sprint
+                  move_not_closed_pbis_to_last_sprint move_to_product_backlog
+                  new_time_entry create_time_entry global_board)
+  }.freeze
+
+  CONTROLLERS = {
+    'sprints' => SprintsController,
+    'scrum' => ScrumController,
+    'product_backlog' => ProductBacklogController
+  }.freeze
+
+  def test_every_public_action_is_mapped_to_a_permission
+    mapped = Redmine::AccessControl.permissions.each_with_object([]) do |permission, list|
+      list.concat(permission.actions.map { |action| action.to_s })
+    end
+
+    unmapped = []
+    CONTROLLERS.each do |controller, klass|
+      exempt = EXEMPT.fetch(controller, [])
+      plugin_actions(klass).each do |action|
+        next if exempt.include?(action)
+        unmapped << "#{controller}##{action}" unless mapped.include?("#{controller}/#{action}")
+      end
+    end
+
+    assert_equal [], unmapped.sort, "These actions have no permission mapping and will 403 for non-admins"
+  end
+
+  # Public methods defined by the controller itself or by one of its Scrum
+  # concerns; excludes every inherited Redmine action.
+  def plugin_actions(klass)
+    concerns = klass.ancestors.select { |ancestor| ancestor.to_s.start_with?('Scrum::') }
+    (klass.public_instance_methods(false) + concerns.flat_map { |concern| concern.public_instance_methods(false) }).
+      map(&:to_s).uniq.sort
+  end
+
+  def test_documented_feature_actions_map_to_the_expected_permissions
+    expectations = {
+      :view_sprint_board => %w(sprints/retrospective sprints/roadmap sprints/epics scrum/pbi_tasks),
+      :edit_sprint_board => %w(sprints/save_retrospective sprints/quick_note),
+      :view_sprint_burndown => %w(sprints/burndown_data),
+      :view_sprint_stats => %w(sprints/user_stats)
+    }
+    expectations.each do |permission_name, actions|
+      permission = Redmine::AccessControl.permission(permission_name)
+      refute_nil permission, "Missing permission #{permission_name}"
+      mapped = permission.actions.map { |action| action.to_s }
+      actions.each do |action|
+        assert_includes mapped, action, "#{action} is not mapped to #{permission_name}"
+      end
+    end
+  end
+
+  def test_quick_note_is_a_public_action
+    assert_includes plugin_actions(SprintsController), 'quick_note',
+                    'quick_note must not be declared after private'
+  end
+
+  def test_no_burndown_graph_action_is_routed
+    actions = Rails.application.routes.routes.map { |route| route.defaults[:action].to_s }.uniq
+    refute_includes actions, 'burndown_graph',
+                    'burndown_graph has no controller action and must not be routed'
+  end
+
+end

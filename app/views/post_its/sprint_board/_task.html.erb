@@ -4,6 +4,7 @@
                                          :scale => true,
                                          :draggable => true) %>"
        old-status="<%= task.status.id %>"
+       data-allowed-status-ids="<%= task.new_statuses_allowed_to(User.current).map(&:id).to_json %>"
        data-priority-id="<%= task.priority_id %>"
        data-project-id="<%= task.project_id %>"
        data-due-date="<%= task.due_date ? task.due_date.strftime('%Y-%m-%d') : '' %>">

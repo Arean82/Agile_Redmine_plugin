@@ -1,12 +1,12 @@
-<div class="scrum-board-header">
+<div class="scrum-board-header" data-current-user-id="<%= User.current.id %>" data-wip-limit="<%= Scrum::Setting.wip_limit %>">
   <div class="scrum-metrics-bar">
     <div class="scrum-metric-pill <%= @sprint.open? ? 'success' : '' %>">
-      <span><strong>Status:</strong> <%= @sprint.status.capitalize %></span>
+      <span><strong><%= l(:field_status) %>:</strong> <%= l(:"sprint_status_#{@sprint.status}") %></span>
     </div>
     <% if @sprint.sprint_end_date.present? %>
       <% days_left = (@sprint.sprint_end_date - Date.today).to_i %>
       <div class="scrum-metric-pill <%= days_left < 3 ? 'warning' : '' %>">
-        <span><strong>Days Left:</strong> <%= [days_left, 0].max %> days (<%= format_date(@sprint.sprint_end_date) %>)</span>
+        <span><strong><%= l(:label_days_left) %>:</strong> <%= l(:label_days_count, :count => [days_left, 0].max) %> (<%= format_date(@sprint.sprint_end_date) %>)</span>
       </div>
     <% end %>
     <%
@@ -15,69 +15,69 @@
       sp_percent = total_sp > 0 ? ((closed_sp / total_sp) * 100).round : 0
     %>
     <div class="scrum-metric-pill">
-      <span><strong>Story Points:</strong> <%= closed_sp %> / <%= total_sp %> SP (<%= sp_percent %>%)</span>
+      <span><strong><%= l(:label_story_points) %>:</strong> <%= closed_sp %> / <%= total_sp %> <%= l(:label_sp_abbr) %> (<%= sp_percent %>%)</span>
     </div>
     <div class="scrum-metric-pill">
-      <span><strong>PBIs:</strong> <%= @sprint.closed_pbis.size %> / <%= @sprint.pbis.size %></span>
+      <span><strong><%= l(:label_pbi_plural) %>:</strong> <%= @sprint.closed_pbis.size %> / <%= @sprint.pbis.size %></span>
     </div>
     <%-
-      committed_hours = @sprint.issues.sum { |i| i.estimated_hours.to_f }
+      committed_hours = @sprint.committed_hours
       team_capacity = @sprint.efforts.sum(:effort).to_f
       if team_capacity > 0 && committed_hours > team_capacity
     -%>
       <div class="scrum-metric-pill" style="background: #fef2f2; border-color: #fecaca; color: #991b1b;">
-        <span><strong>Capacity Warning:</strong> <%= committed_hours.round(1) %>h committed &gt; <%= team_capacity.round(1) %>h available</span>
+        <span><strong><%= l(:label_capacity_warning) %>:</strong> <%= l(:label_capacity_warning_detail, :committed => committed_hours.round(1), :available => team_capacity.round(1)) %></span>
       </div>
     <%- end -%>
   </div>
 
   <div class="scrum-filters-toolbar">
     <!-- Live Search -->
-    <input type="text" id="scrum-live-search" class="scrum-search-input" placeholder="<%= l(:label_search) %> cards..." onkeyup="scrumLiveSearch()" />
+    <input type="text" id="scrum-live-search" class="scrum-search-input" placeholder="<%= l(:label_search_cards) %>" />
 
     <!-- Assignee Dropdown -->
     <% members = @project.members.includes(:user).map(&:user).compact.uniq.sort_by(&:name) %>
-    <select id="scrum-assignee-filter" class="scrum-search-input" style="min-width: 140px;" onchange="scrumFilterByAssignee(this.value)">
-      <option value=""><%= l(:label_all_assignees) rescue 'All Assignees' %></option>
+    <select id="scrum-assignee-filter" class="scrum-search-input" style="min-width: 140px;">
+      <option value=""><%= l(:label_all_assignees) %></option>
       <% members.each do |m| %>
         <option value="<%= m.id %>"><%= m.name %></option>
       <% end %>
     </select>
 
     <!-- My Tasks toggle -->
-    <button type="button" id="scrum-my-issues-btn" class="scrum-filter-btn" onclick="scrumToggleMyIssues(<%= User.current.id %>)">
-      <%= l(:label_my_tasks_only) rescue 'My Tasks' %>
+    <button type="button" id="scrum-my-issues-btn" class="scrum-filter-btn">
+      <%= l(:label_my_tasks_only) %>
     </button>
 
     <!-- Swimlane Selector -->
-    <select id="scrum-swimlane-select" class="scrum-search-input" style="min-width: 130px;" onchange="scrumChangeSwimlane(this.value)">
-      <option value="pbi"><%= l(:label_swimlane_pbi) rescue 'Swimlanes: By PBI' %></option>
-      <option value="assignee"><%= l(:label_swimlane_assignee) rescue 'Swimlanes: By Assignee' %></option>
-      <option value="tracker">Swimlanes: By Tracker</option>
-      <option value="priority">Swimlanes: By Priority</option>
+    <select id="scrum-swimlane-select" class="scrum-search-input" style="min-width: 130px;">
+      <option value="pbi"><%= l(:label_swimlane_pbi) %></option>
+      <option value="assignee"><%= l(:label_swimlane_assignee) %></option>
+      <option value="tracker"><%= l(:label_swimlane_tracker) %></option>
+      <option value="priority"><%= l(:label_swimlane_priority) %></option>
     </select>
 
     <!-- Card Color-By Mode -->
-    <select id="scrum-color-mode" class="scrum-search-input" style="min-width: 130px;" onchange="scrumChangeColorMode(this.value)">
-      <option value="tracker">Color: By Tracker</option>
-      <option value="priority">Color: By Priority</option>
-      <option value="project">Color: By Project</option>
+    <select id="scrum-color-mode" class="scrum-search-input" style="min-width: 130px;">
+      <option value="tracker"><%= l(:label_color_tracker) %></option>
+      <option value="priority"><%= l(:label_color_priority) %></option>
+      <option value="project"><%= l(:label_color_project) %></option>
     </select>
 
     <!-- Due Date Quick Filter -->
-    <select id="scrum-duedate-filter" class="scrum-search-input" style="min-width: 130px;" onchange="scrumFilterByDueDate(this.value)">
-      <option value="">Due: Any</option>
-      <option value="overdue">Due: Overdue</option>
-      <option value="today">Due: Today</option>
-      <option value="week">Due: This Week</option>
+    <select id="scrum-duedate-filter" class="scrum-search-input" style="min-width: 130px;">
+      <option value=""><%= l(:label_due_any) %></option>
+      <option value="overdue"><%= l(:label_due_overdue) %></option>
+      <option value="today"><%= l(:label_due_today) %></option>
+      <option value="week"><%= l(:label_due_week) %></option>
     </select>
 
     <!-- Compact Card Toggle -->
-    <button type="button" id="scrum-compact-btn" class="scrum-filter-btn" onclick="scrumToggleCompact()" title="Shortcut: s / n">
-      Compact Cards
+    <button type="button" id="scrum-compact-btn" class="scrum-filter-btn" title="Shortcut: s / n">
+      <%= l(:label_compact_cards) %>
     </button>
 
-    <button type="button" class="scrum-filter-btn" onclick="scrumResetFilters()">
+    <button type="button" id="scrum-reset-btn" class="scrum-filter-btn">
       <%= l(:button_reset) %>
     </button>
 
@@ -90,159 +90,3 @@
     <%- end -%>
   </div>
 </div>
-
-<script>
-function scrumLiveSearch() {
-  var query = document.getElementById('scrum-live-search').value.toLowerCase();
-  var cards = document.querySelectorAll('.post-it');
-  cards.forEach(function(card) {
-    if (query === '') {
-      card.style.display = '';
-    } else {
-      var text = card.textContent.toLowerCase();
-      card.style.display = text.indexOf(query) !== -1 ? '' : 'none';
-    }
-  });
-}
-
-function scrumFilterByAssignee(userId) {
-  var cards = document.querySelectorAll('table.sprint-task, table.sprint-pbi');
-  cards.forEach(function(card) {
-    if (!userId || userId === '') {
-      card.style.display = '';
-    } else {
-      var userLink = card.querySelector('a[href*="/users/' + userId + '"]');
-      card.style.display = userLink ? '' : 'none';
-    }
-  });
-}
-
-var scrumMyIssuesActive = false;
-function scrumToggleMyIssues(userId) {
-  scrumMyIssuesActive = !scrumMyIssuesActive;
-  var btn = document.getElementById('scrum-my-issues-btn');
-  btn.classList.toggle('active', scrumMyIssuesActive);
-  scrumFilterByAssignee(scrumMyIssuesActive ? userId : '');
-  if (scrumMyIssuesActive) {
-    document.getElementById('scrum-assignee-filter').value = userId;
-  } else {
-    document.getElementById('scrum-assignee-filter').value = '';
-  }
-}
-
-function scrumChangeSwimlane(mode) {
-  var tbody = document.getElementById('sprint_board');
-  if (!tbody) return;
-  var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr.sprint-board'));
-  if (mode === 'pbi') {
-    rows.sort(function(a, b) {
-      return (parseInt(a.getAttribute('data-orig-idx') || '0', 10)) - (parseInt(b.getAttribute('data-orig-idx') || '0', 10));
-    });
-  } else {
-    rows.forEach(function(r, i) {
-      if (!r.hasAttribute('data-orig-idx')) r.setAttribute('data-orig-idx', i);
-    });
-    rows.sort(function(a, b) {
-      var keyA = '', keyB = '';
-      if (mode === 'assignee') {
-        var uA = a.querySelector('a.user');
-        var uB = b.querySelector('a.user');
-        keyA = uA ? uA.textContent.trim().toLowerCase() : 'zzz';
-        keyB = uB ? uB.textContent.trim().toLowerCase() : 'zzz';
-      } else if (mode === 'priority') {
-        var pA = a.querySelector('[data-priority-id]');
-        var pB = b.querySelector('[data-priority-id]');
-        keyA = pA ? (9 - parseInt(pA.getAttribute('data-priority-id'), 10)).toString() : '9';
-        keyB = pB ? (9 - parseInt(pB.getAttribute('data-priority-id'), 10)).toString() : '9';
-      } else if (mode === 'tracker') {
-        var tA = a.querySelector('.post-it');
-        var tB = b.querySelector('.post-it');
-        keyA = tA ? tA.className : '';
-        keyB = tB ? tB.className : '';
-      }
-      return keyA.localeCompare(keyB);
-    });
-  }
-  rows.forEach(function(r) { tbody.appendChild(r); });
-}
-
-function scrumChangeColorMode(mode) {
-  var cards = document.querySelectorAll('table.sprint-task, table.sprint-pbi');
-  cards.forEach(function(card) {
-    card.classList.remove('scrum-color-priority-1', 'scrum-color-priority-2', 'scrum-color-priority-3', 'scrum-color-priority-4', 'scrum-color-priority-5',
-                          'scrum-color-project-0', 'scrum-color-project-1', 'scrum-color-project-2', 'scrum-color-project-3', 'scrum-color-project-4');
-    if (mode === 'priority') {
-      var prio = card.getAttribute('data-priority-id') || '2';
-      card.classList.add('scrum-color-priority-' + prio);
-    } else if (mode === 'project') {
-      var proj = parseInt(card.getAttribute('data-project-id') || '0', 10) % 5;
-      card.classList.add('scrum-color-project-' + proj);
-    }
-  });
-}
-
-function scrumToggleColumn(colIndex) {
-  var table = document.querySelector('table.sprint-board');
-  if (!table) return;
-  table.querySelectorAll('tr.sprint-board').forEach(function(row) {
-    var cell = row.children[colIndex - 1];
-    if (cell) {
-      cell.classList.toggle('scrum-col-collapsed');
-    }
-  });
-}
-
-function scrumToggleCompact() {
-  var board = document.querySelector('table.sprint-board');
-  var btn = document.getElementById('scrum-compact-btn');
-  if (!board) return;
-  board.classList.toggle('scrum-compact-mode');
-  if (btn) btn.classList.toggle('active', board.classList.contains('scrum-compact-mode'));
-}
-
-function scrumFilterByDueDate(mode) {
-  var today = new Date().toISOString().slice(0, 10);
-  var weekEnd = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-  document.querySelectorAll('table.sprint-task, table.sprint-pbi').forEach(function(card) {
-    if (!mode) { card.style.display = ''; return; }
-    var due = card.getAttribute('data-due-date') || '';
-    if (!due) { card.style.display = 'none'; return; }
-    if (mode === 'overdue') card.style.display = (due < today) ? '' : 'none';
-    else if (mode === 'today') card.style.display = (due === today) ? '' : 'none';
-    else if (mode === 'week') card.style.display = (due >= today && due <= weekEnd) ? '' : 'none';
-  });
-}
-
-// Keyboard Shortcuts (o=My Tasks, e=All, s=Compact, n=Normal)
-document.addEventListener('keydown', function(e) {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-  if (e.key === 'o') { scrumToggleMyIssues(<%= User.current.id %>); }
-  else if (e.key === 'e') { scrumResetFilters(); }
-  else if (e.key === 's') { var b = document.querySelector('table.sprint-board'); if (b && !b.classList.contains('scrum-compact-mode')) scrumToggleCompact(); }
-  else if (e.key === 'n') { var b = document.querySelector('table.sprint-board'); if (b && b.classList.contains('scrum-compact-mode')) scrumToggleCompact(); }
-});
-
-function scrumResetFilters() {
-  document.getElementById('scrum-live-search').value = '';
-  document.getElementById('scrum-assignee-filter').value = '';
-  scrumMyIssuesActive = false;
-  document.getElementById('scrum-my-issues-btn').classList.remove('active');
-  var cards = document.querySelectorAll('.post-it');
-  cards.forEach(function(card) { card.style.display = ''; });
-}
-
-// WIP limits check
-document.addEventListener('DOMContentLoaded', function() {
-  var limit = 6; // default WIP warning limit per column
-  var headers = document.querySelectorAll('thead.sprint-board th.sprint-board');
-  headers.forEach(function(th, idx) {
-    if (idx > 0) { // skip PBI column
-      var colCards = document.querySelectorAll('tbody#sprint_board td:nth-child(' + (idx + 2) + ') table.sprint-task');
-      var badge = document.createElement('span');
-      badge.className = 'scrum-wip-indicator' + (colCards.length > limit ? ' scrum-wip-exceeded' : '');
-      badge.textContent = colCards.length + (colCards.length > limit ? ' (Max ' + limit + '!)' : '');
-      th.appendChild(badge);
-    }
-  });
-});
-</script>

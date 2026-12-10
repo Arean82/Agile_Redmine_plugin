@@ -41,7 +41,7 @@
         <th></th>
         <th class="sprint-board pbi-column"><%= l(:label_pbi_plural) %></th>
         <%- task_statuses.each_with_index do |status, col_idx| -%>
-          <th class="sprint-board" style="cursor: pointer;" title="Click to collapse/expand column" onclick="scrumToggleColumn(<%= col_idx + 3 %>)">
+          <th class="sprint-board" style="cursor: pointer;" title="Click to collapse/expand column" data-scrum-column-index="<%= col_idx + 3 %>">
             <%= status.name.include?(':') ? status.name.split(':', 2).last.strip : status.name %>
           </th>
         <%- end -%>

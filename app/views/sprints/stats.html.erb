@@ -183,17 +183,11 @@
     recent_sprints = @project.sprints.order(:sprint_start_date => :asc).last(6)
     max_sp = recent_sprints.map { |s| s.story_points.to_f }.max || 1.0
     max_sp = 1.0 if max_sp <= 0
-    closed_issues = @sprint.issues.select { |i| i.closed? && i.closed_on.present? }
-    avg_cycle_days = if closed_issues.any?
-                       (closed_issues.sum { |i| ((i.closed_on.to_time - i.created_on.to_time) / 86400.0) } / closed_issues.size).round(1)
-                     else
-                       0.0
-                     end
   -%>
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 12px;">
     <div><strong>Velocity (Story Points Completed per Sprint)</strong></div>
     <div class="scrum-metric-pill">
-      <span><strong>Avg Lead Time:</strong> <%= avg_cycle_days %> days | <strong>Avg Cycle Time:</strong> <%= (avg_cycle_days * 0.65).round(1) %> days (<%= closed_issues.size %> closed)</span>
+      <span><strong>Avg Lead Time:</strong> <%= @cycle_time_stats[:lead_time] %> days | <strong>Avg Cycle Time:</strong> <%= @cycle_time_stats[:cycle_time] %> days (<%= @cycle_time_stats[:closed_count] %> closed)</span>
     </div>
   </div>
   <div style="display: flex; align-items: flex-end; gap: 16px; height: 140px; padding-top: 20px; border-bottom: 1px solid #cbd5e1;">
@@ -209,41 +203,33 @@
   </div>
 </div>
 
-<h3 align="center">Sprint Burnup (Completed vs. Total Scope SPs)</h3>
+<h3 align="center">Sprint Burnup (Scope vs. Completed Story Points)</h3>
 <div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
-  <%-
-    total_sp = [@sprint.story_points.to_f, 1.0].max
-    done_sp = @sprint.closed_story_points.to_f
-    done_pct = ((done_sp / total_sp) * 100).round(1)
-  -%>
-  <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px;">
-    <span><strong>Completed:</strong> <%= done_sp.round(1) %> SP (<%= done_pct %>%)</span>
-    <span><strong>Total Scope:</strong> <%= @sprint.story_points.to_f.round(1) %> SP</span>
-  </div>
-  <div style="height: 22px; background: #e2e8f0; border-radius: 6px; overflow: hidden;">
-    <div style="width: <%= [done_pct, 100].min %>%; height: 100%; background: #10b981;"></div>
-  </div>
+  <%- if @burnup_by_day.empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <%= scrum_line_chart([{:name => l(:label_total_scope), :color => '#3b82f6',
+                           :values => @burnup_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:scope]] }},
+                          {:name => l(:label_completed_scope), :color => '#10b981',
+                           :values => @burnup_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:completed]] }}]) %>
+    <div class="scrum-chart-legend">
+      <span><i style="background:#3b82f6"></i><%= l(:label_total_scope) %></span>
+      <span><i style="background:#10b981"></i><%= l(:label_completed_scope) %></span>
+    </div>
+  <%- end -%>
 </div>
 
-<h3 align="center">Cumulative Flow (Issues by Status)</h3>
+<h3 align="center">Cumulative Flow (Issues by Status, per Day)</h3>
 <div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
-  <%-
-    status_counts = @sprint.issues.group_by(&:status).transform_values(&:size)
-    total_sprint_issues = [@sprint.issues.size, 1].max
-    cfd_colors = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#64748b', '#ef4444']
-  -%>
-  <div style="display: flex; height: 28px; border-radius: 6px; overflow: hidden; margin-bottom: 12px; background: #f1f5f9;">
-    <%- status_counts.each_with_index do |(st, cnt), idx| -%>
-      <%- width_pct = ((cnt.to_f / total_sprint_issues) * 100).round(1) -%>
-      <div style="width: <%= width_pct %>%; background: <%= cfd_colors[idx % cfd_colors.size] %>;" title="<%= st ? st.name : 'Unknown' %>: <%= cnt %> (<%= width_pct %>%)"></div>
-    <%- end -%>
-  </div>
-  <div style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px;">
-    <%- status_counts.each_with_index do |(st, cnt), idx| -%>
-      <span style="display: inline-flex; align-items: center; gap: 6px;">
-        <span style="width: 10px; height: 10px; border-radius: 2px; background: <%= cfd_colors[idx % cfd_colors.size] %>;"></span>
-        <strong><%= st ? st.name : 'Unknown' %>:</strong> <%= cnt %>
-      </span>
-    <%- end -%>
-  </div>
+  <%- cfd_statuses = IssueStatus.where(:id => @status_counts_by_day[:status_ids]).index_by(&:id) -%>
+  <%- if @status_counts_by_day[:days].empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <%= scrum_stacked_day_chart(@status_counts_by_day, :statuses => cfd_statuses) %>
+    <div class="scrum-chart-legend">
+      <%- @status_counts_by_day[:status_ids].each_with_index do |sid, idx| -%>
+        <span><i style="background:<%= ScrumHelper::CFD_COLORS[idx % ScrumHelper::CFD_COLORS.size] %>"></i><%= cfd_statuses[sid] ? cfd_statuses[sid].name : "##{sid}" %></span>
+      <%- end -%>
+    </div>
+  <%- end -%>
 </div>

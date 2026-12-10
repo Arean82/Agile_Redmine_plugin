@@ -1,7 +1,9 @@
 <%= javascript_tag do %>
 	$(document).ready(function() {
 		$("#<%= pbi_status_id %>").droppable({
-			accept: ".sprint-task,.sprint-pbi",
+			accept: function(draggable) {
+				return window.scrumDropAccepts(draggable, this);
+			},
 			drop: function(event, ui) {
 				if ($.isFunction($.fn.setupAjaxIndicator)) {
 					setupAjaxIndicator();

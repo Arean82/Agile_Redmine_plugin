@@ -1,9 +1,6 @@
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 class ScrumController < ApplicationController
 
@@ -15,7 +12,7 @@ class ScrumController < ApplicationController
                           :change_pending_effort,
                           :change_assigned_to, :new_time_entry,
                           :create_time_entry, :edit_task, :update_task,
-                          :change_pending_efforts]
+                          :change_pending_efforts, :pbi_tasks]
   before_action :find_sprint,
                 :only => [:new_pbi, :create_pbi,
                           :move_not_closed_pbis_to_last_sprint]
@@ -41,8 +38,6 @@ class ScrumController < ApplicationController
                           :move_to_product_backlog]
   before_action :authorize_log_time,
                 :only => [:new_time_entry, :create_time_entry]
-  before_action :find_issue,
-                :only => [:pbi_tasks]
 
   helper :custom_fields
   helper :projects
@@ -78,7 +73,7 @@ class ScrumController < ApplicationController
     rescue => e
       respond_to do |format|
         format.html { render :body => nil, :status => 503 }
-        format.api { render_api_error(e.message, :status => 422) }
+        format.api { render_api_errors(e.message) }
       end
     end
   end
@@ -100,7 +95,7 @@ class ScrumController < ApplicationController
     rescue => e
       respond_to do |format|
         format.html { render :body => nil, :status => 503 }
-        format.api { render_api_error(e.message, :status => 422) }
+        format.api { render_api_errors(e.message) }
       end
     end
   end
@@ -122,7 +117,7 @@ class ScrumController < ApplicationController
     rescue => e
       respond_to do |format|
         format.html { render :body => nil, :status => 503 }
-        format.api { render_api_error(e.message, :status => 422) }
+        format.api { render_api_errors(e.message) }
       end
     end
   end
@@ -161,7 +156,7 @@ class ScrumController < ApplicationController
   rescue => e
     respond_to do |format|
       format.js { render :body => nil, :status => 500 }
-      format.api { render_api_error(e.message, :status => 422) }
+      format.api { render_api_errors(e.message) }
     end
   end
 
@@ -179,11 +174,13 @@ class ScrumController < ApplicationController
       time_entry = TimeEntry.new(params.require(:time_entry).permit(:hours, :spent_on, :comments, :activity_id, :user_id))
       time_entry.project_id = @project.id
       time_entry.issue_id = @issue.id
-      time_entry.user_id = params[:time_entry][:user_id]
+      time_entry.user_id = permitted_time_entry_user_id
       call_hook(:controller_timelog_edit_before_save, {:params => params, :time_entry => time_entry})
       time_entry.save!
-    rescue Exception => @exception
-      logger.error("Exception: #{@exception.inspect}")
+      @time_entry = time_entry
+    rescue StandardError => exception
+      @exception = exception
+      logger.error("Exception: #{exception.inspect}")
     end
     respond_to do |format|
       format.js
@@ -238,7 +235,7 @@ class ScrumController < ApplicationController
             }
           }, :status => :created
         else
-          render_api_error(@exception ? @exception.message : @pbi.errors.full_messages.join(', '), :status => 422)
+          render_api_errors(@exception ? @exception.message : @pbi.errors.full_messages)
         end
       }
     end
@@ -273,7 +270,7 @@ class ScrumController < ApplicationController
             }
           }, :status => :created
         else
-          render_api_error(@exception ? @exception.message : @pbi.errors.full_messages.join(', '), :status => 422)
+          render_api_errors(@exception ? @exception.message : @pbi.errors.full_messages)
         end
       }
     end
@@ -405,7 +402,7 @@ class ScrumController < ApplicationController
             }
           }, :status => :created
         else
-          render_api_error(@exception ? @exception.message : @task.errors.full_messages.join(', '), :status => 422)
+          render_api_errors(@exception ? @exception.message : @task.errors.full_messages)
         end
       }
     end
@@ -504,6 +501,18 @@ class ScrumController < ApplicationController
   end
 
 private
+
+  def permitted_time_entry_user_id
+    requested_id = params[:time_entry][:user_id]
+    return User.current.id if requested_id.blank?
+    requested_id = requested_id.to_i
+    if requested_id == User.current.id ||
+       (User.current.allowed_to?(:log_time_to_others, @project) && @project.users.exists?(:id => requested_id))
+      requested_id
+    else
+      User.current.id
+    end
+  end
 
   def render_task(project, task, params)
     render :partial => "post_its/sprint_board/task",

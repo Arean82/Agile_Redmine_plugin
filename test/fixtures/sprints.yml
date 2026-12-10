@@ -1,0 +1,22 @@
+--- 
+scrum_sprint_open:
+  name: Fixture Sprint
+  description: Sprint created by the plugin test fixtures
+  sprint_start_date: <%= 5.days.ago.to_date %>
+  sprint_end_date: <%= 5.days.from_now.to_date %>
+  user_id: 1
+  project_id: 1
+  is_product_backlog: false
+  status: open
+  shared: false
+
+scrum_product_backlog:
+  name: Fixture Product Backlog
+  description: Product backlog created by the plugin test fixtures
+  sprint_start_date: 
+  sprint_end_date: 
+  user_id: 1
+  project_id: 1
+  is_product_backlog: true
+  status: open
+  shared: false

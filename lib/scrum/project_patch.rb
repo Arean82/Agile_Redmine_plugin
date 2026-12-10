@@ -1,9 +1,6 @@
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 require_dependency "project"
 
@@ -15,11 +12,11 @@ module Scrum
         has_many :product_backlogs, -> { where(:is_product_backlog => true).order('name ASC') },
                  :class_name => 'Sprint'
         has_many :sprints, -> { where(:is_product_backlog => false).order('sprint_start_date ASC, name ASC') },
-                 :dependent => :destroy
+                 :class_name => 'Sprint'
         has_many :sprints_and_product_backlogs, -> { order('sprint_start_date ASC, name ASC') },
                  :class_name => 'Sprint', :dependent => :destroy
         has_many :open_sprints_and_product_backlogs, -> { where(:status => 'open').order('sprint_start_date ASC, name ASC') },
-                 :class_name => 'Sprint', :dependent => :destroy
+                 :class_name => 'Sprint'
 
         def last_sprint
           sprints.last

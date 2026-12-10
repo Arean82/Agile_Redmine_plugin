@@ -1,9 +1,10 @@
 # Redmine Scrum Plugin
 
-[![Version](https://img.shields.io/badge/version-0.24.0-green.svg)](https://github.com/Arean82/scrum/releases)
-[![Redmine](https://img.shields.io/badge/redmine->=5.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
-[![Ruby](https://img.shields.io/badge/ruby->=3.0-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
+[![Version](https://img.shields.io/badge/version-1.0.0-green.svg)](https://github.com/Arean82/scrum/releases)
+[![Redmine](https://img.shields.io/badge/redmine->=6.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
+[![Ruby](https://img.shields.io/badge/ruby->=3.3-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](license.txt)
+[![CI](https://github.com/Arean82/scrum/actions/workflows/ci.yml/badge.svg)](https://github.com/Arean82/scrum/actions/workflows/ci.yml)
 
 *Maintained and developed by **Arean Narrayan** (<arean@synorastudio.in>)*
 
@@ -13,7 +14,7 @@
 
 The **Redmine Scrum Plugin** is a modern, full-featured Agile & Scrum project management suite for Redmine. It transforms Redmine projects into responsive, real-time Agile workspaces with sprint boards, backlog planning, automated sprint spillover, capacity warnings, retrospectives, roadmaps, executive analytics, and a complete REST API.
 
-Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rails 7+**.
+Compatible with **Redmine 6.x and 7.x** running on **Ruby 3.3+** and **Rails 7.2+**.
 
 ---
 
@@ -23,7 +24,7 @@ Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rai
 - **Trello/Jira-Style Card UI:** Clean rounded cards, soft elevation shadows, color-coded tag chips, and smooth hover micro-interactions.
 - **Workflow-Aware Drag & Drop:** Dragging any task highlights workflow-allowed status columns in **green** and blocked columns with **red stripes**.
 - **Collapsible Columns & Sub-Columns:** Click any column header to collapse/expand it; statuses sharing a `Prefix: Name` format (e.g., `Dev: Review`, `Dev: Test`) automatically group under a merged parent header.
-- **WIP Limit Warnings:** Live card counters per column with automatic amber/red alerts when a column exceeds its Work-In-Progress limit.
+- **WIP Limit Warnings:** Live card counters per column with amber/red alerts. The limit is configurable per installation (**Administration → Plugins → Scrum → Configure → WIP limit**).
 - **Global Cross-Project Board (`/scrum/board`):** View all active sprints across every project in one unified view, with **Save / Load View Presets**.
 
 ### 2. Instant Filtering, Swimlanes & Shortcuts
@@ -56,7 +57,7 @@ Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rai
   - **Lead Time & Cycle Time**
 
 ### 5. Notifications & Webhooks
-- **Email Reports:** Automated Sprint Completion summaries and Monthly Sprint Reports (`SprintMailer`).
+- **Email Reports:** Sprint Completion summaries are sent automatically when a sprint is closed and `notify_on_sprint_completed` is on. `SprintMailer#monthly_report` exists but is **not scheduled** — call it from your own cron/rake task with a project and recipient list.
 - **Slack / Webhook Integration:** Configure a webhook URL in plugin settings to receive automated JSON notifications when sprints close.
 
 ---
@@ -65,12 +66,12 @@ Compatible with **Redmine 5.x, 6.x, and 7.x** running on **Ruby 3.0+** and **Rai
 
 1. Clone the repository into your Redmine `plugins/` directory:
    ```bash
-   cd /path/to/redmine/plugins
+   cd $REDMINE_HOME/plugins     # your Redmine home directory (or cd /path/to/redmine )
    git clone https://github.com/Arean82/scrum.git
    ```
 2. Run plugin database migrations:
    ```bash
-   cd /path/to/redmine
+   cd $REDMINE_HOME     # your Redmine home directory (or cd /path/to/redmine )
    bundle exec rake redmine:plugins:migrate RAILS_ENV=production
    ```
 3. Restart Redmine.
@@ -108,7 +109,57 @@ Redmine Scrum provides full REST API capabilities with token (`X-Redmine-API-Key
 
 ---
 
+## Requirements
+
+| Component | Minimum |
+|---|---|
+| Redmine | 6.0 |
+| Ruby | 3.3 |
+| Rails | 7.2 (bundled with Redmine 6+) |
+| Database | whatever Redmine itself supports |
+
+The plugin is developed and tested against Redmine 7.0 / Rails 8.1 / Ruby 4.0; the `requires_redmine` guard in `init.rb` enforces Redmine 6.0 or newer.
+
+---
+
+## Running the tests
+
+Ruby tests (from the Redmine root, using the interpreter the application runs on):
+
+```bash
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_permissions_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/sprint_analytics_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/sprint_fixtures_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_license_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/functional/api_contract_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/functional/sprints_controller_test.rb
+```
+
+Client-side tests (Node.js 18+, no dependencies):
+
+```bash
+cd plugins/scrum && node --test test/javascript/*.test.js
+```
+
+`BUNDLE_WITH=test` is required when the installation's `.bundle/config` lists `BUNDLE_WITHOUT: "test"`.
+
+Both suites run in CI on every push and pull request — see
+[.github/workflows/ci.yml](.github/workflows/ci.yml). The Ruby job runs against
+Redmine 6.0 and 7.0; the JavaScript job runs `node --test`.
+
+When a plugin migration is added, the test database records a new schema version
+and Rails rebuilds it on the next test run. That rebuild needs the `pgroonga`
+extension, which only a PostgreSQL superuser can create. Install it once into
+`template1` so every rebuilt database inherits it:
+
+```bash
+sudo -u postgres psql -d template1 -c 'CREATE EXTENSION IF NOT EXISTS pgroonga;'
+```
+
+---
+
 ## Documentation
+- See [CHANGELOG.md](CHANGELOG.md) for release notes.
 - See [USER_MANUAL.md](USER_MANUAL.md) for a complete end-user guide to board controls, keyboard shortcuts, spillover, and analytics.
 
 ---
@@ -124,4 +175,8 @@ Redmine Scrum provides full REST API capabilities with token (`X-Redmine-API-Key
 
 ## License
 
-This plugin is distributed under the MIT License. See [license.txt](license.txt) for full details.
+This plugin is distributed under the **MIT License**. See [license.txt](license.txt) for the full text.
+
+Every source file carries the same MIT header. The plugin began as a fork of
+`redmine-plugin-scrum` by Emilio González Montaña; that authorship is preserved
+in the file headers and in `license.txt`.

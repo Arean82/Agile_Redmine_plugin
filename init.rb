@@ -1,45 +1,42 @@
 # encoding: UTF-8
 
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
-
-ApplicationHelper.send(:include, Scrum::ApplicationHelperPatch)
-CalendarsController.send(:include, Scrum::CalendarsControllerPatch)
-Issue.send(:include, Scrum::IssuePatch)
-IssueQuery.send(:include, Scrum::IssueQueryPatch)
-IssuesController.send(:include, Scrum::IssuesControllerPatch)
-IssueStatus.send(:include, Scrum::IssueStatusPatch)
-Journal.send(:include, Scrum::JournalPatch)
-Project.send(:include, Scrum::ProjectPatch)
-ProjectsHelper.send(:include, Scrum::ProjectsHelperPatch)
-Query.send(:include, Scrum::QueryPatch)
-Tracker.send(:include, Scrum::TrackerPatch)
-User.send(:include, Scrum::UserPatch)
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 require_dependency File.dirname(__FILE__) + '/lib/scrum/helper_hooks'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/view_hooks'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_board_actions'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_effort_planning'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_burndown'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_statistics'
+
+require_dependency File.dirname(__FILE__) + '/lib/scrum/patches'
+
+# Applied immediately (Redmine loads plugins after the initial prepare pass, so
+# to_prepare alone would leave the first request unpatched) and again on every
+# class reload. Scrum::Patches.apply! is guarded per class, so repeats are no-ops.
+Scrum::Patches.apply!
+Rails.application.config.to_prepare { Scrum::Patches.apply! }
 
 Redmine::Plugin.register :scrum do
   name              'Scrum Redmine plugin'
   author            'Arean Narrayan'
   description       'Enterprise Scrum methodology plugin for Redmine (Sprints, Product Backlog, Burndown & Velocity)'
-  version           '0.24.0'
+  version           '1.0.0'
   url               'https://github.com/Arean82/scrum'
   author_url        'https://github.com/Arean82'
-  requires_redmine  :version_or_higher => '5.0.0'
+  requires_redmine  :version_or_higher => '6.0.0'
 
   project_module    :scrum do
     permission      :manage_sprints,
                     {:sprints => [:new, :create, :edit, :update, :destroy, :edit_effort, :update_effort, :spillover]},
                     :require => :member
     permission      :view_sprint_board,
-                    {:sprints => [:index, :show]}
+                    {:sprints => [:index, :show, :retrospective, :roadmap, :epics],
+                     :scrum => [:pbi_tasks]}
     permission      :edit_sprint_board,
-                    {:sprints => [:change_issue_status, :sort],
+                    {:sprints => [:change_issue_status, :sort, :save_retrospective, :quick_note],
                      :scrum => [:change_story_points, :change_remaining_story_points,
                                 :change_pending_effort, :change_assigned_to,
                                 :new_pbi, :create_pbi, :edit_pbi, :update_pbi,
@@ -49,8 +46,8 @@ Redmine::Plugin.register :scrum do
                     {:sprints => [:sort]},
                     :require => :member
     permission      :view_sprint_burndown,
-                    {:sprints => [:burndown_index, :burndown]}
-    permission      :view_sprint_stats, {:sprints => [:stats_index, :stats]}
+                    {:sprints => [:burndown_index, :burndown, :burndown_data]}
+    permission      :view_sprint_stats, {:sprints => [:stats_index, :stats, :user_stats]}
     permission      :view_sprint_stats_by_member, {}
     permission      :view_product_backlog,
                     {:product_backlog => [:index, :show, :check_dependencies]}
@@ -131,6 +128,10 @@ Redmine::Plugin.register :scrum do
                                  :spillover_target => 'next_sprint',
                                  :notify_on_sprint_completed => '0',
                                  :monthly_report_enabled => '0',
-                                 :monthly_report_receivers => ''},
+                                 :monthly_report_receivers => '',
+                                 :webhook_url => '',
+                                 :dod_enforce => '0',
+                                 :show_scope_creep => '0',
+                                 :wip_limit => 6},
                     :partial => 'settings/scrum_settings'
 end

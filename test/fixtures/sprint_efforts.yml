@@ -1,0 +1,6 @@
+--- 
+scrum_sprint_effort_today:
+  sprint_id: <%= ActiveRecord::FixtureSet.identify(:scrum_sprint_open) %>
+  user_id: 2
+  date: <%= Date.today %>
+  effort: 8.0

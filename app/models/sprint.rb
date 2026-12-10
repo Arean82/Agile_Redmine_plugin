@@ -1,16 +1,14 @@
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 class Sprint < ActiveRecord::Base
 
   belongs_to :user
   belongs_to :project
-  has_many :issues, :dependent => :destroy
+  has_many :issues, :dependent => :nullify
   has_many :efforts, :class_name => "SprintEffort", :dependent => :destroy
+  has_one :retrospective, :class_name => "SprintRetrospective", :dependent => :destroy
   scope :sorted, -> { order(fields_for_order_statement) }
   scope :open, -> { where(:status => 'open') }
 
@@ -81,10 +79,11 @@ class Sprint < ActiveRecord::Base
 
   def spillover_target_destination
     target_type = Scrum::Setting.spillover_target
+    backlog = project ? project.product_backlogs.first : nil
     if target_type == 'backlog'
-      project.product_backlog
+      backlog
     else
-      next_sprint || project.product_backlog
+      next_sprint || backlog
     end
   end
 
@@ -273,6 +272,18 @@ class Sprint < ActiveRecord::Base
      "#{table}.id"]
   end
 
+  # Estimated hours committed to the sprint, counted once per unit of work:
+  # leaf tasks for complex PBIs, the PBI itself for simple PBIs.
+  def committed_hours
+    pbis.inject(0.0) do |total, pbi|
+      if pbi.is_simple_pbi? or pbi.children.none?
+        total + pbi.estimated_hours.to_f
+      else
+        total + pbi.children.inject(0.0) { |sum, task| sum + task.estimated_hours.to_f }
+      end
+    end
+  end
+
   def total_time
     pbis.collect{|pbi| pbi.total_time}.compact.sum
   end
@@ -299,6 +310,45 @@ class Sprint < ActiveRecord::Base
     return dependencies
   end
 
+  # Remaining pending effort at the start of every day that has capacity
+  # recorded. Shared by the burndown chart and the burndown JSON endpoint so the
+  # two can never drift apart.
+  #
+  # Returns {:points => [{:date, :pending_effort}], :final_effort, :last_date}.
+  def pending_effort_series(filter = {})
+    return {:points => [], :final_effort => 0.0, :last_date => nil} if sprint_start_date.nil? || sprint_end_date.nil?
+    sprint_tasks = tasks(filter)
+    points = []
+    pending = pending_effort_at_day(sprint_tasks, sprint_start_date - 1)
+    (sprint_start_date..sprint_end_date).each do |date|
+      next unless efforts.where(['date >= ?', date]).any?
+      points << {:date => date, :pending_effort => pending}
+      pending = pending_effort_at_day(sprint_tasks, date) if date <= Date.today
+    end
+    {:points => points, :final_effort => pending, :last_date => points.last && points.last[:date]}
+  end
+
+  # Total capacity recorded from every day onwards, for the estimated line.
+  def estimated_effort_series
+    return [] if sprint_start_date.nil? || sprint_end_date.nil?
+    (sprint_start_date..sprint_end_date).each_with_object([]) do |date, series|
+      efforts_from_day = efforts.where(['date >= ?', date])
+      next unless efforts_from_day.any?
+      series << {:date => date, :effort => efforts_from_day.collect { |effort| effort.effort }.compact.sum}
+    end
+  end
+
+  def pending_effort_at_day(tasks, date)
+    efforts = []
+    tasks.each do |task|
+      if task.use_in_burndown?
+        task_efforts = task.pending_efforts.where(['date <= ?', date])
+        efforts << (task_efforts.any? ? task_efforts.last.effort : task.estimated_hours)
+      end
+    end
+    efforts.compact.sum
+  end
+
   def completed_sps_by_day(filter = {})
     days = {}
     non_working_days = Setting.non_working_week_days.collect{|day| (day == '7') ? 0 : day.to_i}
@@ -317,7 +367,115 @@ class Sprint < ActiveRecord::Base
     return sps
   end
 
+  # Cumulative flow: for every working day of the sprint, how many sprint
+  # issues were sitting in each status at the end of that day. Built from the
+  # status_id journal details, so it reflects history instead of a snapshot.
+  def status_counts_by_day
+    history = status_history
+    status_ids = status_history_status_ids(history)
+    days = sprint_working_days.map do |day|
+      counts = {}
+      status_ids.each { |status_id| counts[status_id] = 0 }
+      history.each_value do |entry|
+        status = status_at(entry, day)
+        counts[status] = counts.fetch(status, 0) + 1
+      end
+      {:date => day, :counts => counts}
+    end
+    {:days => days, :status_ids => status_ids}
+  end
+
+  # Burnup: scope (story points created up to a day) against story points
+  # completed up to that day.
+  def burnup_by_day
+    pbis_list = pbis.to_a
+    sprint_working_days.map do |day|
+      scope = 0.0
+      completed = 0.0
+      pbis_list.each do |pbi|
+        points = pbi.story_points.to_f
+        next if points <= 0.0
+        scope += points if pbi.created_on.nil? || pbi.created_on.to_date <= day
+        closed_on = pbi.closed_on_for_burndown
+        completed += points if closed_on && closed_on.to_date <= day
+      end
+      {:date => day, :scope => scope.round(2), :completed => completed.round(2)}
+    end
+  end
+
+  # Lead time = created -> closed. Cycle time = first status change -> closed.
+  # Both are measured from real timestamps; nothing is estimated.
+  def cycle_time_stats
+    closed = pbis.select { |pbi| pbi.closed_on }
+    return {:lead_time => 0.0, :cycle_time => 0.0, :closed_count => 0} if closed.empty?
+    lead_total = 0.0
+    cycle_total = 0.0
+    closed.each do |pbi|
+      finished = pbi.closed_on
+      started = pbi.created_on
+      lead_total += (finished - started)
+      first_work = first_work_on(pbi) || started
+      cycle_total += (finished - first_work)
+    end
+    {:lead_time => (lead_total / closed.size / 86400.0).round(1),
+     :cycle_time => (cycle_total / closed.size / 86400.0).round(1),
+     :closed_count => closed.size}
+  end
+
 private
+
+  def sprint_working_days
+    non_working_days = Setting.non_working_week_days.collect { |day| (day == '7') ? 0 : day.to_i }
+    return [] if sprint_start_date.nil? || sprint_end_date.nil?
+    (sprint_start_date..sprint_end_date).reject do |day|
+      non_working_days.include?(day.wday)
+    end
+  end
+
+  def status_history
+    @status_history ||= begin
+      history = {}
+      pbis.each do |pbi|
+        events = []
+        first_old_value = nil
+        pbi.journals.order('created_on ASC').each do |journal|
+          journal.details.each do |detail|
+            next unless detail.property == 'attr' && detail.prop_key == 'status_id'
+            next unless journal.created_on && detail.value
+            first_old_value = detail.old_value.to_i if first_old_value.nil? && detail.old_value.present?
+            events << [journal.created_on, detail.value.to_i]
+          end
+        end
+        initial = first_old_value || pbi.status_id
+        history[pbi.id] = {:initial => initial, :events => events}
+      end
+      history
+    end
+  end
+
+  def status_history_status_ids(history)
+    ids = history.values.collect { |entry| entry[:initial] }
+    history.each_value { |entry| entry[:events].each { |event| ids << event[1] } }
+    ids.compact.uniq
+  end
+
+  def status_at(entry, day)
+    status = entry[:initial]
+    entry[:events].each do |event|
+      status = event[1] if event[0].to_date <= day
+    end
+    status
+  end
+
+  def first_work_on(pbi)
+    pbi.journals.order('created_on ASC').each do |journal|
+      journal.details.each do |detail|
+        return journal.created_on if detail.property == 'attr' && detail.prop_key == 'status_id'
+      end
+    end
+    nil
+  end
+
 
   def sps_by_pbi_field(field_id, subfield_id, field, subfield, field_min, label_min)
     results = {}

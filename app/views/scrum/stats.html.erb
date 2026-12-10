@@ -99,11 +99,7 @@
 <%- end -%>
 
 <% content_for :sidebar do %>
-  <%- if Redmine::VERSION::STRING < '3.4.0' -%>
-    <%= render :partial => 'projects/sidebar' %>
-  <%- else -%>
-    <%= call_hook(:view_projects_show_sidebar_bottom, :project => @project) %>
-  <%- end -%>
+  <%= call_hook(:view_projects_show_sidebar_bottom, :project => @project) %>
 <% end %>
 
 <%= render :partial => 'common/scrum_footer' %>

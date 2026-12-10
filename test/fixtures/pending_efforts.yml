@@ -1,0 +1,5 @@
+--- 
+scrum_pending_effort_today:
+  issue_id: <%= ActiveRecord::FixtureSet.identify(:issues_001) %>
+  date: <%= Date.today %>
+  effort: 3.5

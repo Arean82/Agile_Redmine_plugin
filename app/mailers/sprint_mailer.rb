@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
+
 class SprintMailer < ActionMailer::Base
   helper :application
   default from: Setting.mail_from

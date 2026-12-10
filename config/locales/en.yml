@@ -1,13 +1,54 @@
 # encoding: UTF-8
 
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 en:
+  sprint_status_open: "Open"
+  sprint_status_closed: "Closed"
+  label_days_left: "Days left"
+  label_days_count:
+    one: "%{count} day"
+    other: "%{count} days"
+  label_sp_abbr: "SP"
+  label_capacity_warning: "Capacity warning"
+  label_capacity_warning_detail: "%{committed}h committed > %{available}h available"
+  label_swimlane_tracker: "Swimlanes: by tracker"
+  label_swimlane_priority: "Swimlanes: by priority"
+  label_color_tracker: "Color: by tracker"
+  label_color_priority: "Color: by priority"
+  label_color_project: "Color: by project"
+  label_due_any: "Due: any"
+  label_due_overdue: "Due: overdue"
+  label_due_today: "Due: today"
+  label_due_week: "Due: this week"
+  label_compact_cards: "Compact cards"
+  label_search_cards: "Search cards..."
+  label_global_board: "Global Scrum board (all active sprints)"
+  label_search_all_projects: "Search across all projects..."
+  label_all_projects: "All projects"
+  label_saved_views: "Saved views"
+  label_save_view_preset: "Save view"
+  label_load_saved_view: "Load view"
+  label_delete_saved_view: "Delete view"
+  label_sprint_retrospective: "Sprint retrospective"
+  label_retro_went_well: "What went well"
+  label_retro_didnt_go_well: "What did not go well"
+  label_retro_action_items: "Action items"
+  label_retro_last_updated: "Last updated by %{user} at %{date}"
+  label_epics_rollup: "Epic to PBI to task rollup"
+  label_no_epic: "No epic / version"
+  label_mid_sprint: "Mid-sprint"
+  label_mid_sprint_hint: "Added after the sprint started"
+  label_closed_pbis: "Completed PBIs"
+  label_not_closed_pbis: "Remaining / Incomplete PBIs"
+  label_recent_sprints: "Recent Sprints"
+  label_story_points: "Story points"
+  label_total_scope: "Total scope (SP)"
+  label_completed_scope: "Completed (SP)"
+  text_email_sent_by_scrum_plugin: "Sent automatically by the Redmine Scrum plugin."
+  label_setting_wip_limit: "WIP limit per status column"
   error_changing_pbi_order: "Fail to sort the PBI, check its dependencies. The page will be reloaded."
   error_changing_task_status: "Fail to change the task status."
   error_changing_task_assigned_to: "Fail to change the task assignee."

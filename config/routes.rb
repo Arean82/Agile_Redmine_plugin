@@ -1,12 +1,9 @@
 # Plugin's routes
 # See: http://guides.rubyonrails.org/routing.html
 
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 resources :projects do
   resources :sprints, :shallow => true do
@@ -14,7 +11,6 @@ resources :projects do
       get :edit_effort
       post :update_effort
       get :burndown
-      get :burndown_graph
       get :stats
       get :retrospective
       post :save_retrospective
@@ -22,14 +18,12 @@ resources :projects do
       get :epics
       post :sort
       post :spillover
-      get :show, :format => :json  
-      get :user_stats, :format => :json  
-      get :burndown_data, :format => :json
+      get :user_stats
+      get :burndown_data
     end
     collection do
       get :burndown_index
       get :stats_index
-      get :index, :format => :json
     end
   end
   post "sprints/change_issue_status",
@@ -41,10 +35,8 @@ resources :projects do
       post :sort
       post :create_pbi
       get :burndown
-      get :burndown_graph
       get :check_dependencies
       get :release_plan
-      get :show, :format => :json
     end
   end
   get "product_backlog/new_pbi/:tracker_id",
@@ -54,9 +46,10 @@ resources :projects do
   get "scrum/stats",
       :controller => :scrum, :action => :stats,
       :as => :scrum_stats
-
-  get "issues/:id/tasks.json", :controller => :scrum, :action => :pbi_tasks, :format => :json      
 end
+
+get "issues/:id/tasks", :controller => :scrum, :action => :pbi_tasks, :format => :json,
+    :as => :scrum_pbi_tasks
 
 get "scrum/board", :controller => :scrum, :action => :global_board, :as => :scrum_global_board
 

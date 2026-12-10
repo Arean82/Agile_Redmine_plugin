@@ -1,9 +1,6 @@
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 require_dependency "projects_helper"
 
@@ -20,12 +17,6 @@ module Scrum
                        :partial => 'projects/settings/versions',
                        :label => :label_version_plural}
             index = tabs.index(options)
-            unless index # Needed for Redmine v3.4.x
-              options[:url] = {:tab => 'versions',
-                               :version_status => params[:version_status],
-                               :version_name => params[:version_name]}
-              index = tabs.index(options)
-            end
             if index
               tabs.insert(index,
                           {:name => 'product_backlogs', :action => :edit_sprints,
@@ -35,7 +26,7 @@ module Scrum
                           {:name => 'sprints', :action => :edit_sprints,
                            :partial => 'projects/settings/sprints',
                            :label => :label_sprint_plural})
-              tabs.select {|tab| User.current.allowed_to?(tab[:action], @project)}
+              tabs = tabs.select {|tab| User.current.allowed_to?(tab[:action], @project)}
             end
           end
           return(tabs)

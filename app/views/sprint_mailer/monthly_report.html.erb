@@ -5,7 +5,7 @@
   <strong><%= l(:label_date) %>:</strong> <%= format_date(Date.today) %>
 </p>
 
-<h3><%= l(:label_recent_sprints) rescue 'Recent Sprints' %></h3>
+<h3><%= l(:label_recent_sprints) %></h3>
 <ul>
   <% (@project.sprints.limit(5) rescue []).each do |sprint| %>
     <li>
@@ -18,5 +18,5 @@
 
 <hr />
 <p style="font-size: 11px; color: #777;">
-  <%= l(:text_email_sent_by_scrum_plugin) rescue 'Sent automatically by Redmine Scrum plugin.' %>
+  <%= l(:text_email_sent_by_scrum_plugin) %>
 </p>

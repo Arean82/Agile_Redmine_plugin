@@ -1,17 +1,22 @@
-<h2>Global Scrum Board (All Active Sprints)</h2>
+<h2><%= l(:label_global_board) %></h2>
 
 <div class="scrum-modern-header">
   <div class="scrum-filters-toolbar">
-    <input type="text" id="global-scrum-search" class="scrum-search-input" placeholder="Search across all projects..." onkeyup="filterGlobalBoard()" />
-    <select id="global-project-filter" class="scrum-search-input" onchange="filterGlobalBoard()">
-      <option value="">All Projects</option>
+    <input type="text" id="global-scrum-search" class="scrum-search-input"
+           placeholder="<%= l(:label_search_all_projects) %>" />
+    <select id="global-project-filter" class="scrum-search-input">
+      <option value=""><%= l(:label_all_projects) %></option>
       <%- @sprints.map(&:project).uniq.each do |proj| -%>
         <option value="<%= proj.id %>"><%= proj.name %></option>
       <%- end -%>
     </select>
-    <button type="button" class="scrum-filter-btn" onclick="saveGlobalPreset()">Save View Preset</button>
-    <button type="button" class="scrum-filter-btn" onclick="loadGlobalPreset()">Load Saved View</button>
-    <button type="button" class="scrum-filter-btn" onclick="resetGlobalBoard()">Reset</button>
+    <select id="scrum-preset-select" class="scrum-search-input" style="min-width: 150px;">
+      <option value=""><%= l(:label_saved_views) %></option>
+    </select>
+    <button type="button" id="scrum-preset-save" class="scrum-filter-btn"><%= l(:label_save_view_preset) %></button>
+    <button type="button" id="scrum-preset-l" class="scrum-filter-btn"><%= l(:label_load_saved_view) %></button>
+    <button type="button" id="scrum-preset-delete" class="scrum-filter-btn"><%= l(:label_delete_saved_view) %></button>
+    <button type="button" id="scrum-preset-reset" class="scrum-filter-btn"><%= l(:button_reset) %></button>
   </div>
 </div>
 
@@ -27,7 +32,7 @@
         </h3>
         <span class="scrum-metric-pill">
           <strong><%= sprint.sprint_start_date %> &rarr; <%= sprint.sprint_end_date %></strong> |
-          PBIs: <%= sprint.closed_pbis.size %> / <%= sprint.pbis.size %>
+          <%= l(:label_pbi_plural) %>: <%= sprint.closed_pbis.size %> / <%= sprint.pbis.size %>
         </span>
       </div>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
@@ -52,39 +57,3 @@
     </div>
   <%- end -%>
 <%- end -%>
-
-<script>
-function filterGlobalBoard() {
-  var q = document.getElementById('global-scrum-search').value.toLowerCase();
-  var projId = document.getElementById('global-project-filter').value;
-  document.querySelectorAll('.global-sprint-group').forEach(function(group) {
-    var matchProj = !projId || group.getAttribute('data-project-id') === projId;
-    group.style.display = matchProj ? '' : 'none';
-    if (matchProj) {
-      group.querySelectorAll('.global-board-card').forEach(function(card) {
-        card.style.display = (!q || card.textContent.toLowerCase().indexOf(q) !== -1) ? '' : 'none';
-      });
-    }
-  });
-}
-function saveGlobalPreset() {
-  localStorage.setItem('scrum_global_preset', JSON.stringify({
-    q: document.getElementById('global-scrum-search').value,
-    projId: document.getElementById('global-project-filter').value
-  }));
-  alert('Board view preset saved!');
-}
-function loadGlobalPreset() {
-  var raw = localStorage.getItem('scrum_global_preset');
-  if (!raw) return;
-  var data = JSON.parse(raw);
-  document.getElementById('global-scrum-search').value = data.q || '';
-  document.getElementById('global-project-filter').value = data.projId || '';
-  filterGlobalBoard();
-}
-function resetGlobalBoard() {
-  document.getElementById('global-scrum-search').value = '';
-  document.getElementById('global-project-filter').value = '';
-  filterGlobalBoard();
-}
-</script>

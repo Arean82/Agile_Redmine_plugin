@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  ruby-tests:
+    name: Ruby ${{ matrix.redmine }} / ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - redmine: '6.0-stable'
+            ruby: '3.3'
+            db: postgres
+          - redmine: '7.0-stable'
+            ruby: '3.3'
+            db: postgres
+    env:
+      RAILS_ENV: test
+      DB: ${{ matrix.db }}
+      BUNDLE_WITHOUT: development
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: redmine
+          POSTGRES_PASSWORD: redminepass
+          POSTGRES_DB: redmine_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - name: Checkout Redmine ${{ matrix.redmine }}
+        uses: actions/checkout@v4
+        with:
+          repository: redmine/redmine
+          ref: ${{ matrix.redmine }}
+          path: redmine
+
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+        with:
+          path: redmine/plugins/scrum
+
+      - name: Install Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: false
+          working-directory: redmine
+
+      - name: Configure database
+        working-directory: redmine
+        run: |
+          cp config/database.yml.example config/database.yml
+          ruby -e "
+            require 'yaml'
+            config = YAML.load_file('config/database.yml')
+            %w[test development].each do |env|
+              next unless config[env]
+              config[env]['adapter'] = 'postgresql'
+              config[env]['database'] = 'redmine_test'
+              config[env]['host'] = '127.0.0.1'
+              config[env]['username'] = 'redmine'
+              config[env]['password'] = 'redminepass'
+            end
+            File.write('config/database.yml', config.to_yaml)
+          "
+
+      - name: Install dependencies
+        working-directory: redmine
+        run: |
+          bundle config set without 'development'
+          bundle install --jobs 4 --retry 3
+
+      - name: Prepare database
+        working-directory: redmine
+        run: |
+          bundle exec rake db:migrate
+          bundle exec rake redmine:plugins:migrate
+
+      - name: Run plugin tests
+        working-directory: redmine
+        run: |
+          for file in plugins/scrum/test/unit/*_test.rb plugins/scrum/test/functional/*_test.rb; do
+            echo "== $file"
+            bundle exec ruby -Itest "$file"
+          done
+
+  javascript-tests:
+    name: JavaScript tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run node --test
+        run: node --test test/javascript/*.test.js

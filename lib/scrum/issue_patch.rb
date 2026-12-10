@@ -1,9 +1,6 @@
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 require_dependency 'issue'
 
@@ -13,7 +10,7 @@ module Scrum
       base.class_eval do
 
         belongs_to :sprint
-        has_many :pending_efforts, -> { order('date ASC') }
+        has_many :pending_efforts, -> { order('date ASC') }, :dependent => :delete_all
 
         safe_attributes :sprint_id, :if => lambda { |issue, user|
           issue.project and issue.project.scrum? and user.allowed_to?(:edit_issues, issue.project)
@@ -322,9 +319,6 @@ module Scrum
 
         def field?(field)
           included = self.tracker.field?(field)
-          if (Redmine::VERSION::STRING < '3.4.0') and (field.to_sym == :description)
-            included = true
-          end
           self.safe_attribute?(field) and (included or self.required_attribute?(field))
         end
 
@@ -440,15 +434,7 @@ module Scrum
           unless sprint.nil?
             sprint.pbis(:position_bellow => position).each do |other_pbi|
               if self != other_pbi
-                if self.respond_to?(:all_dependent_issues)
-                  # Old Redmine API (<3.3.0).
-                  is_dependent = all_dependent_issues.include?(other_pbi)
-                elsif self.respond_to?(:would_reschedule?) and self.respond_to?(:blocks?)
-                  # New Redmine API (>=3.3.0).
-                  is_dependent = (would_reschedule?(other_pbi) or blocks?(other_pbi))
-                else
-                  is_dependent = false
-                end
+                is_dependent = (would_reschedule?(other_pbi) or blocks?(other_pbi))
                 dependencies << other_pbi if is_dependent
               end
             end
@@ -648,30 +634,14 @@ module Scrum
           classes.join(' ')
         end
 
-        @@activities = nil
-        def self.activities
-          unless @@activities
-            @@activities = Enumeration.where(:type => 'TimeEntryActivity')
-          end
-          @@activities
-        end
-
-        @@reviewing_activities_ids = nil
         def self.reviewing_activities_ids
-          unless @@reviewing_activities_ids
-            @@reviewing_activities_ids = Scrum::Setting.verification_activity_ids
-          end
-          @@reviewing_activities_ids
+          Scrum::Setting.verification_activity_ids
         end
 
-        @@doing_activities_ids = nil
         def self.doing_activities_ids
-          unless @@doing_activities_ids
-            reviewing_activities = Enumeration.where(:id => reviewing_activities_ids)
-            doing_activities = activities - reviewing_activities
-            @@doing_activities_ids = doing_activities.collect{|a| a.id}
-          end
-          @@doing_activities_ids
+          Enumeration.where(:type => 'TimeEntryActivity').
+            where.not(:id => reviewing_activities_ids).
+            pluck(:id)
         end
 
         def any_pending_effort=(new_effort)

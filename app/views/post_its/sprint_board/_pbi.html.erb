@@ -4,6 +4,7 @@
        class="<%= pbi.post_it_css_class(:rotate => true,
                                         :scale => true,
                                         :draggable => true) %>"
+       data-allowed-status-ids="<%= pbi.new_statuses_allowed_to(User.current).map(&:id).to_json %>"
        data-priority-id="<%= pbi.priority_id %>"
        data-project-id="<%= pbi.project_id %>"
        data-due-date="<%= pbi.due_date ? pbi.due_date.strftime('%Y-%m-%d') : '' %>">
@@ -37,8 +38,8 @@
       <div>
         <%= link_to_issue(pbi, :tracker => false, :truncate => 150,
                           :project => project != pbi.project) %>
-        <%- if Setting.plugin_scrum['show_scope_creep'] == '1' && pbi.sprint && pbi.sprint.sprint_start_date && pbi.created_on.to_date > pbi.sprint.sprint_start_date -%>
-          <span class="scrum-tag-chip" style="background: #fef3c7; color: #92400e; border-color: #fde68a; margin-left: 4px;" title="Added after sprint started">Mid-Sprint</span>
+        <%- if Scrum::Setting.show_scope_creep && pbi.sprint && pbi.sprint.sprint_start_date && pbi.created_on.to_date > pbi.sprint.sprint_start_date -%>
+          <span class="scrum-tag-chip" style="background: #fef3c7; color: #92400e; border-color: #fde68a; margin-left: 4px;" title="<%= l(:label_mid_sprint_hint) %>"><%= l(:label_mid_sprint) %></span>
         <%- end -%>
       </div>
       <%= render :partial => "post_its/sprint_board/fields", :formats => [:html],

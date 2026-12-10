@@ -13,7 +13,13 @@
               axis: "x",
               containment: "<%= pbi_status_id %>",
               cursor: "ew-resize",
-              stack: "table"
+              stack: "table",
+              start: function() {
+                  window.scrumHighlightDropTargets(this);
+              },
+              stop: function() {
+                  window.scrumClearDropTargets();
+              }
           });
           draggableOnTouchScreen("<%= pbi_id %>");
       });

@@ -946,3 +946,47 @@ table.sprint-board.scrum-compact-mode table.post-it {
 .controller-product_backlogs table.list td {
   text-align: start !important;
 }
+
+/* Inline SVG analytics charts (burnup, cumulative flow) */
+.scrum-chart {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+.scrum-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #475569;
+}
+
+.scrum-chart-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+
+/* Card quick controls injected by scrum.js */
+.scrum-quick-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+.scrum-quick-done-ratio {
+  font-size: 11px;
+  padding: 1px 3px;
+}
+
+.scrum-quick-note {
+  color: #2563eb;
+  text-decoration: none;
+}

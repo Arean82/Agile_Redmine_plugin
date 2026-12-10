@@ -3,27 +3,12 @@
 </div>
 <div class="tabs" id="scrum-settings-tabs" style="margin-bottom: 14px;">
   <ul>
-    <li><a href="#tab-general" class="selected" onclick="scrumSwitchTab(this, 0); return false;">General &amp; Spillover</a></li>
-    <li><a href="#tab-board" onclick="scrumSwitchTab(this, 1); return false;">Sprint Board &amp; Trackers</a></li>
-    <li><a href="#tab-charts" onclick="scrumSwitchTab(this, 2); return false;">Charts &amp; PBI Display</a></li>
+    <li><a href="#tab-general" class="selected">General &amp; Spillover</a></li>
+    <li><a href="#tab-board">Sprint Board &amp; Trackers</a></li>
+    <li><a href="#tab-charts">Charts &amp; PBI Display</a></li>
   </ul>
 </div>
-<script>
-function scrumSwitchTab(el, idx) {
-  document.querySelectorAll('#scrum-settings-tabs a').forEach(function(a) { a.classList.remove('selected'); });
-  el.classList.add('selected');
-  var sets = document.querySelectorAll('#settings form fieldset, form[action*="scrum"] fieldset');
-  sets.forEach(function(fs, i) {
-    if (idx === 0) fs.style.display = (i === 0 || i === 1) ? '' : 'none';
-    else if (idx === 1) fs.style.display = (i === 2) ? '' : 'none';
-    else fs.style.display = (i >= 3) ? '' : 'none';
-  });
-}
-document.addEventListener('DOMContentLoaded', function() {
-  var first = document.querySelector('#scrum-settings-tabs a.selected');
-  if (first) scrumSwitchTab(first, 0);
-});
-</script>
+
 
 <fieldset>
   <legend><%= l(:label_settings) %></legend>
@@ -69,19 +54,23 @@ document.addEventListener('DOMContentLoaded', function() {
   <p>
     <label>Slack / Webhook URL (Sprint events):</label>
     <%= text_field_tag('settings[webhook_url]',
-                       Setting.plugin_scrum['webhook_url'], :size => 60, :placeholder => 'https://hooks.slack.com/services/...') %>
+                       Scrum::Setting.webhook_url, :size => 60, :placeholder => 'https://hooks.slack.com/services/...') %>
   </p>
   <p>
     <label>Enforce Definition of Done (DoD):</label>
     <%= hidden_field_tag('settings[dod_enforce]', 0) %>
-    <%= check_box_tag('settings[dod_enforce]', 1, Setting.plugin_scrum['dod_enforce'] == '1') %>
+    <%= check_box_tag('settings[dod_enforce]', 1, Scrum::Setting.dod_enforce) %>
     <em>Require all child tasks to be closed before closing a PBI.</em>
   </p>
   <p>
     <label>Highlight Mid-Sprint Scope Creep:</label>
     <%= hidden_field_tag('settings[show_scope_creep]', 0) %>
-    <%= check_box_tag('settings[show_scope_creep]', 1, Setting.plugin_scrum['show_scope_creep'] == '1') %>
+    <%= check_box_tag('settings[show_scope_creep]', 1, Scrum::Setting.show_scope_creep) %>
     <em>Flag PBIs created after the sprint start date on the board.</em>
+  </p>
+  <p>
+    <label><%= l(:label_setting_wip_limit) %>:</label>
+    <%= number_field_tag('settings[wip_limit]', Scrum::Setting.wip_limit, :min => 1, :max => 100) %>
   </p>
   <p>
     <label><%= l(:label_setting_story_points_custom_field) %>:</label>

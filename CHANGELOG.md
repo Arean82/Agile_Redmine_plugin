@@ -1,0 +1,80 @@
+# Changelog
+
+All notable changes to this plugin are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and the project adheres to [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-10
+
+### Changed
+- **Requirement raised to Redmine 6.0, Ruby 3.3 and Rails 7.2.** Redmine 5 support
+  removed; every `Redmine::VERSION` branch for 3.x/5.x deleted.
+- Sprint analytics now compute real data instead of approximations: cumulative flow
+  is built per working day from journal history, burnup plots scope against
+  completion, and lead/cycle time are measured from timestamps.
+- Board client behaviour moved from inline `<script>` blocks into
+  `assets/javascripts/scrum.js`, bound through `data-*` attributes.
+- Settings are read through `Scrum::Setting`; `webhook_url`, `dod_enforce`,
+  `show_scope_creep` and `wip_limit` are now declared defaults.
+- Burndown series are built once in `Sprint` and shared by the page and the JSON
+  endpoint.
+- Board header, global board, retrospective, epics and the Mid-Sprint badge are
+  translated; 70 additional keys added to `es`, `fr` and `zh`.
+- Plugin patches are applied through `Scrum::Patches.apply!`, guarded per class so
+  it is safe to re-run on every code reload.
+
+### Added
+- WIP limit per status column is configurable (`Administration > Plugins > Scrum`).
+- Named, multiple view presets on the global board (save, load, delete).
+- Retrospective content is stored in a dedicated `sprint_retrospectives` table
+  instead of the shared plugin settings blob.
+- REST contract tests for six documented endpoints, plus regression tests that pin
+  every bug fixed in this release.
+- Fixtures for sprints, sprint efforts and pending efforts.
+- Client-side unit tests (`node --test`) covering drop-target validation and WIP
+  thresholds.
+- GitHub Actions workflow running the Ruby suite on Redmine 6.0 and 7.0 plus the
+  JavaScript tests.
+
+### Fixed
+- `render_api_error` does not exist in Redmine 7, so every API error path returned
+  HTTP 500 instead of 422. All call sites use `render_api_errors`.
+- `GET /issues/:id/tasks.json` was nested under `resources :projects` and required a
+  `project_id`, so the documented URL never matched.
+- `authorize` ran before `find_issue` for `pbi_tasks`, leaving `@project` nil and
+  denying every user.
+- `user_stats` and `burndown_data` never loaded their sprint or project and were
+  denied to every user.
+- `quick_note` had no project loaded, so the global authorization check denied it.
+- `Sprint#spillover_target_destination` called `project.product_backlog`, an
+  association that no longer exists.
+- Eight actions had no permission mapping and returned 403 for every non-admin:
+  `retrospective`, `save_retrospective`, `roadmap`, `epics`, `user_stats`,
+  `burndown_data`, `pbi_tasks`, `quick_note`.
+- `quick_note` was declared after `private` and was unreachable.
+- Double render in `sprints#show` and `product_backlog#show` when the target was a
+  product backlog.
+- `project_settings_tabs` returned `nil` for users without `manage_sprints`,
+  breaking the project settings page.
+- `Sprint has_many :issues, dependent: :destroy` destroyed issues when a sprint was
+  deleted; it now nullifies. `pending_efforts` cleans up with its issue.
+- Time entries could be logged under any user id supplied in the form; the user is
+  now taken from the session unless the role may log time for others.
+- Product backlog PBI creation bypassed `safe_attributes` and journaling.
+- The sprint webhook ran in an unmonitored thread with no timeout; it now uses a
+  client with timeouts, scheme validation and private-address blocking.
+- Capacity warning double counted a PBI and its child tasks.
+- Dead CSS/JS hook targeted classes the board never emits; quick controls now
+  attach to the real cards.
+- `sort` parsed request keys with a pattern match; it now uses string operations.
+- Five missing translation keys produced "translation missing" in the UI.
+- Licence contradiction: headers and an orphan view claimed CC BY-ND while
+  `license.txt` said MIT. Everything is MIT now, with upstream attribution kept.
+
+### Removed
+- Eleven `.ori`/`.bak` scratch files, two unused `.api.rsb` templates and the
+  legacy `IssueQueryPatchLegacy` patch.
+
+## [0.24.0] and earlier
+
+See the repository history before this changelog was introduced.

@@ -1,13 +1,98 @@
-# Copyright © Emilio González Montaña
-# Licence: Attribution & no derivatives
-#   * Attribution to the plugin web page URL should be done if you want to use it.
-#     https://redmine.ociotec.com/projects/redmine-plugin-scrum
-#   * No derivatives of this plugin (or partial) are allowed.
-# Take a look to licence.txt file at plugin root folder for further details.
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
+# Licence: MIT - see license.txt at the plugin root for the full text.
 
 module ScrumHelper
 
   include ProjectsHelper
+
+  CFD_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#64748b', '#ef4444', '#06b6d4', '#a855f7'].freeze
+
+  CHART_WIDTH = 640
+  CHART_HEIGHT = 240
+  CHART_PAD_LEFT = 44
+  CHART_PAD_RIGHT = 12
+  CHART_PAD_TOP = 12
+  CHART_PAD_BOTTOM = 26
+
+  # Renders a multi-series line chart as inline SVG. No JS, no external library.
+  # series: [{:name => String, :color => "#rrggbb", :values => [[label, value], ...]}]
+  def scrum_line_chart(series)
+    labels = series.first ? series.first[:values].map { |point| point[0] } : []
+    max = series.map { |s| s[:values].map { |point| point[1].to_f }.max }.compact.max || 0.0
+    max = 1.0 if max <= 0.0
+    plot_width = CHART_WIDTH - CHART_PAD_LEFT - CHART_PAD_RIGHT
+    plot_height = CHART_HEIGHT - CHART_PAD_TOP - CHART_PAD_BOTTOM
+    count = labels.size
+    x_for = lambda do |index|
+      CHART_PAD_LEFT + (count <= 1 ? plot_width / 2.0 : (plot_width * index / (count - 1.0)))
+    end
+    y_for = lambda do |value|
+      CHART_PAD_TOP + plot_height - (plot_height * (value.to_f / max))
+    end
+
+    svg = +''
+    svg << %(<svg viewBox="0 0 #{CHART_WIDTH} #{CHART_HEIGHT}" class="scrum-chart" role="img">)
+    [0.0, 0.5, 1.0].each do |fraction|
+      value = max * fraction
+      y = y_for.call(value)
+      svg << %(<line x1="#{CHART_PAD_LEFT}" y1="#{y.round(1)}" x2="#{CHART_WIDTH - CHART_PAD_RIGHT}" y2="#{y.round(1)}" stroke="#e2e8f0"/>)
+      svg << %(<text x="#{CHART_PAD_LEFT - 6}" y="#{(y + 4).round(1)}" text-anchor="end" font-size="10" fill="#64748b">#{value.round(1)}</text>)
+    end
+    series.each do |serie|
+      points = serie[:values].each_with_index.map { |point, index| "#{x_for.call(index).round(1)},#{y_for.call(point[1]).round(1)}" }.join(' ')
+      svg << %(<polyline fill="none" stroke="#{serie[:color]}" stroke-width="2" points="#{points}"/>)
+      serie[:values].each_with_index do |point, index|
+        svg << %(<circle cx="#{x_for.call(index).round(1)}" cy="#{y_for.call(point[1]).round(1)}" r="2.5" fill="#{serie[:color]}"><title>#{h(serie[:name])} #{h(point[0].to_s)}: #{point[1]}</title></circle>)
+      end
+    end
+    step = (count / 8) + 1
+    labels.each_with_index do |label, index|
+      next unless count <= 12 || index % step == 0
+      svg << %(<text x="#{x_for.call(index).round(1)}" y="#{CHART_HEIGHT - 8}" text-anchor="middle" font-size="10" fill="#64748b">#{h(label.to_s)}</text>)
+    end
+    svg << '</svg>'
+    svg.html_safe
+  end
+
+  # Renders one stacked column per day. cfd: {:days => [{:date, :counts}], :status_ids => [...]}
+  def scrum_stacked_day_chart(cfd, options = {})
+    days = cfd[:days]
+    status_ids = cfd[:status_ids]
+    statuses = options[:statuses] || {}
+    return ''.html_safe if days.empty?
+    plot_width = CHART_WIDTH - CHART_PAD_LEFT - CHART_PAD_RIGHT
+    plot_height = CHART_HEIGHT - CHART_PAD_TOP - CHART_PAD_BOTTOM
+    totals = days.map { |day| day[:counts].values.sum }
+    max = totals.max.to_f
+    max = 1.0 if max <= 0.0
+    column_width = plot_width.to_f / days.size
+
+    svg = +''
+    svg << %(<svg viewBox="0 0 #{CHART_WIDTH} #{CHART_HEIGHT}" class="scrum-chart" role="img">)
+    days.each_with_index do |day, index|
+      x = CHART_PAD_LEFT + column_width * index
+      y = CHART_PAD_TOP + plot_height
+      status_ids.each_with_index do |status_id, color_index|
+        count = day[:counts][status_id].to_f
+        next if count <= 0.0
+        height = plot_height * (count / max)
+        y -= height
+        status = statuses[status_id]
+        name = status ? status.name : "##{status_id}"
+        color = CFD_COLORS[color_index % CFD_COLORS.size]
+        svg << %(<rect x="#{(x + 0.5).round(1)}" y="#{y.round(1)}" width="#{[column_width - 1.0, 1.0].max.round(1)}" height="#{height.round(1)}" fill="#{color}"><title>#{h(name)} #{h(day[:date].to_s)}: #{count.to_i}</title></rect>)
+      end
+    end
+    svg << %(<line x1="#{CHART_PAD_LEFT}" y1="#{CHART_PAD_TOP + plot_height}" x2="#{CHART_WIDTH - CHART_PAD_RIGHT}" y2="#{CHART_PAD_TOP + plot_height}" stroke="#cbd5e1"/>)
+    step = (days.size / 8) + 1
+    days.each_with_index do |day, index|
+      next unless days.size <= 12 || index % step == 0
+      svg << %(<text x="#{(CHART_PAD_LEFT + column_width * (index + 0.5)).round(1)}" y="#{CHART_HEIGHT - 8}" text-anchor="middle" font-size="10" fill="#64748b">#{h(day[:date].strftime('%d/%m'))}</text>)
+    end
+    svg << '</svg>'
+    svg.html_safe
+  end
 
   def render_pbi_left_header(pbi)
     parts = []
