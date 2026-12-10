@@ -10,130 +10,334 @@
 
 ---
 
+## Table of contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Upgrading](#upgrading)
+- [Configuration](#configuration)
+- [Permissions](#permissions)
+- [REST API](#rest-api)
+- [Running the tests](#running-the-tests)
+- [Troubleshooting](#troubleshooting)
+- [Security](#security)
+- [Documentation](#documentation)
+- [Support](#support)
+- [License](#license)
+
+---
+
 ## Overview
 
-The **Redmine Scrum Plugin** is a modern, full-featured Agile & Scrum project management suite for Redmine. It transforms Redmine projects into responsive, real-time Agile workspaces with sprint boards, backlog planning, automated sprint spillover, capacity warnings, retrospectives, roadmaps, executive analytics, and a complete REST API.
+The **Redmine Scrum Plugin** turns a Redmine project into a working Agile
+workspace. Product backlog, sprint planning, a live sprint board, spillover,
+retrospectives, roadmaps and executive analytics all run on top of native
+Redmine issues — no parallel data store, no separate user directory, no
+duplicated permissions.
 
-Compatible with **Redmine 6.x and 7.x** running on **Ruby 3.3+** and **Rails 7.2+**.
+Issues stay issues. Journals stay journals. Workflows stay the workflows your
+team already configured. The plugin adds the Agile layer and leaves Redmine's
+model intact, which means existing reports, filters, time tracking and
+notification rules keep working.
 
----
-
-## Key Features
-
-### 1. Modern Sprint Board & Global Board
-- **Trello/Jira-Style Card UI:** Clean rounded cards, soft elevation shadows, color-coded tag chips, and smooth hover micro-interactions.
-- **Workflow-Aware Drag & Drop:** Dragging any task highlights workflow-allowed status columns in **green** and blocked columns with **red stripes**.
-- **Collapsible Columns & Sub-Columns:** Click any column header to collapse/expand it; statuses sharing a `Prefix: Name` format (e.g., `Dev: Review`, `Dev: Test`) automatically group under a merged parent header.
-- **WIP Limit Warnings:** Live card counters per column with amber/red alerts. The limit is configurable per installation (**Administration → Plugins → Scrum → Configure → WIP limit**).
-- **Global Cross-Project Board (`/scrum/board`):** View all active sprints across every project in one unified view, with **Save / Load View Presets**.
-
-### 2. Instant Filtering, Swimlanes & Shortcuts
-- **Live Search & Quick Filters:** Real-time card search, **Assignee** dropdown, **My Tasks** toggle, and **Due Date** filters (**Overdue**, **Today**, **This Week**).
-- **Dynamic Swimlanes:** Group board rows by **PBI**, **Assignee**, **Tracker**, or **Priority**.
-- **Card Color-By Mode:** Color-code cards by **Tracker**, **Priority**, or **Project**.
-- **Compact Card View:** Toggle between full and compact card layouts.
-- **Keyboard Shortcuts:**
-  - `o` — Toggle **My Tasks**
-  - `e` — Reset all filters
-  - `s` — Switch to **Compact** card view
-  - `n` — Switch to **Normal** card view
-
-### 3. Sprint Lifecycle, Spillover & Capacity
-- **Configurable Sprint Spillover:** Choose **Manual** (one-click `⤹ Spillover Incomplete Issues` button on the board) or **Automatic** (runs when a sprint is closed) targeting either the **Next Sprint** or **Product Backlog**, with full journal audit trails.
-- **Capacity & Leave Planning Warning:** Automatically compares committed estimated hours against available team effort and alerts when a sprint is over-allocated.
-- **Definition of Done (DoD) & Auto-Close PBI:** Optionally block closing a PBI until all child tasks are closed, and auto-close PBIs when their last task finishes.
-- **Scope Creep Indicator:** Automatically flags PBIs added after the sprint start date with a `Mid-Sprint` badge.
-- **On-Board Quick Add & Edit:** `+ Add Task` inline shortcuts and AJAX edit modals.
-
-### 4. Project Management & Agile Analytics
-- **Sprint Retrospective (`/sprints/:id/retrospective`):** Structured 3-column board (*What Went Well*, *What Didn't Go Well*, *Action Items*).
-- **Epic → PBI → Task Rollup (`/sprints/:id/epics`):** 3-level hierarchy view grouped by Target Version/Epic with Story Point progress bars.
-- **Release & Sprint Roadmap (`/sprints/:id/roadmap`):** Visual timeline of project sprints and schedules.
-- **Charts & Metrics (`/sprints/:id/stats`):**
-  - **Sprint Burndown** (Hours & Story Points)
-  - **Sprint Burnup** (Completed vs. Total Scope SPs)
-  - **Cumulative Flow Diagram (CFD)**
-  - **Velocity** (Last 6 sprints)
-  - **Lead Time & Cycle Time**
-
-### 5. Notifications & Webhooks
-- **Email Reports:** Sprint Completion summaries are sent automatically when a sprint is closed and `notify_on_sprint_completed` is on. `SprintMailer#monthly_report` exists but is **not scheduled** — call it from your own cron/rake task with a project and recipient list.
-- **Slack / Webhook Integration:** Configure a webhook URL in plugin settings to receive automated JSON notifications when sprints close.
+Compatible with **Redmine 6.x and 7.x** on **Ruby 3.3+** and **Rails 7.2+**.
 
 ---
 
-## Installation
+## Features
 
-1. Clone the repository into your Redmine `plugins/` directory:
-   ```bash
-   cd $REDMINE_HOME/plugins     # your Redmine home directory (or cd /path/to/redmine )
-   git clone https://github.com/Arean82/scrum.git
-   ```
-2. Run plugin database migrations:
-   ```bash
-   cd $REDMINE_HOME     # your Redmine home directory (or cd /path/to/redmine )
-   bundle exec rake redmine:plugins:migrate RAILS_ENV=production
-   ```
-3. Restart Redmine.
-4. Configure the plugin under **Administration → Plugins → Scrum → Configure** (organized into **General & Spillover**, **Sprint Board & Trackers**, and **Charts & PBI Display** tabs).
+### Sprint board
 
----
+- **Column-per-status board** built from the issue statuses you map to tasks.
+- **Workflow-aware drag and drop** — dropping a card highlights only the
+  transitions the issue's workflow actually permits, so the board cannot be used
+  to bypass Redmine's workflow rules.
+- **WIP limits** with live per-column counters and amber/red warnings; the limit
+  is set once per installation.
+- **Collapsible columns**, including automatic grouping of `Prefix: Name`
+  statuses (for example `Dev: Review`, `Dev: Test`) under a shared parent header.
+- **Swimlanes** by PBI, assignee, tracker or priority.
+- **Card colouring** by tracker, priority or project.
+- **Compact card mode** for dense boards.
+- **Live search**, assignee filter, *My Tasks* toggle, and due-date filters
+  (overdue, today, this week).
+- **Inline create and edit** for tasks and PBIs through AJAX modals, with
+  attribute inheritance from the parent PBI.
 
-## REST API Reference
+### Product backlog
 
-Redmine Scrum provides full REST API capabilities with token (`X-Redmine-API-Key` or `key=...`) and HTTP Basic authentication:
+- Ordered backlog of PBIs with drag-and-drop reordering.
+- Optional journal entry on every position change, so reordering is auditable.
+- Optional dependency check before a PBI is moved.
+- Product burndown across the last *N* sprints.
+- Release plan view across sprints.
+- Per-PBI display toggles: position, category, version, author, assignee, last
+  update.
 
-### 1. Sprints CRUD API
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/projects/:project_id/sprints.json` | List all sprints and product backlogs in a project |
-| `GET` | `/sprints/:id.json` | Retrieve full sprint details (PBIs, story points, task hierarchy) |
-| `POST` | `/projects/:project_id/sprints.json` | Create a new sprint (`sprint[name]`, `sprint[sprint_start_date]`, `sprint[sprint_end_date]`) |
-| `PUT` | `/sprints/:id.json` | Update sprint properties (`sprint[name]`, `sprint[status]`, etc.) |
-| `DELETE` | `/sprints/:id.json` | Delete an empty sprint |
-| `POST` | `/sprints/:id/spillover.json` | Programmatically trigger sprint spillover for uncompleted items |
+### Sprint lifecycle
 
-### 2. Task & PBI Scrum Actions
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/projects/:project_id/sprints/change_issue_status.json` | Move task/PBI to new status (`task=task_123&status=2` or `issue_id=123&status=2`) |
-| `POST` | `/issues/:id/story_points.json` | Update Story Points on a PBI (`value=5`) |
-| `POST` | `/issues/:id/remaining_story_points.json` | Update Remaining Story Points on a PBI (`value=2`) |
-| `POST` | `/issues/:id/pending_effort.json` | Update Pending Effort hours on a task (`value=4.5`) |
-| `POST` | `/issues/:id/assigned_to.json` | Update Assignee on a task/PBI (`value=user_id`) |
-| `POST` | `/scrum/:sprint_id/create_pbi.json` | Create a PBI directly assigned to a sprint |
-| `POST` | `/scrum/:pbi_id/create_task.json` | Create a task under a PBI |
-| `GET` | `/issues/:id/tasks.json` | Get all task breakdown details for a PBI |
-| `GET` | `/sprints/:id/user_stats.json` | Get per-user effort & task completion stats for a sprint |
-| `GET` | `/sprints/:id/burndown_data.json` | Get sprint burndown chart data series in JSON |
+- Sprint CRUD with compulsory start and end dates and uniqueness of name per
+  project.
+- **Configurable spillover** — *manual* (one click on the board) or *automatic*
+  (on sprint close), targeting either the next sprint or the product backlog.
+  Every move is journalled.
+- **Capacity planning** — committed effort is compared with the team's declared
+  effort, with a warning when a sprint is over-allocated.
+- **Definition of Done enforcement** — optionally block closing a PBI while it
+  still has open child tasks.
+- **Auto-close** — optionally close a PBI when its last task closes.
+- **Scope creep indicator** — flags PBIs added after the sprint start date.
+- **Retrospectives** — *What went well*, *What didn't go well* and *Action items*
+  stored in a dedicated table.
+- **Epic → PBI → task rollup** with story-point progress per hierarchy level.
+- **Sprint roadmap** across the project's sprints.
+
+### Analytics
+
+All charts are produced from journal history, not estimates:
+
+- Sprint **burndown** by hours and by story points.
+- Sprint **burnup** — completed scope against total scope.
+- **Cumulative flow diagram** built per working day from status transitions.
+- **Velocity** across the last six sprints.
+- **Lead time and cycle time** measured from real timestamps.
+- Cross-project **global board** at `/scrum/board` with named, saved filter
+  presets.
+- Global statistics page at `/scrum/stats`.
+
+### Notifications
+
+- Sprint-completion email reports (`notify_on_sprint_completed`).
+- Monthly report mailer for your own scheduler.
+- JSON **webhook** on sprint events with timeouts, scheme validation and
+  private-address blocking.
+
+### Internationalisation
+
+English, Spanish, French and Chinese are shipped complete. Redmine's own locale
+fallback applies to any key not present in a translation.
 
 ---
 
 ## Requirements
 
-| Component | Minimum |
-|---|---|
-| Redmine | 6.0 |
-| Ruby | 3.3 |
-| Rails | 7.2 (bundled with Redmine 6+) |
-| Database | whatever Redmine itself supports |
+| Component | Minimum | Notes |
+| --- | --- | --- |
+| Redmine | 6.0 | Enforced by `requires_redmine :version_or_higher => '6.0.0'` |
+| Ruby | 3.3 | |
+| Rails | 7.2 | Bundled with Redmine 6+ |
+| Database | any Redmine-supported database | PostgreSQL, MySQL and SQLite all work |
+| Node.js | 18 | Only for the client-side unit tests; not needed at runtime |
 
-The plugin is developed and tested against Redmine 7.0 / Rails 8.1 / Ruby 4.0; the `requires_redmine` guard in `init.rb` enforces Redmine 6.0 or newer.
+Developed and tested against **Redmine 7.0.3 / Rails 8.1.4 / Ruby 4.0.9**.
+
+---
+
+## Installation
+
+1. Clone the plugin into your Redmine `plugins/` directory:
+
+   ```bash
+   cd $REDMINE_HOME     # your Redmine home directory (or cd /path/to/redmine )
+   git clone https://github.com/Arean82/scrum.git plugins/scrum
+   ```
+
+2. Run the plugin migrations:
+
+   ```bash
+   cd $REDMINE_HOME     # your Redmine home directory (or cd /path/to/redmine )
+   bundle exec rake redmine:plugins:migrate RAILS_ENV=production
+   ```
+
+3. Restart Redmine (application server, and your process manager if you run
+   Passenger or Puma under one).
+
+4. Enable the **Scrum** module on each project that needs it:
+   **Project → Settings → Modules → Scrum**.
+
+5. Configure the plugin: **Administration → Plugins → Scrum → Configure**.
+
+No assets need precompiling — the plugin ships its CSS and JavaScript as
+standard Redmine plugin assets.
+
+---
+
+## Upgrading
+
+```bash
+cd $REDMINE_HOME/plugins/scrum
+git pull
+cd $REDMINE_HOME     # your Redmine home directory (or cd /path/to/redmine )
+bundle exec rake redmine:plugins:migrate RAILS_ENV=production
+```
+
+Then restart Redmine. Read [CHANGELOG.md](CHANGELOG.md) first: breaking changes
+and required configuration steps are listed per release.
+
+To roll the plugin migrations back:
+
+```bash
+bundle exec rake redmine:plugins:migrate NAME=scrum VERSION=0 RAILS_ENV=production
+```
+
+---
+
+## Configuration
+
+Settings live under **Administration → Plugins → Scrum → Configure**, split into
+three tabs. 50 defaults are declared in `init.rb`; every value below is read
+through `Scrum::Setting`.
+
+### General & Spillover
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `render_plugin_tips` | on | Show inline help tips |
+| `spillover_mode` | `manual` | `manual` or `automatic` on sprint close |
+| `spillover_target` | `next_sprint` | `next_sprint` or `backlog` |
+| `notify_on_sprint_completed` | off | Email the sprint report on close |
+| `monthly_report_enabled` | off | Enable the monthly report mailer |
+| `monthly_report_receivers` | empty | Recipient list for monthly reports |
+| `webhook_url` | empty | JSON endpoint notified on sprint events |
+| `dod_enforce` | off | Require all child tasks closed before closing a PBI |
+| `show_scope_creep` | off | Flag PBIs created after the sprint start |
+| `wip_limit` | `6` | WIP limit per board column |
+| `default_sprint_name` | `Sprint 1` | Name pre-filled in the new-sprint form |
+| `default_sprint_days` | `10` | Default sprint length in days |
+| `default_sprint_shared` | on | New sprints shared by default |
+
+### Sprint Board & Trackers
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `pbi_tracker_ids` | empty | Trackers that behave as PBIs |
+| `task_tracker_ids` | empty | Trackers that behave as tasks |
+| `pbi_status_ids` | empty | Statuses that count as PBI statuses |
+| `task_status_ids` | empty | Statuses shown as board columns |
+| `story_points_custom_field_id` | none | Custom field holding story points |
+| `blocked_custom_field_id` | none | Custom field marking a blocked PBI |
+| `simple_pbi_custom_field_id` | none | Custom field switching a PBI to the simple view |
+| `auto_update_pbi_status` | on | Propagate task status changes to the parent PBI |
+| `closed_pbi_status_id` | none | Status applied when a PBI auto-closes |
+| `pbi_is_closed_if_tasks_are_closed` | off | Close the PBI when its last task closes |
+| `use_remaining_story_points` | off | Track remaining story points explicitly |
+| `inherit_pbi_attributes` | on | New tasks inherit attributes from their PBI |
+| `clear_new_tasks_assignee` | on | Leave new tasks unassigned |
+| `verification_activity_ids` | empty | Time-entry activities treated as verification |
+| per-tracker fields | — | Which core and custom fields appear on cards |
+
+### Charts & PBI Display
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `sprint_burndown_day_zero` | on | Plot day zero on the burndown |
+| `product_burndown_sprints` | `4` | Sprints shown in the product burndown |
+| `product_burndown_extra_sprints` | `3` | Extra sprints projected |
+| `lowest_speed` / `low_speed` / `high_speed` | `70` / `80` / `140` | Velocity icon thresholds |
+| `render_pbis_speed` / `render_tasks_speed` | on | Show speed icons |
+| `render_position_on_pbi` | off | Show backlog position |
+| `render_category_on_pbi` | on | Show category |
+| `render_version_on_pbi` | on | Show target version |
+| `render_author_on_pbi` | on | Show author |
+| `render_assigned_to_on_pbi` | off | Show assignee |
+| `render_updated_on_pbi` | off | Show last update |
+| `check_dependencies_on_pbi_sorting` | off | Verify dependencies before reordering |
+| `create_journal_on_pbi_position_change` | off | Journal every reorder |
+| `show_project_totals_on_sprint` / `show_project_totals_on_backlog` | off | Show project totals |
+| `postit_size`, colours, rotation | — | Card visual style |
+
+---
+
+## Permissions
+
+The plugin registers 17 permissions. Grant them **per role** in
+**Administration → Roles and permissions**, and enable the **Scrum** module per
+project.
+
+| Permission | Scope | Grants |
+| --- | --- | --- |
+| `manage_sprints` | project | Create, edit, delete sprints; edit effort; run spillover |
+| `view_sprint_board` | project | Sprint board, retrospective, roadmap, epics, PBI task list |
+| `edit_sprint_board` | project | Move cards, story points, pending effort, assignee, create and edit PBIs and tasks, quick notes |
+| `sort_sprint_board` | project | Reorder cards |
+| `view_sprint_burndown` | project | Sprint burndown page and JSON series |
+| `view_sprint_stats` | project | Sprint statistics and per-member statistics |
+| `view_sprint_stats_by_member` | project | Per-member breakdown |
+| `view_product_backlog` | project | Product backlog, dependency check |
+| `edit_product_backlog` | project | Create and edit PBIs from the backlog |
+| `sort_product_backlog` | project | Reorder the backlog, move PBIs |
+| `view_product_backlog_burndown` | project | Product burndown |
+| `view_release_plan` | project | Release plan |
+| `view_scrum_stats` | global | Cross-project statistics |
+| `view_pending_effort` | project | See pending effort |
+| `edit_pending_effort` | project | Change pending effort and story points |
+| `view_remaining_story_points` | project | See remaining story points |
+| `edit_remaining_story_points` | project | Change remaining story points |
+
+---
+
+## REST API
+
+Enable **Administration → Settings → API → Enable REST web service**. Authenticate
+with `X-Redmine-API-Key: <key>` or HTTP Basic. Requests are authorized against
+the same permissions as the web interface.
+
+### Sprints
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/projects/:project_id/sprints.json` | List sprints and product backlogs |
+| `GET` | `/sprints/:id.json` | Sprint detail with PBIs, story points and task hierarchy |
+| `POST` | `/projects/:project_id/sprints.json` | Create a sprint (`sprint[name]`, `sprint[sprint_start_date]`, `sprint[sprint_end_date]`) |
+| `PUT` | `/sprints/:id.json` | Update a sprint (`sprint[name]`, `sprint[status]`, dates) |
+| `DELETE` | `/sprints/:id.json` | Delete an empty sprint |
+| `POST` | `/sprints/:id/spillover.json` | Run spillover for uncompleted items |
+
+### Issues, PBIs and tasks
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/projects/:project_id/sprints/change_issue_status.json` | Move an issue to a new status (`task=task_123&status=2` or `issue_id=123&status=2`) |
+| `POST` | `/issues/:id/story_points.json` | Set story points (`value=5`) |
+| `POST` | `/issues/:id/remaining_story_points.json` | Set remaining story points (`value=2`) |
+| `POST` | `/issues/:id/pending_effort.json` | Set pending effort in hours (`value=4.5`) |
+| `POST` | `/issues/:id/assigned_to.json` | Set the assignee (`value=user_id`) |
+| `GET` | `/issues/:id/tasks.json` | Task breakdown for a PBI |
+| `POST` | `/scrum/:sprint_id/create_pbi.json` | Create a PBI directly in a sprint |
+| `POST` | `/scrum/:pbi_id/create_task.json` | Create a task under a PBI |
+| `POST` | `/sprints/quick_note.json` | Attach a quick note to an issue |
+
+### Analytics
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/sprints/:id/user_stats.json` | Per-user effort and completion statistics |
+| `GET` | `/sprints/:id/burndown_data.json` | Burndown series |
+
+Errors are returned as `422` with a JSON `errors` array; unauthenticated requests
+receive `401`, unauthorized ones `403`.
 
 ---
 
 ## Running the tests
 
-Ruby tests (from the Redmine root, using the interpreter the application runs on):
+Ruby suites, from the Redmine root, using the interpreter the application runs on:
 
 ```bash
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_plugin_test.rb
 BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_permissions_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_license_test.rb
 BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/sprint_analytics_test.rb
 BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/sprint_fixtures_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_license_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_regressions_test.rb
 BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/functional/api_contract_test.rb
 BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/functional/sprints_controller_test.rb
 ```
+
+`BUNDLE_WITH=test` is required when the installation's `.bundle/config` lists
+`BUNDLE_WITHOUT: "test"`.
 
 Client-side tests (Node.js 18+, no dependencies):
 
@@ -141,16 +345,15 @@ Client-side tests (Node.js 18+, no dependencies):
 cd plugins/scrum && node --test test/javascript/*.test.js
 ```
 
-`BUNDLE_WITH=test` is required when the installation's `.bundle/config` lists `BUNDLE_WITHOUT: "test"`.
-
 Both suites run in CI on every push and pull request — see
 [.github/workflows/ci.yml](.github/workflows/ci.yml). The Ruby job runs against
 Redmine 6.0 and 7.0; the JavaScript job runs `node --test`.
 
 When a plugin migration is added, the test database records a new schema version
 and Rails rebuilds it on the next test run. That rebuild needs the `pgroonga`
-extension, which only a PostgreSQL superuser can create. Install it once into
-`template1` so every rebuilt database inherits it:
+extension when `redmine_full_text_search` is installed, and only a PostgreSQL
+superuser can create it. Install it once into `template1` so every rebuilt
+database inherits it:
 
 ```bash
 sudo -u postgres psql -d template1 -c 'CREATE EXTENSION IF NOT EXISTS pgroonga;'
@@ -158,24 +361,70 @@ sudo -u postgres psql -d template1 -c 'CREATE EXTENSION IF NOT EXISTS pgroonga;'
 
 ---
 
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Scrum tab missing in project settings | Module not enabled | **Project → Settings → Modules → Scrum** |
+| Board loads empty | No trackers mapped as PBI or task | Set `pbi_tracker_ids` and `task_tracker_ids` |
+| Columns missing on the board | No statuses mapped | Set `task_status_ids` |
+| `403` on an action for non-admins | Role lacks the permission | Grant it in **Administration → Roles and permissions** |
+| API returns `403` for a valid key | REST web service disabled, or the key's user lacks the permission | Enable the API, check the role |
+| Drag and drop refuses a drop | The workflow does not allow that transition | Adjust the workflow under **Administration → Workflows** |
+| Webhook never fires | URL is private, unreachable, or not `http`/`https` | Check the log; private addresses are rejected by design |
+| Charts show flat lines | No journal history in the sprint window | Expected on new projects — the series are built from journals |
+| `translation missing:` in the UI | A Redmine locale the plugin does not translate | Falls back to English; report the key |
+
+Logs: `log/production.log` (or the environment you run). Plugin errors include
+the controller and action name.
+
+---
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for the vulnerability reporting process, the
+authorization model, API authentication, webhook egress rules and a hardening
+checklist. Report vulnerabilities privately — never in a public issue.
+
+---
+
 ## Documentation
-- See [CHANGELOG.md](CHANGELOG.md) for release notes.
-- See [USER_MANUAL.md](USER_MANUAL.md) for a complete end-user guide to board controls, keyboard shortcuts, spillover, and analytics.
+
+- [CHANGELOG.md](CHANGELOG.md) — release notes, every release since 1.0.0.
+- [USER_MANUAL.md](USER_MANUAL.md) — end-user guide to the board, backlog,
+  sprint lifecycle, retrospectives and analytics.
+- [SECURITY.md](SECURITY.md) — security policy and hardening guidance.
+- [license.txt](license.txt) — MIT licence text.
+
+---
+
+## Support
+
+| Channel | Use for |
+| --- | --- |
+| [GitHub Issues](https://github.com/Arean82/scrum/issues) | Bug reports and feature requests |
+| [Security advisory](https://github.com/Arean82/scrum/security/advisories/new) | Vulnerabilities — private |
+| [arean@synorastudio.in](mailto:arean@synorastudio.in) | Direct contact and commercial support |
+
+When filing a bug report, include the plugin version, Redmine version, Ruby
+version, the full error from the log, and the steps that reproduce it.
 
 ---
 
 ## Authors & Maintainers
 
-- **Maintainer & Developer:** **Arean Narrayan**  
-  - Email: [arean@synorastudio.in](mailto:arean@synorastudio.in)  
-  - GitHub: [@Arean82](https://github.com/Arean82)  
-  - Repository: [https://github.com/Arean82/scrum](https://github.com/Arean82/scrum)
+**Arean Narrayan**
+
+- Email: [arean@synorastudio.in](mailto:arean@synorastudio.in)
+- GitHub: [@Arean82](https://github.com/Arean82)
+- Repository: [https://github.com/Arean82/scrum](https://github.com/Arean82/scrum)
 
 ---
 
 ## License
 
-This plugin is distributed under the **MIT License**. See [license.txt](license.txt) for the full text.
+Distributed under the **MIT License**. See [license.txt](license.txt) for the
+full text.
 
 Every source file carries the same MIT header. The plugin began as a fork of
 `redmine-plugin-scrum` by Emilio González Montaña; that authorship is preserved

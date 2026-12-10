@@ -32,8 +32,8 @@ jobs:
           POSTGRES_DB: redmine_test
         ports: ['5432:5432']
         options: >-
-          --health-cmd pg_isready --health-interval 10s
-          --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U redmine -d redmine_test"
+          --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
       - name: Checkout Redmine ${{ matrix.redmine }}
         uses: actions/checkout@v4
@@ -57,20 +57,16 @@ jobs:
       - name: Configure database
         working-directory: redmine
         run: |
-          cp config/database.yml.example config/database.yml
-          ruby -e "
-            require 'yaml'
-            config = YAML.load_file('config/database.yml')
-            %w[test development].each do |env|
-              next unless config[env]
-              config[env]['adapter'] = 'postgresql'
-              config[env]['database'] = 'redmine_test'
-              config[env]['host'] = '127.0.0.1'
-              config[env]['username'] = 'redmine'
-              config[env]['password'] = 'redminepass'
-            end
-            File.write('config/database.yml', config.to_yaml)
-          "
+          cat > config/database.yml <<'YAML'
+          test:
+            adapter: postgresql
+            database: redmine_test
+            host: 127.0.0.1
+            port: 5432
+            username: redmine
+            password: redminepass
+          YAML
+          ruby -ryaml -e "YAML.load_file('config/database.yml').fetch('test')"
 
       - name: Install dependencies
         working-directory: redmine

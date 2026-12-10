@@ -1,0 +1,113 @@
+# Security Policy
+
+## Supported Versions
+
+| Version | Supported          |
+| ------- | ------------------ |
+| 1.0.x   | :white_check_mark: |
+| < 1.0   | :x:                |
+
+Only the latest 1.0.x release receives security fixes. Older releases are
+superseded; upgrade before reporting.
+
+## Reporting a Vulnerability
+
+**Do not open a public issue, pull request or discussion for a security
+problem.**
+
+Report privately through either channel:
+
+- GitHub private advisory — <https://github.com/Arean82/scrum/security/advisories/new>
+- Email — [arean@synorastudio.in](mailto:arean@synorastudio.in)
+
+Please include:
+
+- The affected version (from `init.rb` or **Administration → Plugins**).
+- Redmine, Ruby and Rails versions.
+- A description of the issue and its impact.
+- Reproduction steps or a proof of concept, if you have one.
+- Any suggested remediation.
+
+### What to expect
+
+| Stage | Target |
+| --- | --- |
+| Acknowledgement of the report | 3 business days |
+| Initial assessment and severity | 10 business days |
+| Fix or mitigation plan | 30 days for high and critical issues |
+| Public disclosure | Coordinated with you after a fix is released |
+
+You will be credited in the release notes unless you ask to remain anonymous.
+
+## Security Model
+
+The plugin does not introduce its own authentication. It runs inside Redmine and
+inherits Redmine's session, API-key and permission machinery. Understand the
+following before deploying it.
+
+### Authorization
+
+Every controller action is bound to a Redmine permission declared in `init.rb`:
+
+| Permission | Scope | Grants |
+| --- | --- | --- |
+| `manage_sprints` | project | Create, edit, delete sprints, edit effort, run spillover |
+| `view_sprint_board` | project | Sprint board, retrospective, roadmap, epics, PBI task list |
+| `edit_sprint_board` | project | Move cards, story points, pending effort, assignee, create and edit PBIs and tasks, quick notes |
+| `sort_sprint_board` | project | Reorder cards on the board |
+| `view_sprint_burndown` | project | Sprint burndown page and JSON series |
+| `view_sprint_stats` | project | Sprint statistics page and per-member statistics |
+| `view_sprint_stats_by_member` | project | Per-member breakdown inside statistics |
+| `view_product_backlog` | project | Product backlog, dependency check |
+| `edit_product_backlog` | project | Create and edit PBIs from the backlog |
+| `sort_product_backlog` | project | Reorder the product backlog, move PBIs |
+| `view_product_backlog_burndown` | project | Product burndown |
+| `view_release_plan` | project | Release plan |
+| `view_scrum_stats` | global | Cross-project statistics |
+| `view_pending_effort` | project | See pending effort |
+| `edit_pending_effort` | project | Change pending effort, story points |
+| `view_remaining_story_points` | project | See remaining story points |
+| `edit_remaining_story_points` | project | Change remaining story points |
+
+The `scrum` project module must be enabled on a project as well; disabling it
+removes access regardless of role permissions.
+
+### API authentication
+
+The REST endpoints accept a Redmine API key (`X-Redmine-API-Key` header or
+`key=` parameter) or HTTP Basic authentication, and require
+**Administration → Settings → API → Enable REST web service**. Requests are
+authorized against the same permissions as the HTML interface; an API key
+carries the permissions of its owning user only.
+
+### Webhook egress
+
+When `webhook_url` is configured, sprint events POST JSON to that URL from a
+background thread. The client:
+
+- Requires an `http` or `https` URL.
+- Refuses `localhost`, loopback, link-local and RFC 1918 private addresses, so a
+  misconfigured or malicious setting cannot be used to probe the internal
+  network.
+- Applies open and read timeouts so a slow endpoint cannot exhaust worker
+  threads.
+- Logs failures instead of raising into the request cycle.
+
+Treat the webhook URL as a secret: it can contain a Slack or Teams token, and it
+is visible to anyone with plugin-administration rights.
+
+### Time entries
+
+Effort logged from the board is recorded against the signed-in user unless the
+user holds the `edit_time_entries` permission for other users' entries; the
+user id submitted by the browser is not trusted.
+
+## Hardening Checklist
+
+- Keep Redmine and Ruby patched; the plugin follows Redmine's supported matrix.
+- Restrict `manage_sprints` and plugin configuration to a small administrator
+  group — these controls define which trackers and statuses the board exposes.
+- Serve Redmine over HTTPS. API keys and Basic credentials travel in headers.
+- Leave `Enable REST web service` off if you do not use the API.
+- Review the webhook URL whenever an administrator changes.
+- Run the bundled test suites after upgrading (see the README).

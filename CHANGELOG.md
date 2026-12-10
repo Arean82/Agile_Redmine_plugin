@@ -70,6 +70,23 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Five missing translation keys produced "translation missing" in the UI.
 - Licence contradiction: headers and an orphan view claimed CC BY-ND while
   `license.txt` said MIT. Everything is MIT now, with upstream attribution kept.
+- GitHub Actions wrote its database configuration by patching Redmine's MySQL
+  `database.yml.example`, which left `encoding: utf8mb4` in the file and aborted
+  `db:migrate` on PostgreSQL. The workflow now writes a self-contained
+  PostgreSQL configuration, and the service health check names the database user.
+
+### Documentation
+- `README.md` rewritten as a production reference: table of contents, feature
+  inventory, requirements matrix, installation and upgrade procedures, the full
+  50-key configuration reference, the 17-permission matrix, the complete REST
+  endpoint list and a troubleshooting table.
+- `USER_MANUAL.md` expanded into an end-user guide covering first steps,
+  concepts, product backlog, sprint board, global board, sprint lifecycle,
+  spillover, retrospectives, epics, roadmap, analytics, quick notes, keyboard
+  shortcuts, permissions and an FAQ.
+- `SECURITY.md` added: supported versions, private reporting channels and
+  response targets, the authorization and API authentication model, webhook
+  egress rules, time-entry attribution and a hardening checklist.
 
 ### Removed
 - Eleven `.ori`/`.bak` scratch files, two unused `.api.rsb` templates and the

@@ -1,34 +1,393 @@
 # Redmine Scrum Plugin — User Manual
 
-## 1. Sprint Board & Planning
-- **Board Toolbar:**
-  - **Live Search:** Type to filter cards across all columns in real time.
-  - **Assignee / My Tasks:** Filter by any team member or click **My Tasks** (`o` shortcut).
-  - **Due Date Filter:** Filter by **Overdue**, **Today**, or **This Week**.
-  - **Swimlanes:** Group rows by **PBI**, **Assignee**, **Tracker**, or **Priority**.
-  - **Card Colors:** Switch between **By Tracker**, **By Priority**, or **By Project**.
-  - **Compact Cards:** Toggle compact mode (`s` = compact, `n` = normal).
-  - **Collapsible Columns:** Click any status header to collapse/expand that column.
-- **Drag & Drop:**
-  - Dragging a task highlights workflow-allowed columns in **green** and blocked columns with **red stripes**.
-- **Keyboard Shortcuts:**
-  - `o` — Toggle **My Tasks**
-  - `e` — Reset filters (show everyone)
-  - `s` — Compact card view
-  - `n` — Normal card view
+Version 1.0.0 · Redmine 6.0+ · MIT licence
 
-## 2. Global Cross-Project Board
-- Visit `/scrum/board` to view all active sprints across every project you have access to.
-- Use **Save View Preset** and **Load Saved View** to persist your preferred filter state.
+This manual is for the people who use the plugin day to day: product owners
+running the backlog, scrum masters running the board, and team members moving
+cards. Administrator configuration is covered in
+[README.md](README.md#configuration); this document starts from a project that is
+already set up.
 
-## 3. Sprint Spillover (Manual & Automated)
-- Configure in **Administration → Plugins → Scrum → Configure → General & Spillover**:
-  - **Manual:** Click **⤹ Spillover Incomplete Issues** on the board toolbar.
-  - **Automatic:** Closing a sprint automatically moves incomplete PBIs/tasks to the next sprint or backlog.
+---
 
-## 4. Charts & Analytics (`/sprints/:id/stats`)
-- **Sprint Burndown** (Hours & Story Points)
-- **Sprint Burnup** (Completed vs. Total Scope SPs)
-- **Cumulative Flow Diagram (CFD)** (Issue distribution by status)
-- **Velocity** (Completed SPs across the last 6 sprints)
-- **Lead Time & Cycle Time** (Average days from creation to close)
+## Contents
+
+1. [First steps](#1-first-steps)
+2. [Concepts](#2-concepts)
+3. [Product backlog](#3-product-backlog)
+4. [Sprint board](#4-sprint-board)
+5. [Global board](#5-global-board)
+6. [Sprint lifecycle](#6-sprint-lifecycle)
+7. [Spillover](#7-spillover)
+8. [Retrospectives](#8-retrospectives)
+9. [Epics and rollup](#9-epics-and-rollup)
+10. [Roadmap](#10-roadmap)
+11. [Analytics](#11-analytics)
+12. [Quick notes and time logging](#12-quick-notes-and-time-logging)
+13. [Keyboard shortcuts](#13-keyboard-shortcuts)
+14. [Permissions and what you can do](#14-permissions-and-what-you-can-do)
+15. [FAQ](#15-faq)
+
+---
+
+## 1. First steps
+
+| Step | Where | What to do |
+| --- | --- | --- |
+| 1 | **Project → Settings → Modules** | Enable **Scrum** |
+| 2 | **Administration → Plugins → Scrum → Configure** | Map PBIs and tasks to trackers, and statuses to board columns |
+| 3 | **Administration → Roles and permissions** | Grant the Scrum permissions your role needs |
+| 4 | **Project → Product backlog** | Create your first PBIs |
+| 5 | **Project → Sprints** | Create a sprint and add PBIs to it |
+
+If the Scrum tab is missing from a project, the module is not enabled on that
+project. If the board is empty, no trackers or statuses have been mapped — an
+administrator must do that first.
+
+---
+
+## 2. Concepts
+
+| Term | Meaning in this plugin |
+| --- | --- |
+| **PBI** | Product Backlog Item. A Redmine issue whose tracker is mapped as a PBI tracker. Carries story points. |
+| **Task** | A Redmine issue whose tracker is mapped as a task tracker. Belongs to a PBI. Carries pending effort in hours. |
+| **Sprint** | A time-boxed container with a start and end date and a status of `open` or `closed`. |
+| **Product backlog** | A special sprint record flagged as the backlog. Holds PBIs not yet scheduled. |
+| **Effort** | A per-user, per-sprint capacity record, entered through **Edit effort**. |
+| **Pending effort** | Remaining hours on a task. Drives the hours burndown. |
+| **Story points** | Estimate on a PBI, held in the custom field mapped by the administrator. |
+| **Spillover** | Moving unfinished PBIs and tasks out of a closed sprint. |
+
+PBIs and tasks are ordinary issues. Everything else in Redmine — watchers,
+attachments, journals, related issues, subtasks — keeps working exactly as it
+did.
+
+---
+
+## 3. Product backlog
+
+Open **Project → Product backlog** (`/projects/:project_id/product_backlog`).
+
+### Ordering
+
+- Drag a PBI to a new position, or use the move arrows.
+- If **Check dependencies on PBI sorting** is enabled, the plugin warns before a
+  move that would break a dependency.
+- If **Journal on PBI position change** is enabled, every reorder is written to
+  the issue journal, giving you an audit trail of priority decisions.
+
+### Creating PBIs
+
+Use **New PBI**, or the inline form. A PBI created here joins the backlog; a PBI
+created from a sprint board joins that sprint directly.
+
+### Card contents
+
+What appears on each card is configurable — position, category, target version,
+author, assignee and last-update time can each be toggled per installation.
+Story points and the blocked marker come from the mapped custom fields.
+
+### Product burndown
+
+**Product backlog → Burndown** plots remaining scope across the last *N*
+sprints (configurable, default four) plus a projection of the next few sprints.
+
+### Release plan
+
+**Product backlog → Release plan** shows PBIs grouped by target version across
+sprints, so you can see what a release actually contains.
+
+---
+
+## 4. Sprint board
+
+Open **Project → Sprints**, then pick a sprint. The board is
+`/sprints/:id`.
+
+### Columns
+
+Each column is an issue status from the statuses mapped by the administrator.
+Tasks appear as cards in the column matching their current status.
+
+- **Collapse a column** — click its header. Click again to expand.
+- **Grouped columns** — statuses named `Prefix: Name` (for example
+  `Dev: Review`, `Dev: Test`) collapse under one shared parent header, keeping
+  the board readable when a team has many fine-grained statuses.
+- **WIP indicator** — a live card count sits in each column header. It turns
+  amber then red as the count passes the installation's WIP limit. The WIP limit
+  is a *warning*, not a hard block; a column can be driven past it deliberately.
+
+### Dragging cards
+
+Drag a card to another column to change its status.
+
+- Allowed targets are highlighted in **green**.
+- Blocked targets are marked with **red stripes**.
+- A drop onto a blocked column is refused — the board never bypasses Redmine's
+  workflow rules.
+
+Dragging within a column reorders it, which requires the *Sort sprint board*
+permission.
+
+### Toolbar
+
+| Control | Effect |
+| --- | --- |
+| **Live search** | Filters cards by text across every column as you type |
+| **Assignee** | Show only one assignee's cards; *All assignees* clears it |
+| **My Tasks** | Toggle to your own cards (`o`) |
+| **Swimlanes** | Group rows by **PBI**, **Assignee**, **Tracker** or **Priority** |
+| **Card colours** | Colour cards by **Tracker**, **Priority** or **Project** |
+| **Due date** | Filter to **Overdue**, **Today** or **This week** |
+| **Compact** | Switch to dense cards (`s` compact, `n` normal) |
+| **Reset** | Clear every filter at once (`e`) |
+
+### Inline editing
+
+- **+ Add Task** creates a task inside the appropriate PBI without leaving the
+  board.
+- Clicking a card's edit control opens an AJAX modal for trackers, status,
+  assignee, story points and pending effort.
+- New tasks inherit attributes from their parent PBI when *Inherit PBI
+  attributes* is enabled.
+- If *Clear new task assignee* is on, a new task starts unassigned.
+
+### Definition of Done and auto-close
+
+- With **Enforce Definition of Done**, a PBI cannot be closed while it still has
+  open child tasks.
+- With **Close PBI when tasks are closed**, closing the last task closes the PBI
+  automatically, optionally into the configured closed status.
+- With **Auto update PBI status**, a PBI follows its tasks' progress.
+
+### Scope creep
+
+When **Highlight mid-sprint scope creep** is on, any PBI created after the
+sprint start date carries a **Mid-Sprint** badge. That is the visible signal that
+scope grew during the sprint.
+
+---
+
+## 5. Global board
+
+Open `/scrum/board` from anywhere.
+
+- Shows every open sprint in every project you can see, on one board.
+- **Search** filters cards; the **project** dropdown filters to one project.
+- **Save view preset** stores the current filter state under a name in your
+  browser (`localStorage`), per user and per browser.
+- **Load saved view** restores a preset; **Delete** removes it; **Reset** clears
+  to the default view.
+- Presets are stored locally, not on the server — they do not follow you to
+  another machine or browser.
+
+---
+
+## 6. Sprint lifecycle
+
+### Creating a sprint
+
+**Project → Sprints → New sprint**. A name and both dates are required (only the
+product backlog record is exempt). Names must be unique within a project.
+
+The form pre-fills the default name and length configured by the administrator
+(default `Sprint 1`, ten days).
+
+### Planning effort
+
+Open the sprint's **Edit effort** page to record each team member's available
+hours for the sprint. The plugin compares total committed effort against the
+declared team effort and warns when the sprint is over-allocated. Leave planning
+gaps visible rather than silently over-committing — the warning exists to be
+acted on.
+
+### Adding work
+
+- From the board, create PBIs and tasks directly.
+- From the product backlog, move a PBI into the sprint.
+- From a sprint, use **Move to last sprint** or **Move to product backlog** to
+  push work back out.
+
+### Closing a sprint
+
+Closing runs, in order:
+
+1. Spillover of unfinished items, if spillover is set to *automatic*.
+2. The sprint completion email, if enabled.
+3. The webhook POST, if a URL is configured.
+
+Reopening is possible by setting the status back to `open`.
+
+---
+
+## 7. Spillover
+
+Spillover moves **unfinished** PBIs and tasks out of a sprint so the sprint can
+close cleanly.
+
+| Mode | Behaviour |
+| --- | --- |
+| **Manual** (default) | Click **⤹ Spillover Incomplete Issues** on the board when you are ready |
+| **Automatic** | Runs as part of closing the sprint |
+
+| Target | Destination |
+| --- | --- |
+| **Next sprint** (default) | The next open sprint in the same project |
+| **Product backlog** | Back into the backlog, unscheduled |
+
+Every move is journalled on the issue, so a spilled item's history shows when and
+why it moved. If no next sprint exists, the target falls back to the product
+backlog.
+
+---
+
+## 8. Retrospectives
+
+Open **Board → Retrospective** (`/sprints/:id/retrospective`).
+
+Three free-text panels:
+
+- **What went well**
+- **What didn't go well**
+- **Action items**
+
+Content is saved per sprint in a dedicated table and is editable by anyone with
+*Edit sprint board*. Reopening a closed sprint keeps its retrospective. Use the
+action items as the input to the next sprint's planning — that is the point of
+writing them down.
+
+---
+
+## 9. Epics and rollup
+
+**Board → Epics** (`/sprints/:id/epics`) shows the three-level hierarchy:
+
+```
+Epic / target version
+└── PBI            story points, progress bar
+    └── Task       status, assignee, pending effort
+```
+
+Use it to answer "how far is this epic actually done" without opening each PBI.
+Progress bars are computed from the story points of closed and open PBIs.
+
+---
+
+## 10. Roadmap
+
+**Board → Roadmap** (`/sprints/:id/roadmap`) plots the project's sprints on a
+timeline with their dates, so you can see sequencing and overlaps across the
+quarter.
+
+---
+
+## 11. Analytics
+
+Open **Board → Stats** (`/sprints/:id/stats`). Every series is derived from issue
+journals and timestamps — nothing is estimated or interpolated.
+
+| Chart | Reads |
+| --- | --- |
+| **Burndown — hours** | Pending effort per working day against the ideal line |
+| **Burndown — story points** | Remaining story points per working day |
+| **Burnup** | Completed scope against total scope, showing scope changes |
+| **Cumulative flow** | Issue count per status per working day; widening bands mean work in progress is growing |
+| **Velocity** | Completed story points across the last six sprints |
+| **Lead time** | Creation to close, in days |
+| **Cycle time** | First movement to close, in days |
+
+The sprint page also exposes the burndown series as JSON
+(`/sprints/:id/burndown_data.json`) and per-member statistics
+(`/sprints/:id/user_stats.json`) for your own reporting.
+
+A cross-project statistics page lives at `/scrum/stats`.
+
+**Reading the charts.** Flat lines on a new project are normal: with no journal
+history there is nothing to plot. Cumulative flow is the most honest of the
+charts — a band that keeps widening is work piling up in a status, whatever the
+burndown says.
+
+---
+
+## 12. Quick notes and time logging
+
+- **Quick note** attaches a short note to an issue straight from the board,
+  without opening the issue form. It requires *Edit sprint board*.
+- **Log time** from a card opens Redmine's time-entry form pre-filled with the
+  issue. Time is recorded against **you** unless you have permission to log time
+  for other users.
+
+---
+
+## 13. Keyboard shortcuts
+
+Shortcuts work on the sprint board and are ignored while you are typing in a
+field.
+
+| Key | Action |
+| --- | --- |
+| `o` | Toggle **My Tasks** |
+| `e` | Reset all filters |
+| `s` | Switch to **Compact** cards |
+| `n` | Switch to **Normal** cards |
+
+---
+
+## 14. Permissions and what you can do
+
+| If you have… | You can… |
+| --- | --- |
+| `view_sprint_board` | See the board, retrospective, roadmap, epics and PBI task lists |
+| `edit_sprint_board` | Move cards, change story points, pending effort and assignee, create and edit PBIs and tasks, write quick notes |
+| `sort_sprint_board` | Reorder cards within a column |
+| `manage_sprints` | Create, edit, delete sprints, edit effort, run spillover |
+| `view_sprint_burndown` | Open the burndown page and read its JSON |
+| `view_sprint_stats` | Open statistics |
+| `view_product_backlog` / `edit_product_backlog` / `sort_product_backlog` | Read, edit and reorder the backlog |
+| `view_release_plan` | Open the release plan |
+| `view_pending_effort` / `edit_pending_effort` | See and change pending effort |
+| `view_remaining_story_points` / `edit_remaining_story_points` | See and change remaining story points |
+| `view_scrum_stats` | Open the global statistics page |
+
+Actions you lack permission for are hidden or refused with `403`. Ask an
+administrator — the plugin never grants access outside Redmine's role model.
+
+---
+
+## 15. FAQ
+
+**The board is empty.**
+No trackers or statuses are mapped. An administrator must set the PBI and task
+trackers and the board statuses.
+
+**I cannot drop a card in a column I expect.**
+The issue's workflow does not allow that transition. Fix it under
+**Administration → Workflows**, not on the board.
+
+**Why does a card show a Mid-Sprint badge?**
+The PBI was created after the sprint started and scope-creep highlighting is on.
+
+**Why is my burndown flat?**
+No status changes were journalled in the sprint window, or pending effort was
+never entered on the tasks.
+
+**Where are my saved global-board presets?**
+In your browser's local storage. Clearing site data removes them, and they do
+not transfer between machines.
+
+**Can I reopen a closed sprint?**
+Yes — set its status back to `open`. Spillover already moved the unfinished work
+out, so re-add what you need.
+
+**Does deleting a sprint delete my issues?**
+No. Issues are detached from the sprint, not destroyed. Sprint efforts and the
+retrospective are deleted with the sprint.
+
+**Nothing was emailed when I closed the sprint.**
+Check `notify_on_sprint_completed`, and check Redmine's mail configuration — the
+plugin sends through Redmine's own mailer.
+
+**The webhook does not fire.**
+Only `http` and `https` URLs are accepted, and loopback and private addresses are
+refused by design. Check the log for the rejection reason.
