@@ -236,10 +236,6 @@ through `Scrum::Setting`.
 | `task_tracker_ids` | empty | Trackers that behave as tasks |
 | `pbi_status_ids` | empty | Statuses that count as PBI statuses |
 | `task_status_ids` | empty | Statuses shown as board columns |
-
-Leaving `task_status_ids` or `pbi_status_ids` empty is a supported state: the
-board then shows every **open** status, and the settings page warns that it is
-running on the fallback.
 | `story_points_custom_field_id` | none | Custom field holding story points |
 | `blocked_custom_field_id` | none | Custom field marking a blocked PBI |
 | `simple_pbi_custom_field_id` | none | Custom field switching a PBI to the simple view |
@@ -251,6 +247,10 @@ running on the fallback.
 | `clear_new_tasks_assignee` | on | Leave new tasks unassigned |
 | `verification_activity_ids` | empty | Time-entry activities treated as verification |
 | per-tracker fields | — | Which core and custom fields appear on cards |
+
+Leaving `task_status_ids` or `pbi_status_ids` empty is a supported state: the
+board then shows every **open** status, and the settings page warns that it is
+running on the fallback.
 
 ### Charts & PBI Display
 

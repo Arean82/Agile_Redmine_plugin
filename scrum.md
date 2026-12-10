@@ -26,6 +26,7 @@ GET /projects/:project_id/sprints.json
 ```
 
 **Parameters:**
+
 | Name | Type | Description |
 |------|------|-------------|
 | project_id | string | Project identifier or ID |
@@ -69,6 +70,7 @@ GET /sprints/:id.json
 ```
 
 **Parameters:**
+
 | Name | Type | Description |
 |------|------|-------------|
 | id | integer | Sprint ID |
@@ -128,6 +130,7 @@ GET /sprints/:id/user_stats.json?user_id=:user_id
 ```
 
 **Parameters:**
+
 | Name | Type | Description |
 |------|------|-------------|
 | id | integer | Sprint ID |
@@ -186,6 +189,7 @@ GET /sprints/:id/burndown_data.json?type=:type
 ```
 
 **Parameters:**
+
 | Name | Type | Description |
 |------|------|-------------|
 | id | integer | Sprint ID |
@@ -260,6 +264,7 @@ GET /product_backlog/:id.json
 ```
 
 **Parameters:**
+
 | Name | Type | Description |
 |------|------|-------------|
 | id | integer | Product Backlog ID (sprint ID where is_product_backlog=true) |
@@ -306,6 +311,7 @@ GET /issues/:id/tasks.json
 ```
 
 **Parameters:**
+
 | Name | Type | Description |
 |------|------|-------------|
 | id | integer | PBI (User Story) ID |
