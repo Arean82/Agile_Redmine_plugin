@@ -10,6 +10,9 @@ class ScrumReportSchedule < ActiveRecord::Base
   belongs_to :project
   belongs_to :author, :class_name => 'User', :foreign_key => 'author_id'
 
+  has_many :deliveries, :class_name => 'ScrumReportDelivery',
+                        :foreign_key => 'schedule_id', :dependent => :delete_all
+
   validates_presence_of :name
   validates_length_of :name, :maximum => 120
   validates_inclusion_of :scope_type, :in => SCOPE_TYPES
@@ -18,6 +21,7 @@ class ScrumReportSchedule < ActiveRecord::Base
   validate :cron_must_be_valid
   validate :timezone_must_be_known
   validate :audience_must_be_filled
+  validate :project_must_use_scrum
 
   before_validation :normalise
   before_save :refresh_next_run_at
@@ -41,7 +45,9 @@ class ScrumReportSchedule < ActiveRecord::Base
       groups = reportable_emails
       groups.empty? ? [] : [groups]
     when 'users'
-      User.where(:id => audience_id_list).select { |user| reportable?(user) }.map { |user| [user.mail] }
+      selected = User.where(:id => audience_id_list).select { |user| reportable?(user) }
+      scoped = selected.select { |user| user_in_scope?(user) }
+      scoped.map { |user| [user.mail] }
     when 'roles'
       role_ids = audience_id_list
       members = project_members_for_scope
@@ -73,18 +79,59 @@ class ScrumReportSchedule < ActiveRecord::Base
     !ScrumReportOptout.opted_out?(user)
   end
 
+  # A chosen user only receives a report for a project they can see. Members are
+  # in scope, and so is an administrator, who has access to every project. A
+  # non-member who is not an administrator is dropped, so an administrator cannot
+  # mail project data to an outsider by mistake.
+  def user_in_scope?(user)
+    return false if user.nil?
+    return true if user.admin?
+    in_scope_user_ids.include?(user.id)
+  end
+
+  # How many of the selected users would be skipped because they are not members
+  # of any targeted project. Used for a warning on the admin page.
+  def out_of_scope_user_count(members_by_project = nil)
+    return 0 unless audience == 'users'
+    ids = audience_id_list
+    return 0 if ids.empty?
+    member_ids = in_scope_user_ids(members_by_project)
+    ids.count { |id| !member_ids.include?(id) and !User.where(:id => id, :admin => true).exists? }
+  end
+
+  def in_scope_user_ids(members_by_project = nil)
+    project_members_for_scope(members_by_project).map { |member| member.user_id }
+  end
+
   def target_projects
     if scope_type == 'project'
       project ? [project] : []
     else
-      Project.active.has_module(:scrum).to_a
+      cached = self.class.cached_target_projects
+      cached || Project.active.has_module(:scrum).to_a
     end
+  end
+
+  # The project list does not change during one scheduler tick, so it is loaded
+  # once per tick instead of once per schedule.
+  def self.with_cached_target_projects
+    @cached_target_projects = Project.active.has_module(:scrum).to_a
+    yield
+  ensure
+    @cached_target_projects = nil
+  end
+
+  def self.cached_target_projects
+    @cached_target_projects
   end
 
   # Cheaper estimate for the admin list: counts only, no recipient objects. A
   # project-scoped schedule always targets exactly one project whichever total is
-  # passed in for the all-projects case.
-  def estimated_delivery_count(opted_out_ids, opted_out_emails = nil, project_count = nil)
+  # passed in for the all-projects case. `members_by_project` is an optional
+  # preloaded index so a page of schedules loads each project's members once
+  # instead of once per row.
+  def estimated_delivery_count(opted_out_ids, opted_out_emails = nil, project_count = nil,
+                               members_by_project = nil)
     projects = scope_type == 'project' ? 1 : (project_count || target_projects.size)
     groups = case audience
              when 'emails'
@@ -92,9 +139,9 @@ class ScrumReportSchedule < ActiveRecord::Base
              when 'users'
                (audience_id_list - opted_out_ids).size
              when 'roles'
-               member_count_for_roles(opted_out_ids) > 0 ? 1 : 0
+               member_count_for_roles(opted_out_ids, members_by_project) > 0 ? 1 : 0
              else
-               member_count(opted_out_ids) > 0 ? 1 : 0
+               member_count(opted_out_ids, members_by_project) > 0 ? 1 : 0
              end
     groups * projects
   end
@@ -147,6 +194,15 @@ class ScrumReportSchedule < ActiveRecord::Base
     errors.add(:timezone, :invalid)
   end
 
+  # A report scoped to a project only makes sense when that project uses the
+  # plugin, otherwise every run delivers an empty report.
+  def project_must_use_scrum
+    return unless scope_type == 'project'
+    return if project.nil?
+    return if project.scrum?
+    errors.add(:project_id, :invalid)
+  end
+
   def audience_must_be_filled
     case audience
     when 'emails'
@@ -168,19 +224,24 @@ class ScrumReportSchedule < ActiveRecord::Base
     audience_ids.to_s.split(',').map { |value| value.strip }.reject(&:empty?).map(&:to_i)
   end
 
-  def project_members_for_scope
-    target_projects.flat_map { |target| target.members.includes(:user, :roles).to_a }
+  def project_members_for_scope(members_by_project = nil)
+    targets = target_projects
+    if members_by_project
+      targets.flat_map { |target| members_by_project[target.id] || [] }
+    else
+      targets.flat_map { |target| target.members.includes(:user, :roles).to_a }
+    end
   end
 
-  def member_count(opted_out_ids)
-    project_members_for_scope.count do |member|
+  def member_count(opted_out_ids, members_by_project = nil)
+    project_members_for_scope(members_by_project).count do |member|
       reportable_user?(member.user, opted_out_ids)
     end
   end
 
-  def member_count_for_roles(opted_out_ids)
+  def member_count_for_roles(opted_out_ids, members_by_project = nil)
     role_ids = audience_id_list
-    project_members_for_scope.count do |member|
+    project_members_for_scope(members_by_project).count do |member|
       member.roles.any? { |role| role_ids.include?(role.id) } &&
         reportable_user?(member.user, opted_out_ids)
     end

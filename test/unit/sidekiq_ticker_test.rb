@@ -35,12 +35,50 @@ class SidekiqTickerTest < ActiveSupport::TestCase
     schedule
   end
 
-  def test_sidekiq_is_available_in_this_deployment
-    assert Scrum::SidekiqTicker.sidekiq_available?
+  # A fake queue client, so the hook registration is tested without asserting
+  # that an optional gem happens to be installed in the environment running the
+  # test. That assertion failed on every CI leg that has no Sidekiq.
+  class FakeSidekiqConfig
+    attr_reader :events
+
+    def initialize
+      @events = []
+    end
+
+    def on(event, &_block)
+      @events << event
+      nil
+    end
   end
 
-  def test_install_registers_the_server_hooks
+  class FakeSidekiqClient
+    attr_reader :config
+
+    def initialize
+      @config = FakeSidekiqConfig.new
+    end
+
+    def configure_server
+      yield @config
+      nil
+    end
+  end
+
+  def test_install_is_a_safe_no_op_when_sidekiq_is_absent
+    Scrum::SidekiqTicker.stubs(:sidekiq_available?).returns(false)
+    refute Scrum::SidekiqTicker.install!, 'a deployment without Sidekiq must still boot'
+  end
+
+  def test_install_registers_startup_and_shutdown_hooks
+    client = FakeSidekiqClient.new
+    Scrum::SidekiqTicker.stubs(:sidekiq_available?).returns(true)
+    Scrum::SidekiqTicker.stubs(:sidekiq_module).returns(client)
     assert Scrum::SidekiqTicker.install!
+    assert_equal [:startup, :shutdown], client.config.events
+  end
+
+  def test_sidekiq_availability_never_raises
+    assert_includes [true, false], Scrum::SidekiqTicker.sidekiq_available?
   end
 
   def test_interval_falls_back_to_the_default_when_too_small

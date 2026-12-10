@@ -26,9 +26,9 @@ module Scrum
         begin
           SprintMailer.monthly_report(project, recipients, schedule_summary(project),
                                       schedule.attach_pdf? ? report_pdf(schedule, project) : nil).deliver_now
-          record_status(schedule, 'delivered', "#{recipients.size} recipient(s)")
+          record_status(schedule, project, recipients, 'delivered', "#{recipients.size} recipient(s)")
         rescue StandardError => e
-          record_status(schedule, 'error', e.class.to_s)
+          record_status(schedule, project, recipients, 'error', e.class.to_s)
           raise
         end
       end
@@ -43,10 +43,12 @@ module Scrum
       ::Setting.default_language
     end
 
-    def record_status(schedule, code, detail)
+    def record_status(schedule, project, recipients, code, detail)
       schedule.update_columns(:last_status => detail.to_s,
                               :last_status_code => code,
                               :last_status_at => Time.now)
+      ::ScrumReportDelivery.record!(schedule.id, project && project.id,
+                                    Array(recipients).size, code, detail)
     end
 
     # A PDF failure must never stop the mail: the report is still useful without it.

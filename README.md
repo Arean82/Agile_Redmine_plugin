@@ -50,7 +50,9 @@ Compatible with **Redmine 6.x and 7.x** on **Ruby 3.3+** and **Rails 7.2+**.
 
 ### Sprint board
 
-- **Column-per-status board** built from the issue statuses you map to tasks.
+- **Column-per-status board** built from the issue statuses you map to tasks. If
+  you map none, the board falls back to every open status, so it is usable on a
+  fresh install without configuring anything first.
 - **Workflow-aware drag and drop** — dropping a card highlights only the
   transitions the issue's workflow actually permits, so the board cannot be used
   to bypass Redmine's workflow rules.
@@ -94,7 +96,8 @@ Compatible with **Redmine 6.x and 7.x** on **Ruby 3.3+** and **Rails 7.2+**.
   project.
 - **Configurable spillover** — *manual* (one click on the board) or *automatic*
   (on sprint close), targeting either the next sprint or the product backlog.
-  Every move is journalled.
+  Unfinished PBIs move together with their unfinished tasks; closed tasks stay
+  behind in the sprint they were finished in. Every move is journalled.
 - **Capacity planning** — committed effort is compared with the team's declared
   effort, with a warning when a sprint is over-allocated.
 - **Definition of Done enforcement** — optionally block closing a PBI while it
@@ -129,9 +132,12 @@ All charts are produced from journal history, not estimates:
 
 ### Internationalisation
 
-English, Spanish, French, German, Brazilian Portuguese, Japanese and Chinese are
-shipped complete and enforced by a parity test. Redmine's own locale fallback applies to any key not present in a
-translation.
+English, Spanish, French, German, Brazilian Portuguese, Japanese and Chinese
+translation files are shipped at exact key parity, enforced by a test: every key
+exists in all seven. Help-page prose is a separate body of text and ships in
+English with a Spanish translation; other locales show the English help text,
+because Redmine's view fallback resolves `_page.html.erb` when no
+`_page.<locale>.html.erb` exists.
 
 ---
 
@@ -230,6 +236,10 @@ through `Scrum::Setting`.
 | `task_tracker_ids` | empty | Trackers that behave as tasks |
 | `pbi_status_ids` | empty | Statuses that count as PBI statuses |
 | `task_status_ids` | empty | Statuses shown as board columns |
+
+Leaving `task_status_ids` or `pbi_status_ids` empty is a supported state: the
+board then shows every **open** status, and the settings page warns that it is
+running on the fallback.
 | `story_points_custom_field_id` | none | Custom field holding story points |
 | `blocked_custom_field_id` | none | Custom field marking a blocked PBI |
 | `simple_pbi_custom_field_id` | none | Custom field switching a PBI to the simple view |
@@ -276,7 +286,8 @@ attached.
 Sidekiq service:
 
 - Only the Sidekiq **server** starts the thread, so web workers never run it.
-- The interval is configurable (**Scheduler interval**, default 60 s).
+- The interval is configurable (**Scheduler interval**, default 60 s, minimum
+  15 s) and the same value gates the page-load hook.
 - A single lease row is claimed with a conditional `UPDATE`, so two Sidekiq
   processes still cannot deliver the same report twice.
 - On a deployment **without** Sidekiq, an after-page-load hook ticks at most once
@@ -286,9 +297,21 @@ Sidekiq service:
 - Scheduled mails **attach the sprint PDF** when the schedule asks for it.
 - A failing delivery is **retried with backoff** (5 attempts); the outcome is
   recorded as a stable `last_status_code` plus a human detail.
+- Every delivery attempt is kept in **history** (newest three shown per schedule),
+  so a failure is not erased by a later success.
+- The list is **paginated**, and two administrators editing the same schedule get
+  a **conflict message** instead of silently overwriting each other.
+- A **webhook delivery log** on the same page records every webhook attempt with
+  its payload, and a **Retry** button resends it.
 - Users **opt out themselves** from **My account → Scrum reports**, and an
   administrator can also add or remove them on the schedules page. An opt-out
   applies to every audience, including typed email addresses.
+- A **selected user only receives reports for projects they belong to**. Users
+  picked for a project-scoped schedule who are not members are skipped, and the
+  schedules page says how many were skipped — project data is never mailed to a
+  non-member by mistake.
+- A schedule can only target a project that has the **Scrum module enabled**;
+  the form rejects any other project instead of delivering empty reports.
 
 Because the thread lives in Sidekiq, the plugin **must be restarted** after an
 upgrade for it to start:
@@ -356,12 +379,12 @@ the same permissions as the web interface.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/projects/:project_id/sprints.json` | List sprints and product backlogs (`limit`, `offset`; returns `total_count`) |
+| `GET` | `/projects/:project_id/sprints.json` | List sprints and product backlogs (`limit` clamped to 1–100, default 25; `offset` clamped to ≥ 0; returns `total_count`) |
 | `GET` | `/sprints/:id.json` | Sprint detail with PBIs, story points and task hierarchy |
 | `POST` | `/projects/:project_id/sprints.json` | Create a sprint (`sprint[name]`, `sprint[sprint_start_date]`, `sprint[sprint_end_date]`) |
 | `PUT` | `/sprints/:id.json` | Update a sprint (`sprint[name]`, `sprint[status]`, dates) |
 | `DELETE` | `/sprints/:id.json` | Delete an empty sprint |
-| `POST` | `/sprints/:id/spillover.json` | Run spillover for uncompleted items |
+| `POST` | `/sprints/:id/spillover.json` | Run spillover for uncompleted items (`moved_count`, `moved_tasks_count`) |
 
 ### Issues, PBIs and tasks
 
@@ -531,6 +554,8 @@ checklist. Report vulnerabilities privately — never in a public issue.
 ## Documentation
 
 - [CHANGELOG.md](CHANGELOG.md) — release notes, every release since 1.0.0.
+- [architecture.md](architecture.md) — how the plugin is put together: patch
+  layer, models, controllers, scheduler, exports and the plugin boundaries.
 - [USER_MANUAL.md](USER_MANUAL.md) — end-user guide to the board, backlog,
   sprint lifecycle, retrospectives and analytics.
 - [SECURITY.md](SECURITY.md) — security policy and hardening guidance.

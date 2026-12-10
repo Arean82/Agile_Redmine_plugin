@@ -100,8 +100,58 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   thresholds.
 - GitHub Actions workflow running the Ruby suite on Redmine 6.0 and 7.0 plus the
   JavaScript tests.
+- Report delivery history: every attempt is stored per schedule and project, and
+  the admin page shows the most recent three, so a failure stays visible after a
+  later success.
+- Webhook delivery log with a retry button, so a payload that failed while the
+  receiver was down can be resent from the admin page without waiting for the
+  next sprint event.
+- A user picker for the `users` audience; the audience form previously offered
+  only roles, which made that audience unconfigurable.
+- Pagination on the report schedules admin page.
+- Optimistic locking on report schedules, so two administrators editing the same
+  schedule no longer overwrite each other silently.
+- `architecture.md`: the plugin's layers, data model, invariants, scheduler
+  design, security boundaries and the procedure for adding a feature.
 
 ### Fixed
+- The sprint board rendered **zero columns** when no board statuses were mapped,
+  which is the shipped default: `IssueStatus.task_statuses` was
+  `where(id: [])`. An empty mapping now falls back to every open status, and the
+  settings page says when the fallback is in use.
+- **Spillover moved only the PBIs.** Open tasks were left behind in the sprint
+  that had just closed. Tasks now follow their PBI; closed tasks stay where they
+  were finished. The API reports `moved_tasks_count` as well as `moved_count`.
+- The sprint list API passed `limit` and `offset` straight to SQL: `?limit=-1`
+  produced `LIMIT -1`, rejected by PostgreSQL, and a huge value loaded the whole
+  table. `limit` is clamped to 1–100 (default 25) and `offset` to ≥ 0.
+- The next sprint name was derived with a pattern match. It is now built from
+  string operations, with identical prefix/suffix behaviour.
+- `project_selector_tree` ran one query per child project on every PBI form
+  render; it now uses a single nested-set query.
+- An over-long opt-out reason reached the `varchar(255)` column and raised; it is
+  truncated on write.
+- The scheduler loaded the project list once per schedule per tick; it is now
+  loaded once per tick.
+- A `users`-audience schedule aborted the whole runner tick: `locale_for` looked
+  the recipient up with `User.find_by(:mail => …)`, but Redmine 7 keeps addresses
+  in `email_addresses` and the `users` table has no `mail` column, so the query
+  raised `PG::UndefinedColumn`. It now uses `User.find_by_mail`.
+- `?type=sps` on `sprints#burndown_data` raised `NoMethodError`: inside
+  `module Scrum`, a bare `Setting` resolves to `Scrum::Setting`, which has no
+  `non_working_week_days`. It is now `::Setting`.
+- Cron day-of-week `7` validated but never matched, because `Date#wday` only
+  returns 0..6. `0 9 * * 7` was accepted and then never fired; 7 is now folded
+  to 0 so it means Sunday.
+- The schedules admin page loaded every project's members once per row; members
+  are now preloaded once per project for the whole page.
+- `change_assigned_to` called `User.find` with an arbitrary id, so a deleted user
+  returned 500 instead of leaving the issue unassigned.
+- `change_pending_efforts` raised `RecordNotFound` before its own nil guard could
+  run, so a stale id returned 500 instead of a clear error.
+- The scheduler lease floored the tick interval at 60 seconds while the setting
+  and the Sidekiq daemon both allowed 15, so a configured 15-second interval
+  silently ran at a minute.
 - `sprints#epics` crashed with `AssociationNotFoundError` on `:children`:
   `Issue#children` is a method on the nested set, not an association.
 - `Sprint#pbis` and `Sprint#tasks` filtered visibility with
@@ -155,6 +205,28 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   PostgreSQL configuration, and the service health check names the database user.
 
 ### Security
+- A report schedule with a `users` audience could mail project sprint data to a
+  user who is not a member of the project. Selected users are now filtered to
+  members of the targeted projects at delivery time, and the schedules page
+  states how many selected users were skipped.
+- A report schedule can only target a project with the Scrum module enabled;
+  any other project is rejected by validation instead of delivering an empty
+  report on every run.
+- The PBI and task create actions assigned the sprint directly, bypassing the
+  `safe_attributes :sprint_id` guard that requires `edit_issues`. The assignment
+  now requires `add_issues` on the sprint's project.
+- `ScrumController` assigned `issue[project_id]` straight from the request before
+  saving, so a member of one project could create an issue in any other project,
+  with an arbitrary status, priority and assignee. Attributes now go through
+  Redmine's `safe_attributes`, and `update_pbi` / `update_task` require
+  `editable?`.
+- An issue could be attached to another project's sprint by posting `sprint_id`.
+  A validation now requires the sprint to belong to the issue's project, or to a
+  parent project that shares it.
+- CSV exports wrote subject and name text verbatim, so a subject such as
+  `=cmd|calc` ran as a formula in Excel, Sheets or LibreOffice. Cells beginning
+  with `=`, `+`, `-`, `@`, a tab or a carriage return are now prefixed with an
+  apostrophe; numbers are left untouched.
 - The webhook address guard parsed only IP literals, so a hostname such as
   `internal.example.com` passed the check and `0.0.0.0` was not covered at all.
 - The webhook address guard resolved nothing: it only parsed IP literals, so a

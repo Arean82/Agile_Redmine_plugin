@@ -95,4 +95,27 @@ class ScheduleRunnerTest < ActiveSupport::TestCase
     assert_equal ScrumRunnerHeartbeat::KEEP_ROWS, ScrumRunnerHeartbeat.count
   end
 
+  # Redmine 7 keeps addresses in email_addresses; a lookup on users.mail raised
+  # PG::UndefinedColumn and aborted the whole tick for a users-audience schedule.
+  def test_a_users_audience_schedule_is_delivered_and_does_not_crash
+    user = users(:users_001)
+    due_schedule(:audience => 'users', :audience_ids => user.id.to_s)
+    assert_difference 'ActiveJob::Base.queue_adapter.enqueued_jobs.size', 1 do
+      Scrum::ScheduleRunner.run!
+    end
+  end
+
+  def test_the_locale_of_a_single_user_audience_is_that_users_language
+    user = users(:users_001)
+    user.update_column(:language, 'fr')
+    schedule = due_schedule(:audience => 'users', :audience_ids => user.id.to_s)
+    assert_equal 'fr', Scrum::ScheduleRunner.locale_for(schedule, [user.mail]).to_s
+  end
+
+  def test_an_unknown_recipient_address_falls_back_to_the_default_language
+    schedule = due_schedule(:audience => 'users', :audience_ids => users(:users_001).id.to_s)
+    locale = Scrum::ScheduleRunner.locale_for(schedule, ['nobody@example.invalid'])
+    assert_equal ::Setting.default_language.to_s, locale.to_s
+  end
+
 end

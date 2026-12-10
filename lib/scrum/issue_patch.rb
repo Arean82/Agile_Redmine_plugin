@@ -19,6 +19,12 @@ module Scrum
         before_save :update_position, :if => lambda { |issue|
           issue.project and issue.project.scrum? and issue.sprint_id_changed? and issue.is_pbi?
         }
+
+        # An issue may only join a sprint of its own project, or of a parent
+        # project that shares the sprint. Guarded by sprint_id_changed? so the
+        # check costs nothing on ordinary saves.
+        validate :sprint_belongs_to_issue_project,
+                 :if => lambda { |issue| issue.sprint_id_changed? and !issue.sprint_id.nil? }
         before_save :update_pending_effort, :if => lambda { |issue|
           issue.project and issue.project.scrum? and issue.status_id_changed? and issue.is_task?
         }
@@ -35,6 +41,23 @@ module Scrum
           (issue.status_id_changed? or issue.new_record?) and
           issue.is_task? and !issue.parent_id.nil? and !issue.parent.closed?
         }
+
+        def sprint_belongs_to_issue_project
+          return if sprint.nil? or project.nil?
+          return if sprint.project_id == project_id
+          return if sprint.shared and project_under?(sprint.project)
+          errors.add(:sprint_id, :invalid)
+        end
+
+        # True when this issue's project is a descendant of the given project.
+        def project_under?(ancestor)
+          current = project
+          while current and current.parent
+            return true if current.parent_id == ancestor.id
+            current = current.parent
+          end
+          false
+        end
 
         def scrum_closed?
           closed = self.closed?

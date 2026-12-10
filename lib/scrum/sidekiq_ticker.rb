@@ -19,7 +19,7 @@ module Scrum
 
       def install!
         return false unless sidekiq_available?
-        Sidekiq.configure_server do |config|
+        sidekiq_module.configure_server do |config|
           config.on(:startup) { start! }
           config.on(:shutdown) { stop! }
         end
@@ -27,6 +27,11 @@ module Scrum
       rescue StandardError => e
         Rails.logger.warn("Scrum scheduler daemon not installed: #{e.class}: #{e.message}")
         false
+      end
+
+      # Seam so the hook registration can be tested without the gem installed.
+      def sidekiq_module
+        Sidekiq
       end
 
       def sidekiq_available?

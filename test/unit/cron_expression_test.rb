@@ -56,4 +56,28 @@ class CronExpressionTest < ActiveSupport::TestCase
     assert_equal '*/5 * * * *', expression('*/5 * * * *').describe
   end
 
+  # Cron allows both 0 and 7 for Sunday. Date#wday only returns 0..6, so 7 must be
+  # folded to 0 or the schedule would validate and never fire.
+  def test_seven_means_sunday
+    next_time = expression('0 8 * * 7').next_after(Time.utc(2026, 1, 1, 12, 0))
+    assert_not_nil next_time, '7 must resolve to a real weekday'
+    assert_equal 0, next_time.wday
+    assert_equal 8, next_time.hour
+  end
+
+  def test_seven_and_zero_select_the_same_day
+    assert_equal expression('0 8 * * 0').next_after(Time.utc(2026, 1, 1, 12, 0)),
+                 expression('0 8 * * 7').next_after(Time.utc(2026, 1, 1, 12, 0))
+  end
+
+  def test_a_full_week_range_still_covers_every_day
+    values = expression('0 8 * * *').send(:parse!, '0 8 * * *')
+    assert_equal [0, 1, 2, 3, 4, 5, 6], values[4]
+  end
+
+  def test_zero_to_seven_does_not_duplicate_sunday
+    values = expression('0 8 * * 0-7').send(:parse!, '0 8 * * 0-7')
+    assert_equal [0, 1, 2, 3, 4, 5, 6], values[4]
+  end
+
 end

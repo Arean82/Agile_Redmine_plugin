@@ -11,6 +11,12 @@ module Scrum
 
     def self.run!(options = {})
       limit = (options[:max_deliveries] || max_deliveries).to_i
+      ScrumReportSchedule.with_cached_target_projects do
+        run_due(limit)
+      end
+    end
+
+    def self.run_due(limit)
       due = ScrumReportSchedule.due.order(:next_run_at).to_a
       enqueued = 0
       claimed = 0
@@ -28,7 +34,11 @@ module Scrum
             enqueued += 1
           end
         end
-        schedule.update_column(:last_status, 'queued')
+        # claim_run! updated the row through update_all, which also bumps
+        # lock_version, so the in-memory object is stale and a plain
+        # update_column would match no rows. update_all on the scope is
+        # unconditional.
+        ScrumReportSchedule.where(:id => schedule.id).update_all(:last_status => 'queued')
       end
 
       status = if limit.positive? && enqueued >= limit
@@ -44,9 +54,11 @@ module Scrum
     # A single-recipient group carries that user's language; a shared group gets
     # the installation default so the report is not sent in a random admin locale.
     def self.locale_for(schedule, recipients)
-      mails = Array(recipients)
+        mails = Array(recipients)
       return ::Setting.default_language unless schedule.audience == 'users' && mails.size == 1
-      user = User.find_by(:mail => mails.first)
+      # Redmine 7 keeps addresses in email_addresses, so the case-insensitive
+      # lookup has to go through find_by_mail rather than the users table.
+      user = User.find_by_mail(mails.first)
       user && user.language.present? ? user.language : ::Setting.default_language
     end
 

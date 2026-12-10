@@ -95,7 +95,9 @@ Configure → Scheduled reports**.
 
 - **Scope** — all projects with the Scrum module, or one project.
 - **Audience** — all project members, members holding chosen roles, specific
-  users (one mail each), or a comma separated list of addresses.
+  users (one mail each), or a comma separated list of addresses. A selected user
+  only receives reports for projects they belong to; anyone outside the targeted
+  project is skipped and the page states how many were skipped.
 - **Frequency** — five cron fields (minute hour day-of-month month day-of-week)
   plus a timezone. `0 9 1 * *` is 09:00 on the first of every month.
 - **Send now** delivers immediately without moving the schedule.
@@ -145,6 +147,10 @@ Open **Project → Sprints**, then pick a sprint. The board is
 
 Each column is an issue status from the statuses mapped by the administrator.
 Tasks appear as cards in the column matching their current status.
+
+If no statuses are mapped yet, every **open** status becomes a column, so the
+board works on a fresh installation. The plugin settings page says when it is
+running on that fallback — map your statuses to get the board a team expects.
 
 - **Collapse a column** — click its header. Click again to expand.
 - **Grouped columns** — statuses named `Prefix: Name` (for example
@@ -261,6 +267,13 @@ Reopening is possible by setting the status back to `open`.
 
 Spillover moves **unfinished** PBIs and tasks out of a sprint so the sprint can
 close cleanly.
+
+- An unfinished **PBI always takes its unfinished tasks with it**, so no open
+  task is left behind in a sprint that has already closed.
+- A **closed task stays** in the sprint that finished it — it is history, not
+  work in progress.
+- Every move is journalled on the issue, so a spilled item's history shows when
+  and why it moved.
 
 | Mode | Behaviour |
 | --- | --- |

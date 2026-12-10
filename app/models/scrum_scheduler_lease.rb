@@ -9,7 +9,7 @@ class ScrumSchedulerLease < ActiveRecord::Base
 
   SINGLETON_ID = 1
   LEASE_SECONDS = 120
-  MIN_INTERVAL_SECONDS = 60
+  MIN_INTERVAL_SECONDS = 15
 
   def self.lease
     find_by(:id => SINGLETON_ID)
@@ -78,11 +78,17 @@ class ScrumSchedulerLease < ActiveRecord::Base
     lease && lease.last_tick_by
   end
 
-  # True when a tick is worth attempting: nothing has run within the interval,
-  # so a busy site does not hammer the lease on every request.
+  # True when a tick is worth attempting: nothing has run within the configured
+  # interval, so a busy site does not hammer the lease on every request. The
+  # interval is the same one the daemon sleeps for, floored at the minimum.
   def self.due?
     last = last_tick_at
-    last.nil? || last < MIN_INTERVAL_SECONDS.seconds.ago
+    last.nil? || last < interval_seconds.seconds.ago
+  end
+
+  def self.interval_seconds
+    value = Scrum::Setting.respond_to?(:scheduler_interval_seconds) ? Scrum::Setting.scheduler_interval_seconds.to_i : 0
+    value >= MIN_INTERVAL_SECONDS ? value : MIN_INTERVAL_SECONDS
   end
 
 end

@@ -11,8 +11,8 @@ module Scrum
 
     retry_on StandardError, :wait => :polynomially_longer, :attempts => 3
 
-    def perform(url, payload)
-      Scrum::WebhookNotifier.notify(url, payload)
+    def perform(url, payload, event = nil)
+      Scrum::WebhookNotifier.notify(url, payload, event)
     end
 
   end

@@ -149,4 +149,59 @@ class ReportScheduleTest < ActiveSupport::TestCase
     refute_includes names, 'Disabled'
   end
 
+  # The admin page preloads members per project so the estimate does not run a
+  # query per schedule; the preloaded path must give the same answer.
+  def test_the_delivery_estimate_accepts_a_preloaded_member_index
+    schedule = build(:audience => 'project_members')
+    index = {@project.id => @project.members.includes(:user, :roles).to_a}
+    assert_equal schedule.estimated_delivery_count([]),
+                 schedule.estimated_delivery_count([], nil, nil, index)
+  end
+
+  def test_the_role_delivery_estimate_matches_the_preloaded_path
+    schedule = build(:audience => 'roles', :audience_ids => roles(:roles_001).id.to_s)
+    index = {@project.id => @project.members.includes(:user, :roles).to_a}
+    assert_equal schedule.estimated_delivery_count([]),
+                 schedule.estimated_delivery_count([], nil, nil, index)
+  end
+
+  # A report scoped to a project that does not use the plugin would deliver an
+  # empty report on every run.
+  def test_rejects_a_project_that_does_not_use_the_plugin
+    plain = Project.create!(:name => 'Plain', :identifier => 'plain-project')
+    schedule = build(:project_id => plain.id)
+    refute schedule.valid?
+    assert schedule.errors[:project_id].any?, 'project_id must carry the error'
+  end
+
+  def test_accepts_a_project_that_uses_the_plugin
+    schedule = build
+    assert schedule.valid?, schedule.errors.full_messages.inspect
+  end
+
+  # A chosen user who is not a member receives no report, and the page says so.
+  def test_counts_selected_users_outside_the_project
+    outsider = users(:users_004)
+    schedule = build(:audience => 'users', :audience_ids => outsider.id.to_s)
+    assert_equal 1, schedule.out_of_scope_user_count
+  end
+
+  def test_a_member_counts_as_in_scope
+    member = users(:users_002)
+    schedule = build(:audience => 'users', :audience_ids => member.id.to_s)
+    assert_equal 0, schedule.out_of_scope_user_count
+  end
+
+  def test_an_out_of_scope_user_is_not_sent_the_report
+    outsider = users(:users_004)
+    schedule = build(:audience => 'users', :audience_ids => outsider.id.to_s)
+    assert_empty schedule.recipient_groups
+  end
+
+  def test_a_member_receives_one_group
+    member = users(:users_002)
+    schedule = build(:audience => 'users', :audience_ids => member.id.to_s)
+    assert_equal [[member.mail]], schedule.recipient_groups
+  end
+
 end

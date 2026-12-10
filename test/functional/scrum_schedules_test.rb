@@ -220,4 +220,103 @@ class ScrumSchedulesTest < Redmine::ControllerTest
     end
   end
 
+  def test_delivery_job_records_a_history_row
+    schedule = ScrumReportSchedule.create!(:name => 'History', :cron => '0 9 * * *',
+                                           :timezone => 'UTC', :scope_type => 'project',
+                                           :project_id => @project.id, :audience => 'emails',
+                                           :emails => 'someone@example.com')
+    assert_difference 'ScrumReportDelivery.count', 1 do
+      Scrum::ReportDeliveryJob.perform_now(schedule.id, @project.id, ['someone@example.com'])
+    end
+    delivery = ScrumReportDelivery.where(:schedule_id => schedule.id).first
+    assert_equal 'delivered', delivery.status_code
+    assert_equal @project.id, delivery.project_id
+  end
+
+  def test_the_users_audience_is_accepted_from_the_form
+    login_as_admin
+    user = users(:users_002)
+    post :create, :params => valid_params(:audience => 'users',
+                                          :audience_user_ids => [user.id.to_s])
+    schedule = ScrumReportSchedule.order('id DESC').first
+    assert_equal 'users', schedule.audience
+    assert_equal user.id.to_s, schedule.audience_ids
+  end
+
+  def test_the_roles_audience_is_accepted_from_the_form
+    login_as_admin
+    role = roles(:roles_001)
+    post :create, :params => valid_params(:audience => 'roles',
+                                          :audience_role_ids => [role.id.to_s])
+    schedule = ScrumReportSchedule.order('id DESC').first
+    assert_equal 'roles', schedule.audience
+    assert_equal role.id.to_s, schedule.audience_ids
+  end
+
+  def test_a_concurrent_edit_reports_a_conflict_instead_of_overwriting
+    login_as_admin
+    schedule = ScrumReportSchedule.create!(:name => 'Concurrent', :cron => '0 9 * * *',
+                                           :timezone => 'UTC', :scope_type => 'project',
+                                           :project_id => @project.id, :audience => 'emails',
+                                           :emails => 'a@example.com')
+    stale_version = schedule.lock_version
+    ScrumReportSchedule.where(:id => schedule.id).update_all(:lock_version => stale_version + 3)
+    put :update, :params => {:id => schedule.id,
+                             :scrum_report_schedule => {:name => 'Renamed',
+                                                        :lock_version => stale_version.to_s}}
+    assert_response :success
+    assert_equal I18n.t(:error_schedule_stale), flash.now[:error]
+    assert_equal 'Concurrent', schedule.reload.name
+  end
+
+  def test_retry_webhook_requeues_a_stored_payload
+    login_as_admin
+    delivery = ScrumWebhookDelivery.record!('https://example.com/hook', 'sprint_completed',
+                                            false, 500, 'HTTP 500', :text => 'Sprint closed')
+    assert_difference 'ActiveJob::Base.queue_adapter.enqueued_jobs.size', 1 do
+      post :retry_webhook, :params => {:id => delivery.id}
+    end
+    assert_response :redirect
+    assert_equal I18n.t(:notice_webhook_requeued), flash[:notice]
+  end
+
+  def test_retry_webhook_reports_a_missing_delivery
+    login_as_admin
+    post :retry_webhook, :params => {:id => 999_999}
+    assert_equal I18n.t(:error_webhook_delivery_not_found), flash[:error]
+  end
+
+  def test_index_shows_the_webhook_section
+    login_as_admin
+    ScrumWebhookDelivery.record!('https://example.com/hook', 'sprint_completed',
+                                 false, 500, 'HTTP 500', :text => 'Sprint closed')
+    get :index
+    assert_response :success
+    assert_select 'h3', :text => I18n.t(:label_webhook_deliveries)
+    assert_select 'a', :text => I18n.t(:button_retry)
+  end
+
+  # The reason column is a varchar(255); an over-long value used to reach the
+  # database and raise instead of being trimmed.
+  def test_an_over_long_opt_out_reason_is_truncated
+    login_as_admin
+    user = users(:users_002)
+    post :opt_out, :params => {:login => user.login, :reason => 'x' * 400}
+    assert_response :redirect
+    stored = ScrumReportOptout.find_by(:user_id => user.id)
+    assert_equal ScrumReportOptout::MAX_REASON_LENGTH, stored.reason.length
+  end
+
+  def test_the_index_warns_about_selected_users_outside_the_project
+    login_as_admin
+    outsider = users(:users_004)
+    ScrumReportSchedule.create!(:name => 'Outsider', :cron => '0 9 * * *',
+                                :timezone => 'UTC', :scope_type => 'project',
+                                :project_id => @project.id, :audience => 'users',
+                                :audience_ids => outsider.id.to_s)
+    get :index
+    assert_response :success
+    assert_select 'div.info', :text => /not members/i
+  end
+
 end

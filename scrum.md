@@ -29,6 +29,8 @@ GET /projects/:project_id/sprints.json
 | Name | Type | Description |
 |------|------|-------------|
 | project_id | string | Project identifier or ID |
+| limit | integer | Page size, clamped to 1–100 (default 25) |
+| offset | integer | Rows to skip, clamped to 0 or greater (default 0) |
 
 **Response:**
 ```json

@@ -143,12 +143,17 @@ module ScrumHelper
     render :inline => icons.compact.join(' ')
   end
 
-  def project_selector_tree(project, indent = '')
-    options = [["#{indent}#{project.name}", project.id]]
-    project.children.visible.each do |child_project|
-      options += project_selector_tree(child_project, indent + '» ')
+  # One query for the whole subtree instead of one query per child project. Depth
+  # comes from the parent chain already in memory; ordering by lft guarantees a
+  # parent is seen before its children.
+  def project_selector_tree(project)
+    rows = project.self_and_descendants.visible.order(:lft).to_a
+    depths = {}
+    rows.each do |row|
+      parent_depth = row.parent_id ? depths[row.parent_id] : nil
+      depths[row.id] = parent_depth ? parent_depth + 1 : 0
     end
-    return options
+    rows.map { |row| ["#{'» ' * depths[row.id]}#{row.name}", row.id] }
   end
 
   DEVIATION_ICONS = [LOWEST_SPEED_ICON = "icon-major-deviation",

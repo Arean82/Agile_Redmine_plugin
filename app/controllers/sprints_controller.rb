@@ -6,6 +6,9 @@ require 'csv'
 
 class SprintsController < ApplicationController
 
+  API_DEFAULT_LIMIT = 25
+  API_MAX_LIMIT = 100
+
   menu_item :sprint
   self.model_object = Sprint
 
@@ -54,8 +57,8 @@ class SprintsController < ApplicationController
       }
       format.api {
         all_sprints = @project.sprints_and_product_backlogs
-        limit = (params[:limit] || 25).to_i
-        offset = (params[:offset] || 0).to_i
+        limit = api_limit(params[:limit])
+        offset = api_offset(params[:offset])
         @sprints = all_sprints.limit(limit).offset(offset)
         render :json => {
           :total_count => all_sprints.count,
@@ -155,8 +158,8 @@ class SprintsController < ApplicationController
       @sprint.shared = Scrum::Setting.default_sprint_shared
     else
       last_sprint = @project.sprints.last
-      result = last_sprint.name.match(/^(.*)(\d+)(.*)$/)
-      @sprint.name = result.nil? ? Scrum::Setting.default_sprint_name : (result[1] + (result[2].to_i + 1).to_s + result[3])
+      next_name = Sprint.next_name_from(last_sprint.name)
+      @sprint.name = next_name || Scrum::Setting.default_sprint_name
       @sprint.description = last_sprint.description
       @sprint.sprint_start_date = next_working_date(last_sprint.sprint_end_date + 1)
       last_sprint_duration = last_sprint.sprint_end_date - last_sprint.sprint_start_date
@@ -217,7 +220,8 @@ class SprintsController < ApplicationController
         webhook_url = Scrum::Setting.webhook_url.to_s.strip
         if webhook_url.present?
           Scrum::WebhookNotifier.notify_later(webhook_url,
-                                              :text => "Sprint *#{@sprint.name}* in *#{@project.name}* was closed!")
+                                              {:text => "Sprint *#{@sprint.name}* in *#{@project.name}* was closed!"},
+                                              'sprint_completed')
         end
         if Scrum::Setting.notify_on_sprint_completed == '1'
           recipients = @project.members.includes(:user).map(&:user).compact.select(&:mail).map(&:mail).uniq
@@ -352,6 +356,7 @@ class SprintsController < ApplicationController
             :success => true,
             :message => result[:message],
             :moved_count => result[:moved_count] || 0,
+            :moved_tasks_count => result[:moved_tasks_count] || 0,
             :target_sprint => target ? {
               :id => target.id,
               :name => target.name
@@ -372,6 +377,19 @@ class SprintsController < ApplicationController
 
   private
 
+  # A missing, zero, negative or absurd limit is clamped rather than passed to
+  # SQL: LIMIT -1 is rejected by PostgreSQL and a huge value loads the whole table.
+  def api_limit(value)
+    limit = value.to_i
+    return API_DEFAULT_LIMIT if limit <= 0
+    limit > API_MAX_LIMIT ? API_MAX_LIMIT : limit
+  end
+
+  def api_offset(value)
+    offset = value.to_i
+    offset.negative? ? 0 : offset
+  end
+
   def retrospective_rows
     RETROSPECTIVE_LABELS.map do |key, label|
       [I18n.t(label), @retro_data[key].to_s]
@@ -380,9 +398,9 @@ class SprintsController < ApplicationController
 
   def retrospective_csv
     CSV.generate do |csv|
-      csv << [I18n.t(:label_sprint), @sprint.name]
-      retrospective_rows.each { |row| csv << row }
-      csv << [I18n.t(:label_updated_by), @retro_data['updated_by']]
+      csv << Scrum::CsvSanitizer.row([I18n.t(:label_sprint), @sprint.name])
+      retrospective_rows.each { |row| csv << Scrum::CsvSanitizer.row(row) }
+      csv << Scrum::CsvSanitizer.row([I18n.t(:label_updated_by), @retro_data['updated_by']])
     end
   end
 
@@ -443,10 +461,11 @@ class SprintsController < ApplicationController
               I18n.t(:field_status), I18n.t(:field_assigned_to),
               I18n.t(:field_pending_effort), I18n.t(:label_story_points)]
       issues.each do |issue|
-        csv << [issue.id, issue.subject,
-                issue.tracker && issue.tracker.name, issue.status && issue.status.name,
-                issue.assigned_to && issue.assigned_to.name,
-                issue.pending_effort.to_f, issue.story_points.to_f]
+        csv << Scrum::CsvSanitizer.row([issue.id, issue.subject,
+                                        issue.tracker && issue.tracker.name,
+                                        issue.status && issue.status.name,
+                                        issue.assigned_to && issue.assigned_to.name,
+                                        issue.pending_effort.to_f, issue.story_points.to_f])
       end
     end
   end

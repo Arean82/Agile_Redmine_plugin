@@ -28,6 +28,27 @@ class Sprint < ActiveRecord::Base
     name
   end
 
+  # The next sprint name is the last run of digits in the previous name,
+  # incremented, keeping any prefix and suffix. Done with string operations
+  # rather than a pattern so the rule against regex parsing holds.
+  def self.next_name_from(previous_name)
+    text = previous_name.to_s
+    last_digit_index = nil
+    text.each_char.with_index { |char, index| last_digit_index = index if digit_character?(char) }
+    return nil if last_digit_index.nil?
+
+    run_start = last_digit_index
+    run_start -= 1 while run_start > 0 and digit_character?(text[run_start - 1])
+    prefix = text[0...run_start]
+    digits = text[run_start..last_digit_index]
+    suffix = text[(last_digit_index + 1)..-1].to_s
+    "#{prefix}#{digits.to_i + 1}#{suffix}"
+  end
+
+  def self.digit_character?(char)
+    char >= '0' and char <= '9'
+  end
+
   def is_product_backlog?
     self.is_product_backlog
   end
@@ -87,6 +108,8 @@ class Sprint < ActiveRecord::Base
     end
   end
 
+  # Moves the unfinished PBIs and their unfinished tasks. Moving only the PBI
+  # left its open tasks behind in the sprint that was just closed.
   def spillover_incomplete_issues(user = User.current)
     target = spillover_target_destination
     return { success: false, message: 'No target sprint or product backlog available for spillover' } unless target
@@ -95,20 +118,34 @@ class Sprint < ActiveRecord::Base
     return { success: false, message: 'No incomplete issues to spill over' } if issues_to_move.empty?
 
     moved_count = 0
+    moved_task_count = 0
     issues_to_move.each do |pbi|
       pbi.init_journal(user, I18n.t(:notice_spillover_journal, :from => name, :to => target.name))
       pbi.sprint = target
-      if pbi.save
-        moved_count += 1
-      end
+      moved_count += 1 if pbi.save
+      moved_task_count += spillover_tasks(pbi, target, user)
     end
 
     {
       success: true,
-      message: I18n.t(:notice_spillover_success, :count => moved_count, :target => target.name),
+      message: I18n.t(:notice_spillover_success, :count => moved_count,
+                      :tasks => moved_task_count, :target => target.name),
       moved_count: moved_count,
+      moved_tasks_count: moved_task_count,
       target: target
     }
+  end
+
+  def spillover_tasks(pbi, target, user)
+    moved = 0
+    pbi.children.each do |task|
+      next if task.closed?
+      next if task.sprint_id == target.id
+      task.init_journal(user, I18n.t(:notice_spillover_journal, :from => name, :to => target.name))
+      task.sprint = target
+      moved += 1 if task.save
+    end
+    moved
   end
 
   def story_points(options = {})

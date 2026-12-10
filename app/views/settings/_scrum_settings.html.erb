@@ -261,6 +261,9 @@
 
 <fieldset>
   <legend><%= l(:label_sprint_board) %></legend>
+  <%- unless IssueStatus.status_list_configured? -%>
+    <p><em class="info"><%= l(:text_board_statuses_unset) %></em></p>
+  <%- end -%>
   <p>
     <label><%= l(:label_setting_task_statuses) %>:</label>
     <%- statuses = IssueStatus.all.collect{|s| [s.name, s.id]} -%>

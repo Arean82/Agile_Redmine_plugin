@@ -75,4 +75,20 @@ class SchedulerLeaseTest < ActiveSupport::TestCase
     assert_nil ScrumSchedulerLease.tick!('worker-c'), 'a held lease must block another process'
   end
 
+  def test_the_tick_interval_follows_the_setting
+    Scrum::Setting.stubs(:scheduler_interval_seconds).returns('15')
+    assert_equal 15, ScrumSchedulerLease.interval_seconds
+  end
+
+  def test_the_tick_interval_is_floored_at_the_minimum
+    Scrum::Setting.stubs(:scheduler_interval_seconds).returns('1')
+    assert_equal ScrumSchedulerLease::MIN_INTERVAL_SECONDS,
+                 ScrumSchedulerLease.interval_seconds
+  end
+
+  def test_the_lease_and_the_daemon_use_the_same_floor
+    assert_equal Scrum::SidekiqTicker::MIN_INTERVAL,
+                 ScrumSchedulerLease::MIN_INTERVAL_SECONDS
+  end
+
 end

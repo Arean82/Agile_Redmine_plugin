@@ -58,6 +58,32 @@ class SprintsApiContractTest < Redmine::ControllerTest
     assert_equal 1, payload['sprints'].size
   end
 
+  # LIMIT -1 is rejected by PostgreSQL, so a negative value must be clamped
+  # before it reaches SQL.
+  def test_a_negative_limit_is_clamped_instead_of_raising
+    get :index, :params => {:project_id => @project.id, :format => 'json',
+                            :key => @token.value, :limit => '-1'}
+
+    assert_response :success
+    assert_equal SprintsController::API_DEFAULT_LIMIT, JSON.parse(response.body)['limit']
+  end
+
+  def test_an_oversized_limit_is_clamped
+    get :index, :params => {:project_id => @project.id, :format => 'json',
+                            :key => @token.value, :limit => '99999'}
+
+    assert_response :success
+    assert_equal SprintsController::API_MAX_LIMIT, JSON.parse(response.body)['limit']
+  end
+
+  def test_a_negative_offset_is_clamped
+    get :index, :params => {:project_id => @project.id, :format => 'json',
+                            :key => @token.value, :offset => '-5'}
+
+    assert_response :success
+    assert_equal 0, JSON.parse(response.body)['offset']
+  end
+
   def test_sprint_index_json_contract
     get :index, :params => {:project_id => @project.id, :format => 'json', :key => @token.value}
 
@@ -106,6 +132,16 @@ class SprintsApiContractTest < Redmine::ControllerTest
     %w(id name start_date end_date).each do |key|
       assert payload['sprint'].key?(key), "burndown_data.sprint is missing #{key}"
     end
+  end
+
+  def test_sprint_burndown_data_json_contract_for_story_points
+    get :burndown_data, :params => {:id => @sprint.id, :type => 'sps',
+                                    :format => 'json', :key => @token.value}
+
+    assert_response :success
+    payload = JSON.parse(response.body)
+    assert_equal 'story_points', payload['type']
+    assert_kind_of Array, payload['burndown_data']
   end
 
   def test_user_stats_json_contract

@@ -1,0 +1,237 @@
+# Architecture
+
+How the Redmine Scrum plugin is put together: what it adds to Redmine, where the
+code lives, and the invariants it maintains. Written for maintainers; end-user
+behaviour is in [USER_MANUAL.md](USER_MANUAL.md), setup in [README.md](README.md).
+
+---
+
+## 1. Shape of the plugin
+
+The plugin adds Scrum to Redmine **without forking it**. It contains no copied
+Redmine classes: everything is added through Redmine's own extension points.
+
+| Layer | Where | Responsibility |
+| --- | --- | --- |
+| Registration | `init.rb` | Plugin metadata, project module, permissions, menus, settings defaults, `require`s |
+| Patch layer | `lib/scrum/*_patch.rb`, `lib/scrum/patches.rb` | Adds columns, associations, validations and helpers to core classes |
+| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective` and the report-scheduling models |
+| Behaviour mixins | `lib/scrum/sprint_*.rb`, `lib/scrum/sprint_board_actions.rb` | Board, burndown, statistics, effort planning and board actions, mixed into controllers |
+| Controllers | `app/controllers/` | Five controllers, one per screen plus the admin/self-service report screens |
+| Views | `app/views/` | Board, backlog, roadmap, epics, stats, retrospectives, reports, settings, help |
+| Assets | `assets/` | One plugin stylesheet and script, plus vendored chart libraries; no build step |
+| Background work | `lib/scrum/*job.rb`, `lib/scrum/sidekiq_ticker.rb` | Report delivery, webhook delivery, the schedule tick |
+| Exports | `lib/scrum/pdf_export.rb`, `lib/scrum/csv_sanitizer.rb` | Shared PDF table builder and CSV cell hardening |
+
+---
+
+## 2. The patch layer
+
+Redmine loads plugins **after** the initial Rails prepare pass. Registering the
+patch list only in `config.to_prepare` would leave the first request — and the
+whole test environment — unpatched. The plugin therefore calls
+`Scrum::Patches.apply!` twice:
+
+- once at plugin load (`init.rb`), and
+- again from `Rails.application.config.to_prepare`, which runs on every class
+  reload in development.
+
+`apply!` skips any class that already includes the patch
+(`target.ancestors.include?(patch)`), so repeated application is a no-op and the
+order of the two calls does not matter.
+
+### Patched classes
+
+| Core class | Patch | Adds |
+| --- | --- | --- |
+| `Issue` | `IssuePatch` | `sprint` association, `pending_efforts`, `position`, `is_pbi?`/`is_task?`, story points, PBI status propagation, sprint/project consistency validation |
+| `IssueStatus` | `IssueStatusPatch` | `task_statuses`, `pbi_statuses` (with the open-status fallback), `closed_status_ids` |
+| `IssueQuery` | `IssueQueryPatch` | Sprint and position columns and filters |
+| `IssuesController` | `IssuesControllerPatch` | Default sprint on create, pending-effort hooks |
+| `Journal` | `JournalPatch` | Records sprint transitions |
+| `Project` | `ProjectPatch` | Sprint/backlog associations, `scrum?`, per-sprint aggregates |
+| `Query` | `QueryPatch` | Sprint sort/group support |
+| `Tracker` | `TrackerPatch` | `is_pbi?` / `is_task?` from the configured tracker ids |
+| `User` | `UserPatch` | Per-user Scrum preferences |
+| `ApplicationController` | `SchedulerHook` | Page-load schedule tick with a stand-down rule |
+| `ApplicationHelper` | `ApplicationHelperPatch` | Help partial lookup |
+| `CalendarsController` | `CalendarsControllerPatch` | Sprint overlay on the calendar |
+| `ProjectsHelper` | `ProjectsHelperPatch` | Sprint/backlog settings tabs |
+
+---
+
+## 3. Data model
+
+Plugin-owned tables. Redmine columns the plugin adds are listed separately
+because they live on core tables.
+
+| Table | Purpose | Key columns |
+| --- | --- | --- |
+| `sprints` | Sprints **and** product backlogs (`is_product_backlog`) | `project_id`, `name`, `status`, start/end dates, `shared` |
+| `sprint_efforts` | Declared team effort per sprint and member | `sprint_id`, `user_id`, `effort` |
+| `pending_efforts` | Remaining effort per issue per day | `issue_id`, `date`, `effort` |
+| `sprint_retrospectives` | One row per sprint: went well / didn't / actions | `sprint_id` (unique) |
+| `scrum_report_schedules` | Cron, scope, audience, delivery state, `lock_version` | `cron`, `timezone`, `scope_type`, `audience`, `next_run_at` |
+| `scrum_report_deliveries` | One row per delivery attempt, newest 50 kept per schedule | `schedule_id`, `project_id`, `status_code` |
+| `scrum_report_optouts` | Users who refused scheduled reports | `user_id` (unique) |
+| `scrum_webhook_deliveries` | One row per webhook attempt, newest 200 kept | `url`, `success`, `payload` |
+| `scrum_runner_heartbeats` | One row per scheduler tick, newest 200 kept | `ran_at`, `due_count`, `enqueued_count` |
+| `scrum_scheduler_leases` | Singleton `id = 1` lease row | `owner`, `locked_until`, `last_tick_at` |
+
+Columns added to Redmine tables:
+
+| Table | Column | Purpose |
+| --- | --- | --- |
+| `issues` | `sprint_id` (indexed) | Sprint membership |
+| `issues` | `position` (indexed) | Board and backlog ordering |
+| `projects` | `product_backlog_id` | The project's product backlog |
+
+### Invariants
+
+- **Sprint and issue must share a project.** An issue may join a sprint of its
+  own project, or a sprint of a parent project when that sprint is `shared`.
+  Enforced by `Issue#sprint_belongs_to_issue_project`, validated only when
+  `sprint_id` changes.
+- **One retrospective per sprint.** Enforced by a unique index and a model
+  validation.
+- **One lease row.** `ScrumSchedulerLease` is a singleton; `ensure_lease!`
+  recreates it if a restored database lost it.
+- **Positions are per sprint and per backlog**, assigned on move and renumbered
+  by the sort endpoints.
+
+---
+
+## 4. Request flow
+
+### Sprint board
+
+1. `SprintsController#show` loads the sprint, applies `Issue.visible` for the
+   current user, paginates the PBI set and builds one column per
+   `IssueStatus.task_statuses`.
+2. Column contents come from the workflow: `new_statuses_allowed_to` decides
+   which drop targets are legal, so the board cannot bypass Redmine's rules.
+3. Card actions are `POST`s handled by `ScrumController`, each of which resolves
+   the issue, checks `editable?` or the matching permission, and re-renders the
+   single card.
+
+### Status columns
+
+`IssueStatus.task_statuses` returns the configured statuses, **or every open
+status when nothing is configured**. The fallback exists because the shipped
+defaults are empty and `where(id: [])` returned nothing, which rendered a board
+with zero columns on a fresh install. `IssueStatus.status_list_configured?`
+drives the warning on the settings page.
+
+### Spillover
+
+`Sprint#spillover_incomplete_issues` resolves a target (next sprint, else the
+product backlog), moves each unfinished PBI together with its unfinished tasks,
+and journals every move. Closed tasks stay in the sprint that finished them.
+
+---
+
+## 5. Scheduler
+
+Reports must run without an OS cron entry and without double delivery on a
+multi-process server.
+
+```
+Sidekiq server process
+  └─ Scrum::SidekiqTicker  (daemon thread, started on :startup)
+        └─ every N seconds
+              ├─ ScrumSchedulerLease.due?     ← interval gate
+              ├─ ScrumSchedulerLease.claim!   ← conditional UPDATE, one winner
+              ├─ Scrum::ScheduleRunner.run!
+              │     ├─ ScrumReportSchedule.due
+              │     ├─ claim_run!             ← per-schedule conditional UPDATE
+              │     └─ ReportDeliveryJob × project × recipient group
+              └─ release!
+```
+
+- **Lease.** A single row (`id = 1`) is claimed with
+  `UPDATE … WHERE locked_until IS NULL OR locked_until < now`. Only the process
+  that updates one row proceeds. The lease is released in an `ensure`.
+- **Two clocks, never both.** `daemon_recent?` reports whether the Sidekiq daemon
+  ticked in the last five minutes; while it did, the page-load hook
+  (`SchedulerHook`) stands down.
+- **Per-schedule claim.** `claim_run!` compares the `last_run_at` it read against
+  the row and advances `next_run_at` only if it still matches, so overlapping
+  ticks cannot deliver the same report twice.
+- **Interval.** `scheduler_interval_seconds` (default 60, minimum 15) gates both
+  the daemon sleep and `due?`.
+- **Project list.** Loaded once per tick through
+  `ScrumReportSchedule.with_cached_target_projects` rather than once per
+  schedule.
+- **After deploying, `sudo systemctl restart sidekiq` is required** — the thread
+  starts on Sidekiq's `:startup` hook.
+
+`redmine:plugins:scrum:run_schedules` remains available for an OS scheduler and
+routes through the same lease and claim logic.
+
+---
+
+## 6. Exports
+
+| Format | Builder | Notes |
+| --- | --- | --- |
+| CSV | Controllers + `Scrum::CsvSanitizer` | Every text cell passes through `CsvSanitizer.cell`; numbers are untouched so story points survive |
+| PDF | `Scrum::PdfExport` | Built on Redmine's `ITCPDF`, one shared table builder; the board PDF keeps the board shape |
+
+`CsvSanitizer` prefixes a cell with an apostrophe when it starts with `=`, `+`,
+`-`, `@`, tab or carriage return, so a subject such as `=cmd|calc` is text in
+Excel, Sheets and LibreOffice rather than a formula.
+
+---
+
+## 7. Internationalisation
+
+- Seven locales in `config/locales/`, at exact key parity (391 keys each).
+  `test/unit/locale_completeness_test.rb` fails if any locale drifts.
+- No user-facing string is hardcoded in views or scripts; text reaches the browser
+  through `data-*` attributes and `l()` / `I18n.t`.
+- Help pages are a separate body of prose: `_page.html.erb` plus
+  `_page.es.html.erb`. Rails' view resolution prefers the locale-specific
+  partial, so other locales show the English help text. This is documented
+  rather than hidden.
+
+---
+
+## 8. Security boundaries
+
+| Boundary | Rule |
+| --- | --- |
+| Permissions | Every controller action resolves to a permission in `init.rb`; `edit_pbi`, `update_pbi`, `update_task` additionally require `editable?` |
+| Attribute assignment | Request attributes go through Redmine's `safe_attributes`, so a posted `issue[project_id]` is filtered by the user's rights |
+| Sprint assignment | Checked explicitly (`assign_sprint!`) because it is written outside `safe_attributes` |
+| Report audience | Selected users are filtered to project members; opt-outs cannot be overridden; a schedule only targets projects with the module enabled |
+| Webhook egress | Scheme restricted to http/https; host resolved and refused if any address is private, loopback, link-local, CGNAT, multicast or reserved; connection pinned to the checked address; 3 s / 5 s timeouts; HMAC body signature |
+| CSV | Formula prefixes neutralised |
+| Time entries | Logged against the signed-in user unless `edit_time_entries` allows otherwise |
+
+See [SECURITY.md](SECURITY.md) for the full policy.
+
+---
+
+## 9. Testing
+
+| Suite | Covers |
+| --- | --- |
+| `test/unit/` | Models, the cron parser, PDF and CSV helpers, permissions, locale parity, regressions |
+| `test/functional/` | Controllers, JSON contracts, admin and self-service report screens |
+| `test/integration/` | Board round trips and the schedules page |
+| `test/javascript/` | Board logic with `node --test` |
+| `redmine:plugins:scrum:lint` | `ruby -c` on every Ruby file, ERB compile on every template, YAML parse on every locale |
+
+---
+
+## 10. Adding a feature
+
+1. Add the column in a `db/migrate/` file with a `scrum`-namespaced version;
+   index anything you will filter on.
+2. If core behaviour must change, add a patch in `lib/scrum/` and register it in
+   `Scrum::Patches::PATCHES` — never edit Redmine.
+3. Keep permissions in `init.rb`; a new action without a permission fails review.
+4. Add every string to all seven locale files, or the parity test fails.
+5. Register the route in `config/routes.rb` and the operation in
+   `openapi/scrum.yml`; `test/unit/openapi_test.rb` pins the two together.
+6. Export text through `CsvSanitizer` and tables through `PdfExport`.

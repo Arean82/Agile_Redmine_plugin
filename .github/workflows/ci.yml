@@ -16,9 +16,8 @@ jobs:
           - redmine: '6.0-stable'
             ruby: '3.3'
             db: postgresql
-          - redmine: '6.0-stable'
-            ruby: '3.4'
-            db: postgresql
+          # Redmine 6.0's Gemfile requires Ruby < 3.4.0, so 3.4 is not a valid
+          # combination there; it was in the matrix and failed at bundle install.
           - redmine: '7.0-stable'
             ruby: '3.3'
             db: postgresql

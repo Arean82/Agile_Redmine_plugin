@@ -63,10 +63,12 @@ paths:
       parameters:
         - name: limit
           in: query
-          schema: {type: integer, default: 25}
+          description: Page size. Values below 1 fall back to 25; values above 100 are clamped to 100.
+          schema: {type: integer, default: 25, minimum: 1, maximum: 100}
         - name: offset
           in: query
-          schema: {type: integer, default: 0}
+          description: Rows to skip. Negative values are clamped to 0.
+          schema: {type: integer, default: 0, minimum: 0}
       responses:
         '200':
           description: Paginated sprint list
@@ -154,9 +156,29 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     post:
-      summary: Move the incomplete items out of the sprint
+      summary: Move the incomplete PBIs and their open tasks out of the sprint
       responses:
-        '200': {description: Spillover result}
+        '200':
+          description: Spillover result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  message: {type: string}
+                  moved_count:
+                    type: integer
+                    description: PBIs moved to the target
+                  moved_tasks_count:
+                    type: integer
+                    description: Open tasks moved with their PBI
+                  target_sprint:
+                    type: object
+                    nullable: true
+                    properties:
+                      id: {type: integer}
+                      name: {type: string}
         '422': {description: No target sprint or product backlog}
   /sprints/{id}/user_stats:
     parameters:

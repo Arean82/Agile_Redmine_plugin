@@ -85,9 +85,20 @@ module Scrum
       fields.each_with_index do |field, index|
         values = parse_field(field, FIELDS[index])
         return nil if values.nil?
+        values = normalise_weekday(values) if index == weekday_index
         parsed << values
       end
       parsed
+    end
+
+    def weekday_index
+      FIELDS.size - 1
+    end
+
+    # Cron allows both 0 and 7 for Sunday, but Date#wday only returns 0..6, so 7
+    # has to be folded or a "0 9 * * 7" schedule would validate and never fire.
+    def normalise_weekday(values)
+      values.map { |value| value == 7 ? 0 : value }.uniq.sort
     end
 
     def parse_field(field, spec)

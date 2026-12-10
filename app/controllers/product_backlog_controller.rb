@@ -270,10 +270,10 @@ private
               I18n.t(:field_assigned_to), I18n.t(:label_story_points),
               I18n.t(:label_closed)]
       pbis.each do |pbi|
-        csv << [pbi.id, pbi.position, pbi.subject,
-                pbi.tracker && pbi.tracker.name, pbi.status && pbi.status.name,
-                pbi.assigned_to && pbi.assigned_to.name,
-                pbi.story_points.to_f, pbi.scrum_closed?]
+        csv << Scrum::CsvSanitizer.row([pbi.id, pbi.position, pbi.subject,
+                                        pbi.tracker && pbi.tracker.name, pbi.status && pbi.status.name,
+                                        pbi.assigned_to && pbi.assigned_to.name,
+                                        pbi.story_points.to_f, pbi.scrum_closed?])
       end
     end
   end

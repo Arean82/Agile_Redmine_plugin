@@ -195,7 +195,7 @@ module Scrum
       headers, rows = sprint_stats_export
       CSV.generate do |csv|
         csv << headers
-        rows.each { |row| csv << row }
+        rows.each { |row| csv << Scrum::CsvSanitizer.row(row) }
       end
     end
 

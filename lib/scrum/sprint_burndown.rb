@@ -62,7 +62,7 @@ module Scrum
 
       if type == 'sps'
         # Story points burndown
-        non_working_days = Setting.non_working_week_days.collect { |day| (day == '7') ? 0 : day.to_i }
+        non_working_days = ::Setting.non_working_week_days.collect { |day| (day == '7') ? 0 : day.to_i }
         end_date = @sprint.sprint_end_date + 1
         data = []
         last_sps = @sprint.completed_sps_at_day(@sprint.sprint_start_date - 1)

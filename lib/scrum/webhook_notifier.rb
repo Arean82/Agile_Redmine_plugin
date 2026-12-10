@@ -27,22 +27,24 @@ module Scrum
 
     # Queues the delivery so the request is not held for the connect and read
     # timeouts. Falls back to an inline send when no queue adapter can enqueue.
-    def self.notify_later(url, payload)
-      Scrum::WebhookDeliveryJob.perform_later(url, payload)
+    def self.notify_later(url, payload, event = nil)
+      Scrum::WebhookDeliveryJob.perform_later(url, payload, event)
     rescue StandardError => e
       Rails.logger.warn("Scrum webhook could not be queued (#{e.class}: #{e.message}), sending inline")
-      notify(url, payload)
+      notify(url, payload, event)
     end
 
-    def self.notify(url, payload)
+    def self.notify(url, payload, event = nil)
       uri = URI.parse(url)
       unless ['http', 'https'].include?(uri.scheme)
         Rails.logger.warn("Scrum webhook ignored: unsupported scheme #{uri.scheme.inspect}")
+        ::ScrumWebhookDelivery.record!(url, event, false, nil, "unsupported scheme #{uri.scheme}", payload)
         return false
       end
       pinned = allowed_address(uri.host)
       if pinned.nil?
         Rails.logger.warn("Scrum webhook ignored: blocked address #{uri.host.inspect}")
+        ::ScrumWebhookDelivery.record!(url, event, false, nil, "blocked address #{uri.host}", payload)
         return false
       end
       http = Net::HTTP.new(uri.host, uri.port)
@@ -60,9 +62,13 @@ module Scrum
       request.body = body
       response = http.request(request)
       Rails.logger.info("Scrum webhook delivered: #{response.code}")
-      true
+      succeeded = response.code.to_i >= 200 && response.code.to_i < 300
+      ::ScrumWebhookDelivery.record!(url, event, succeeded, response.code.to_i,
+                                     succeeded ? nil : "HTTP #{response.code}", payload)
+      succeeded
     rescue StandardError => e
       Rails.logger.error("Scrum webhook failed: #{e.class}: #{e.message}")
+      ::ScrumWebhookDelivery.record!(url, event, false, nil, "#{e.class}: #{e.message}", payload)
       false
     end
 

@@ -6,10 +6,13 @@
 # address from every delivery, so an administrator cannot override it.
 class ScrumReportOptout < ActiveRecord::Base
 
+  MAX_REASON_LENGTH = 255
+
   belongs_to :user
 
   validates_presence_of :user_id
   validates_uniqueness_of :user_id
+  validates_length_of :reason, :maximum => MAX_REASON_LENGTH, :allow_nil => true
 
   before_create :stamp_created_on
 
@@ -30,7 +33,7 @@ class ScrumReportOptout < ActiveRecord::Base
   def self.opt_out!(user, reason = nil)
     return nil if user.nil?
     record = find_by(:user_id => user.id) || new(:user_id => user.id)
-    record.reason = reason if reason.present?
+    record.reason = reason.to_s[0, MAX_REASON_LENGTH] if reason.present?
     record.save!
     record
   end

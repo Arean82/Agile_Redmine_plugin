@@ -125,6 +125,8 @@ post   'scrum_schedules/:id/send_now', :to => 'scrum_schedules#send_now', :as =>
 post   'scrum_schedules/run_now',      :to => 'scrum_schedules#run_now',  :as => 'run_now_scrum_schedules'
 post   'scrum_schedules/opt_out',      :to => 'scrum_schedules#opt_out',  :as => 'opt_out_scrum_schedules'
 post   'scrum_schedules/opt_in',       :to => 'scrum_schedules#opt_in',   :as => 'opt_in_scrum_schedules'
+post   'scrum_schedules/retry_webhook/:id', :to => 'scrum_schedules#retry_webhook',
+        :as => 'retry_webhook_scrum_schedules'
 
 get    'my/scrum_reports', :to => 'scrum_reports#show',   :as => 'my_scrum_reports'
 put    'my/scrum_reports', :to => 'scrum_reports#update'

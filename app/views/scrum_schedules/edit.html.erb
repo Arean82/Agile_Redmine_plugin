@@ -40,11 +40,21 @@
 
     <p>
       <label><%= l(:label_roles) %></label>
-      <%= select_tag 'scrum_report_schedule[audience_ids]',
-                     options_from_collection_for_select(Role.givable.sorted, :id, :name,
-                                                        @schedule.audience_ids.to_s.split(',').map(&:to_i)),
-                     :multiple => true, :size => 5 %>
+      <%- selected_ids = @schedule.audience_ids.to_s.split(',').map(&:to_i) -%>
+      <%- role_selection = @schedule.audience == 'users' ? [] : selected_ids -%>
+      <%- user_selection = @schedule.audience == 'users' ? selected_ids : [] -%>
+      <%= select_tag 'scrum_report_schedule[audience_role_ids]',
+                     options_from_collection_for_select(Role.givable.sorted, :id, :name, role_selection),
+                     :multiple => true, :size => 5, :id => 'audience_role_ids' %>
       <em class="info"><%= l(:text_audience_roles_help) %></em>
+    </p>
+
+    <p>
+      <label><%= l(:label_audience_users) %></label>
+      <%= select_tag 'scrum_report_schedule[audience_user_ids]',
+                     options_from_collection_for_select(User.active.sorted, :id, :name, user_selection),
+                     :multiple => true, :size => 5, :id => 'audience_user_ids' %>
+      <em class="info"><%= l(:text_audience_users_help) %></em>
     </p>
 
     <p>
@@ -58,6 +68,8 @@
     </p>
 
     <p><%= f.check_box :enabled %></p>
+
+    <%= hidden_field_tag 'scrum_report_schedule[lock_version]', @schedule.lock_version unless @schedule.new_record? %>
   </div>
 
   <%= submit_tag l(:button_save) %>

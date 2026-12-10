@@ -13,3 +13,15 @@ plugin_fixture_path = File.expand_path('fixtures', __dir__)
 if Dir.exist?(plugin_fixture_path) && !ActiveSupport::TestCase.fixture_paths.include?(plugin_fixture_path)
   ActiveSupport::TestCase.fixture_paths << plugin_fixture_path
 end
+
+# The redmine_full_text_search plugin is installed on some developer machines
+# and absent in CI. Its mapper enqueues a job on every Issue and Project save,
+# and that job creates a partition table which an ordinary test database never
+# has, so every save raised `relation "fts_targets_default" does not exist`.
+# The Scrum plugin has no dependency on full-text search, so the hook is
+# neutralised when that table is missing. CI never defines the module and is
+# unaffected.
+if defined?(FullTextSearch::Mapper) &&
+   !ActiveRecord::Base.connection.table_exists?(:fts_targets_default)
+  FullTextSearch::Mapper.singleton_class.send(:define_method, :after_commit) { |_record| true }
+end

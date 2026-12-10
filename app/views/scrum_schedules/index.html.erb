@@ -64,7 +64,13 @@
           <td><%= schedule.timezone.presence || Time.zone.name %></td>
           <td><%= schedule.scope_type == 'project' ? (schedule.project && schedule.project.name) : l(:label_all_projects) %></td>
           <td><%= l("label_audience_#{schedule.audience}") %></td>
-          <td><%= @delivery_counts[schedule.id] %></td>
+          <td>
+            <%= @delivery_counts[schedule.id] %>
+            <%- outside = @out_of_scope_counts[schedule.id].to_i -%>
+            <%- if outside > 0 -%>
+              <div class="info"><%= l(:text_users_outside_scope, :count => outside) %></div>
+            <%- end -%>
+          </td>
           <td><%= schedule.next_run_at ? format_time(schedule.next_run_at) : '-' %></td>
           <td><%= schedule.last_run_at ? format_time(schedule.last_run_at) : l(:label_never) %></td>
           <td>
@@ -82,6 +88,21 @@
                 <%- end -%>
               </div>
             <%- end -%>
+            <%- recent = @recent_deliveries[schedule.id] || [] -%>
+            <%- if recent.any? -%>
+              <div class="info">
+                <%- recent.each do |delivery| -%>
+                  <div>
+                    <code><%= delivery.status_code.presence || '?' %></code>
+                    <%= format_time(delivery.created_at) if delivery.created_at %>
+                    <%= delivery.detail %>
+                    <%- if delivery.project -%>
+                      (<%= delivery.project.name %>)
+                    <%- end -%>
+                  </div>
+                <%- end -%>
+              </div>
+            <%- end -%>
           </td>
           <td class="buttons">
             <%= link_to l(:button_send_now), send_now_scrum_schedule_path(schedule),
@@ -94,7 +115,48 @@
       <%- end -%>
     </tbody>
   </table>
-  <p class="pagination"><%= l(:label_schedules_count, :count => @schedules.size) %></p>
+  <p class="pagination"><%= pagination_links_full(@paginator, @schedule_count) %></p>
+<%- end -%>
+
+<h3><%= l(:label_webhook_deliveries) %></h3>
+<%- if @webhook_deliveries.empty? -%>
+  <p class="nodata"><%= l(:label_no_webhook_deliveries) %></p>
+<%- else -%>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:label_created_on) %></th>
+        <th><%= l(:field_status) %></th>
+        <th><%= l(:field_url) %></th>
+        <th><%= l(:label_event) %></th>
+        <th><%= l(:field_message) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @webhook_deliveries.each do |delivery| -%>
+        <tr>
+          <td><%= format_time(delivery.created_at) if delivery.created_at %></td>
+          <td>
+            <%- if delivery.success? -%>
+              <span class="icon icon-checked"><%= l(:label_success) %></span>
+            <%- else -%>
+              <span class="icon icon-warning"><%= l(:label_failure) %></span>
+            <%- end -%>
+          </td>
+          <td><code><%= delivery.url %></code></td>
+          <td><%= delivery.event.presence || '-' %></td>
+          <td><%= delivery.message %></td>
+          <td>
+            <%- if delivery.parsed_payload -%>
+              <%= link_to l(:button_retry), retry_webhook_scrum_schedules_path(:id => delivery.id),
+                          :method => :post, :class => 'icon icon-reload' %>
+            <%- end -%>
+          </td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
 <%- end -%>
 
 <h3><%= l(:label_report_optouts) %></h3>

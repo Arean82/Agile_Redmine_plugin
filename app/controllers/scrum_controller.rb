@@ -124,8 +124,8 @@ class ScrumController < ApplicationController
 
   def change_pending_efforts
     params['pending_efforts'].each_pair do |id, value|
-      pending_effort = PendingEffort.find(id)
-      raise "Invalid pending effort ID #{id}" if pending_effort.nil?
+      pending_effort = PendingEffort.find_by(:id => id)
+      raise "Pending effort ID #{id} not found" if pending_effort.nil?
       raise "Pending effort ID #{id} is not owned by this issue" if pending_effort.issue_id != @issue.id
       if value.blank?
         pending_effort.delete
@@ -139,7 +139,7 @@ class ScrumController < ApplicationController
 
   def change_assigned_to
     @issue.init_journal(User.current)
-    @issue.assigned_to = params[:value].blank? ? nil : User.find(params[:value].to_i)
+    @issue.assigned_to = params[:value].blank? ? nil : User.find_by(:id => params[:value].to_i)
     @issue.save!
     respond_to do |format|
       format.js { render_task(@project, @issue, params) }
@@ -206,15 +206,11 @@ class ScrumController < ApplicationController
       @continue = !(params[:create_and_continue].nil?)
       @top = !(params[:top].nil?)
       @pbi = Issue.new
-      if params[:issue][:project_id]
-        @pbi.project_id = params[:issue][:project_id]
-      else
-        @pbi.project = @project
-      end
+      @pbi.project = @project
       @pbi.author = User.current
       @pbi.tracker_id = params[:issue][:tracker_id]
       @pbi.set_on_top if @top
-      @pbi.sprint = @sprint
+      assign_sprint!(@pbi, @sprint)
       update_attributes(@pbi, params)
       @pbi.save!
     rescue StandardError => @exception
@@ -248,6 +244,7 @@ class ScrumController < ApplicationController
   end
 
   def update_pbi
+    return render_403 unless @pbi.editable?(User.current)
     begin
       @pbi.init_journal(User.current, params[:issue][:notes])
       update_attributes(@pbi, params)
@@ -371,14 +368,10 @@ class ScrumController < ApplicationController
     begin
       @continue = !(params[:create_and_continue].nil?)
       @task = Issue.new
-      if params[:issue][:project_id]
-        @task.project_id = params[:issue][:project_id]
-      else
-        @task.project = @pbi.project
-      end
+      @task.project = @pbi.project
       @task.parent_issue_id = @pbi.id
       @task.author = User.current
-      @task.sprint = @sprint
+      assign_sprint!(@task, @sprint)
       @task.tracker_id = params[:issue][:tracker_id]
       update_attributes(@task, params)
       @task.save!
@@ -415,6 +408,7 @@ class ScrumController < ApplicationController
   end
 
   def update_task
+    return render_403 unless @issue.editable?(User.current)
     begin
       @issue.init_journal(User.current, params[:issue][:notes])
       @old_status = @issue.status
@@ -563,21 +557,30 @@ private
     authorize_action_on_current_project(:edit_issues)
   end
 
+  # Redmine decides which of these the current user may change, so a caller
+  # cannot move an issue into a project it has no rights on by posting
+  # issue[project_id]. The status workflow rule is checked after assignment.
   def update_attributes(issue, params)
-    issue.status_id = params[:issue][:status_id] unless params[:issue][:status_id].nil?
+    issue.safe_attributes = normalised_issue_attributes(params[:issue])
     raise 'New status is not allowed' unless issue.new_statuses_allowed_to.include?(issue.status)
-    issue.project_id = params[:issue][:project_id] unless params[:issue][:project_id].nil?
-    issue.assigned_to_id = params[:issue][:assigned_to_id] unless params[:issue][:assigned_to_id].nil?
-    issue.subject = params[:issue][:subject] unless params[:issue][:subject].nil?
-    issue.priority_id = params[:issue][:priority_id] unless params[:issue][:priority_id].nil?
-    issue.estimated_hours = params[:issue][:estimated_hours].gsub(',', '.') if issue.safe_attribute?(:estimated_hours) and (!(params[:issue][:estimated_hours].nil?))
-    issue.done_ratio = params[:issue][:done_ratio] unless params[:issue][:done_ratio].nil?
-    issue.description = params[:issue][:description] unless params[:issue][:description].nil?
-    issue.category_id = params[:issue][:category_id] if issue.safe_attribute?(:category_id) and (!(params[:issue][:category_id].nil?))
-    issue.fixed_version_id = params[:issue][:fixed_version_id] if issue.safe_attribute?(:fixed_version_id) and (!(params[:issue][:fixed_version_id].nil?))
-    issue.start_date = params[:issue][:start_date] if issue.safe_attribute?(:start_date) and (!(params[:issue][:start_date].nil?))
-    issue.due_date = params[:issue][:due_date] if issue.safe_attribute?(:due_date) and (!(params[:issue][:due_date].nil?))
-    issue.custom_field_values = params[:issue][:custom_field_values] unless params[:issue][:custom_field_values].nil?
+  end
+
+  def normalised_issue_attributes(values)
+    attributes = {}
+    (values || {}).each_pair { |key, value| attributes[key.to_s] = value }
+    hours = attributes['estimated_hours']
+    attributes['estimated_hours'] = hours.gsub(',', '.') if hours.is_a?(String)
+    attributes
+  end
+
+  # The sprint is written directly rather than through safe_attributes, so the
+  # permission it would have checked is checked here: a user may only put an
+  # issue into a sprint of a project where it can add issues.
+  def assign_sprint!(issue, sprint)
+    if sprint.nil? or !User.current.allowed_to?(:add_issues, sprint.project)
+      raise 'Not allowed to add issues to that sprint'
+    end
+    issue.sprint = sprint
   end
 
   def move_issue_to_sprint(issue, sprint)

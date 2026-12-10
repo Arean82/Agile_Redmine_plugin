@@ -104,6 +104,21 @@ so a DNS answer that changes after validation cannot redirect the request.
 Treat the webhook URL as a secret: it can contain a Slack or Teams token, and it
 is visible to anyone with plugin-administration rights.
 
+### Report delivery
+
+Scheduled reports are managed by administrators only. Two rules keep project
+data inside the project:
+
+- A **selected user** receives a report only for projects they are a member of.
+  Users chosen for a project-scoped schedule who are not members are dropped at
+  delivery time, and the schedules page states how many were skipped.
+- A schedule can only target a project that has the **Scrum module enabled**;
+  any other project is rejected by validation.
+
+A user's own opt-out, made from **My account → Scrum reports**, removes them from
+every audience, including typed email addresses, so an administrator cannot
+override it.
+
 ### Time entries
 
 Effort logged from the board is recorded against the signed-in user unless the

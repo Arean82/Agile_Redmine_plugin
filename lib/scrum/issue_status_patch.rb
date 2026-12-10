@@ -9,12 +9,26 @@ module Scrum
     def self.included(base)
       base.class_eval do
 
+        # A board with no configured status list used to render zero columns,
+        # because the shipped defaults are empty. When nothing is configured the
+        # open statuses are used instead, so a fresh install has a usable board
+        # without touching the settings page first.
         def self.task_statuses
-          IssueStatus.where(:id => Scrum::Setting.task_status_ids).order("position ASC")
+          configured_statuses(Scrum::Setting.task_status_ids) ||
+            IssueStatus.where(:is_closed => false).order("position ASC")
         end
 
         def self.pbi_statuses
-          IssueStatus.where(:id => Scrum::Setting.pbi_status_ids).order("position ASC")
+          configured_statuses(Scrum::Setting.pbi_status_ids) ||
+            IssueStatus.where(:is_closed => false).order("position ASC")
+        end
+
+        def self.configured_statuses(ids)
+          ids.any? ? IssueStatus.where(:id => ids).order("position ASC") : nil
+        end
+
+        def self.status_list_configured?
+          Scrum::Setting.task_status_ids.any? and Scrum::Setting.pbi_status_ids.any?
         end
 
         def self.closed_status_ids
