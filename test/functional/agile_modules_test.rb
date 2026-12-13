@@ -11,6 +11,8 @@ class AgileModulesTest < Redmine::ControllerTest
   def setup
     @request.session[:user_id] = 1
     @project = Project.find(1)
+    @project.enable_module!(:wbs)
+    @project.reload
   end
 
   def test_wbs_works_without_scrum_module

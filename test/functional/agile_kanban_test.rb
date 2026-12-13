@@ -11,6 +11,8 @@ class AgileKanbanTest < Redmine::ControllerTest
   def setup
     @request.session[:user_id] = 1
     @project = Project.find(1)
+    @project.enable_module!(:kanban)
+    @project.reload
   end
 
   def test_kanban_works_without_scrum_module
