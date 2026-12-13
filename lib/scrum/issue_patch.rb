@@ -401,6 +401,30 @@ module Scrum
           !custom_value.nil? && custom_value.value.to_s == '1'
         end
 
+        # Class of service read from the configured custom field. The value is
+        # normalised so "Fixed Date", "fixed date" and "fixed_date" agree; an
+        # installation without the field means every issue is standard.
+        def scrum_class_of_service
+          field_id = Scrum::Setting.class_of_service_custom_field_id
+          return 'standard' if field_id.nil?
+
+          custom_value = custom_value_for(field_id)
+          raw = custom_value ? custom_value.value.to_s.strip.downcase : ''
+          return 'standard' if raw.empty?
+
+          raw.tr(' ', '_')
+        end
+
+        def scrum_expedite?
+          scrum_class_of_service == 'expedite'
+        end
+
+        # Expedite items are exempt from WIP limits by policy: they are pulled
+        # through the system ahead of everything else.
+        def scrum_counts_towards_wip?
+          !scrum_expedite?
+        end
+
         def blocked_days
           return 0 unless scrum_blocked_value?
           cf_id = Scrum::Setting.blocked_custom_field_id.to_s

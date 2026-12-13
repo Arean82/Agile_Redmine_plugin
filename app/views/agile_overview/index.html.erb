@@ -7,6 +7,7 @@
     <% links = [] %>
     <% links << link_to(l(:label_global_board), scrum_global_board_path) if @global_board %>
     <% links << link_to(l(:label_agile_portfolio), agile_portfolio_path) if @global_agile %>
+    <% links << link_to(l(:label_program_board), agile_program_path) if @global_agile %>
     <%= safe_join(links, ' · ') %>
   </div>
 <% end %>

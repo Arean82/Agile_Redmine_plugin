@@ -10,10 +10,14 @@
        data-pbi-id="<%= task.parent_id %>"
        data-due-date="<%= task.due_date ? task.due_date.strftime('%Y-%m-%d') : '' %>"
        tabindex="0" role="group"
+       data-class-of-service="<%= h(task.scrum_class_of_service) %>"
        aria-label="<%= "#{task.tracker.name}: #{task.subject}" %>">
   <tr>
     <td class="content" colspan="3">
       <div class="content">
+        <%- if task.scrum_expedite? -%>
+          <span class="scrum-cos-badge"><%= l(:label_cos_expedite) %></span>
+        <%- end -%>
         <%- if User.current.allowed_to?(:edit_sprint_board, project) and
                User.current.allowed_to?(:edit_issues, project) and
                task.editable? and !read_only -%>

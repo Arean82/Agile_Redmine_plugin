@@ -120,6 +120,13 @@ class ProductBacklogController < ApplicationController
 
   def check_dependencies
     @pbis_dependencies = @product_backlog.get_dependencies
+    graph_issues = @product_backlog.pbis.visible.includes(:relations_from).to_a
+    @dependency_graph = Scrum::DependencyGraph.layout(
+      graph_issues,
+      IssueRelation.where(:issue_from_id => graph_issues.map(&:id),
+                          :issue_to_id => graph_issues.map(&:id),
+                          :relation_type => Scrum::DependencyGraph::RELATION_TYPES).to_a
+    )
     respond_to do |format|
       format.js
       format.api {
@@ -131,7 +138,9 @@ class ProductBacklogController < ApplicationController
               :pbi_subject => entry[:pbi].subject,
               :depends_on => entry[:dependencies].map { |dependency| { :id => dependency.id, :subject => dependency.subject } }
             }
-          end
+          end,
+          :graph => { :nodes => @dependency_graph[:nodes], :edges => @dependency_graph[:edges],
+                      :width => @dependency_graph[:width], :height => @dependency_graph[:height] }
         }
       }
     end

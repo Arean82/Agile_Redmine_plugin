@@ -59,6 +59,40 @@ class OpenapiTest < ActiveSupport::TestCase
     assert_equal [], rejected.sort, 'Documented operations that would reject an API key'
   end
 
+  # Every action registered with accept_api_auth must appear in the document, so
+  # an endpoint can never exist without being advertised.
+  CONTROLLERS = {
+    'sprints' => SprintsController,
+    'scrum' => ScrumController,
+    'product_backlog' => ProductBacklogController,
+    'agile_wbs' => AgileWbsController,
+    'agile_gantt' => AgileGanttController,
+    'agile_kanban' => AgileKanbanController,
+    'agile_kanban_boards' => AgileKanbanBoardsController,
+    'agile_overview' => AgileOverviewController,
+    'agile_portfolio' => AgilePortfolioController,
+    'agile_program' => AgileProgramController,
+    'scrum_board_queries' => ScrumBoardQueriesController
+  }.freeze
+
+  def documented_actions
+    operations.filter_map do |verb, template|
+      route = route_for(template, verb)
+      "#{route[:controller]}##{route[:action]}"
+    rescue ActionController::RoutingError
+      nil
+    end.uniq
+  end
+
+  def test_every_action_registered_for_api_auth_is_documented
+    documented = documented_actions
+    missing = CONTROLLERS.flat_map do |name, klass|
+      klass.accept_api_auth.map { |action| "#{name}##{action}" }
+    end.reject { |key| documented.include?(key) }
+
+    assert_equal [], missing.sort, 'API actions missing from openapi/scrum.yml'
+  end
+
   def test_documents_the_actions_registered_for_api_auth
     documented = operations.map { |verb, path| [verb, path].join(' ') }.join("\n")
     assert_includes documented, '/sprints/{id}'

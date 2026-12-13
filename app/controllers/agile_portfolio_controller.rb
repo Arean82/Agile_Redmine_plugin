@@ -7,7 +7,7 @@ class AgilePortfolioController < ApplicationController
   def index
     return render_403 unless Scrum::Setting.enable_global_agile
 
-    @projects = Project.visible.sorted.to_a
+    @projects = ScrumPortfolioOrder.sort_projects(Project.visible.to_a)
     @columns = {
       Project::STATUS_ACTIVE => { :label => l(:project_status_active), :projects => [] },
       Project::STATUS_CLOSED => { :label => l(:project_status_closed), :projects => [] },
@@ -50,7 +50,10 @@ class AgilePortfolioController < ApplicationController
     new_status = params[:status].to_i
     if [Project::STATUS_ACTIVE, Project::STATUS_CLOSED, Project::STATUS_ARCHIVED].include?(new_status)
       project.update_column(:status, new_status)
-      render :json => { :ok => true }
+      # Optional manual ordering inside the column, so a drag also remembers the
+      # position a card was dropped at.
+      ScrumPortfolioOrder.record!(project, params[:position]) if params[:position].present?
+      render :json => { :ok => true, :position => ScrumPortfolioOrder.find_by(:project_id => project.id)&.position }
     else
       render :json => { :ok => false }, :status => :unprocessable_entity
     end

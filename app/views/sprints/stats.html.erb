@@ -220,6 +220,43 @@
   <%- end -%>
 </div>
 
+<h3 align="center"><%= l(:label_throughput_heading) %></h3>
+<div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
+  <%- if @throughput_by_day.empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <%= scrum_line_chart([{:name => l(:label_pbi_plural), :color => '#0ea5e9',
+                           :values => @throughput_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:count]] }}]) %>
+  <%- end -%>
+</div>
+
+<h3 align="center"><%= l(:label_control_chart_heading) %></h3>
+<div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
+  <%- if @cycle_time_series[:items].empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <%= scrum_line_chart([{:name => l(:label_avg_cycle_time),
+                           :color => '#8b5cf6',
+                           :values => @cycle_time_series[:items].map { |i| [i[:closed_on].strftime('%d/%m'), i[:cycle_days]] }},
+                          {:name => l(:label_average_cycle),
+                           :color => '#f59e0b',
+                           :values => @cycle_time_series[:items].map { |i| [i[:closed_on].strftime('%d/%m'), @cycle_time_series[:mean]] }}]) %>
+    <div class="scrum-chart-legend">
+      <span><i style="background:#8b5cf6"></i><%= l(:label_avg_cycle_time) %></span>
+      <span><i style="background:#f59e0b"></i><%= l(:label_average_cycle) %>: <%= @cycle_time_series[:mean] %></span>
+    </div>
+  <%- end -%>
+</div>
+
+<h3 align="center"><%= l(:label_flow_efficiency) %></h3>
+<div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
+  <span class="scrum-metric-pill">
+    <strong><%= @flow_efficiency[:ratio] %>%</strong>
+    <%= l(:label_avg_cycle_time) %>: <%= l(:label_days, :count => @flow_efficiency[:cycle_days]) %> |
+    <%= l(:label_avg_lead_time) %>: <%= l(:label_days, :count => @flow_efficiency[:lead_days]) %>
+  </span>
+</div>
+
 <h3 align="center"><%= l(:label_cfd_heading) %></h3>
 <div class="box" style="max-width: 900px; margin: 16px auto; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0;">
   <%- cfd_statuses = IssueStatus.where(:id => @status_counts_by_day[:status_ids]).index_by(&:id) -%>

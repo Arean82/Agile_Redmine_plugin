@@ -1,0 +1,147 @@
+<% html_title(@board.name) %>
+
+<h2><%= h(@project.name) %> &mdash; <%= h(@board.name) %></h2>
+
+<div class="contextual">
+  <%= link_to l(:label_kanban_boards), project_kanban_boards_path(@project), :class => 'icon icon-list' %>
+  <%= link_to l(:label_agile_kanban), project_agile_kanban_path(@project), :class => 'icon icon-kanban' %>
+</div>
+
+<%- can_edit = User.current.allowed_to?(:edit_kanban, @project) -%>
+<%- move_url = project_agile_kanban_move_path(@project) -%>
+
+<div class="ak-board" data-move-url="<%= move_url %>">
+  <%- @columns.each do |column| -%>
+    <%- status = @statuses[column.status_id] || column.status -%>
+    <%- issues = @issues_by_status[column.status_id] || [] -%>
+    <%- limit = column.wip_limit_or_default.to_i -%>
+    <%- counted = issues.count(&:scrum_counts_towards_wip?) -%>
+    <%- exceeded = limit.positive? && counted > limit -%>
+    <div class="ak-col agile-kanban-col" data-status-id="<%= column.status_id %>"
+         data-wip-limit="<%= limit %>" id="kb_col_<%= column.status_id %>">
+      <div class="ak-col-head">
+        <div>
+          <strong><%= h(status&.name) %></strong>
+          <span class="ak-count <%= exceeded ? 'over-wip' : '' %>"
+                data-wip-count="<%= counted %>"><%= scrum_wip_badge(counted, limit) %></span>
+        </div>
+        <%- policy = column.policy_or_default -%>
+        <%- if policy -%>
+          <div class="scrum-column-policy" title="<%= h(policy) %>"><%= h(policy) %></div>
+        <%- end -%>
+        <%- if can_edit -%>
+          <div class="ak-col-edit">
+            <%= form_tag(project_kanban_board_column_path(@project, @board, 'COLUMN'),
+                         :method => :patch, :class => 'kb-column-form') do %>
+              <%= number_field_tag 'wip_limit', column.wip_limit, :min => 1, :size => 3,
+                                   :placeholder => l(:label_setting_wip_limit) %>
+              <%= text_field_tag 'policy', column.policy, :size => 18,
+                                 :placeholder => l(:label_setting_column_policies) %>
+              <%= submit_tag l(:button_save) %>
+            <% end %>
+          </div>
+        <%- end -%>
+      </div>
+      <div class="ak-col-body">
+        <%- issues.each do |issue| -%>
+          <div class="ak-card agile-kanban-card"
+               draggable="<%= can_edit %>"
+               data-issue-id="<%= issue.id %>"
+               data-assignee-id="<%= issue.assigned_to_id %>"
+               data-assignee="<%= h(issue.assigned_to&.name || '') %>"
+               data-priority="<%= h(issue.priority&.name || '') %>"
+               data-class-of-service="<%= h(issue.scrum_class_of_service) %>">
+            <div class="ak-card-top">
+              <span class="ak-tracker"><%= h(issue.tracker&.name&.upcase) %></span>
+              <%- if issue.scrum_expedite? -%>
+                <span class="scrum-cos-badge"><%= l(:label_cos_expedite) %></span>
+              <%- end -%>
+              <%= link_to "##{issue.id}", issue_path(issue), :class => 'ak-id' %>
+            </div>
+            <div class="ak-card-subject"><%= h(issue.subject) %></div>
+          </div>
+        <%- end -%>
+      </div>
+    </div>
+  <%- end -%>
+</div>
+
+<p id="scrum-announcer" class="scrum-sr-only" aria-live="polite" role="status"></p>
+
+<script>
+(function() {
+  var board = document.querySelector('.ak-board[data-move-url]');
+  if (!board) { return; }
+  var moveUrl = board.getAttribute('data-move-url');
+  var token = document.querySelector('meta[name="csrf-token"]');
+  var csrf = token ? token.content : '';
+  var dragged = null;
+  var announcer = document.getElementById('scrum-announcer');
+
+  function announce(message) { if (announcer) { announcer.textContent = message; } }
+
+  function refreshColumn(column) {
+    if (!column) { return; }
+    var badge = column.querySelector('.ak-count');
+    var body = column.querySelector('.ak-col-body');
+    if (!badge || !body) { return; }
+    var limit = parseInt(column.getAttribute('data-wip-limit'), 10) || 0;
+    var counted = Array.prototype.filter.call(body.querySelectorAll('.ak-card'), function(card) {
+      return card.getAttribute('data-class-of-service') !== 'expedite';
+    }).length;
+    badge.textContent = limit > 0 ? (counted > limit ? counted + ' (Max ' + limit + '!)' : counted + ' / ' + limit) : String(counted);
+    badge.classList.toggle('over-wip', limit > 0 && counted > limit);
+  }
+
+  function columnForStatus(statusId) {
+    return document.getElementById('kb_col_' + statusId);
+  }
+
+  function move(card, column) {
+    var statusId = column.getAttribute('data-status-id');
+    var from = card.closest('.ak-col');
+    var body = new URLSearchParams();
+    body.set('issue_id', card.getAttribute('data-issue-id'));
+    body.set('status_id', statusId);
+    fetch(moveUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': csrf },
+      body: body.toString()
+    }).then(function(response) {
+      if (!response.ok) { throw new Error('move failed'); }
+      column.querySelector('.ak-col-body').appendChild(card);
+      refreshColumn(from);
+      refreshColumn(column);
+      card.focus();
+      announce('Moved');
+    }).catch(function() { announce('Could not move the card'); });
+  }
+
+  board.querySelectorAll('.agile-kanban-col').forEach(function(column) {
+    column.addEventListener('dragover', function(event) {
+      if (!dragged) { return; }
+      event.preventDefault();
+      column.classList.add('scrum-drop-allowed');
+    });
+    column.addEventListener('dragleave', function() { column.classList.remove('scrum-drop-allowed'); });
+    column.addEventListener('drop', function(event) {
+      event.preventDefault();
+      column.classList.remove('scrum-drop-allowed');
+      if (dragged) { move(dragged, column); }
+      dragged = null;
+    });
+  });
+
+  board.querySelectorAll('.ak-card[draggable="true"]').forEach(function(card) {
+    card.addEventListener('dragstart', function() { dragged = card; });
+    card.addEventListener('dragend', function() { dragged = null; });
+  });
+
+  // Point each inline column form at its own column.
+  board.querySelectorAll('form.kb-column-form').forEach(function(form) {
+    var column = form.closest('.agile-kanban-col');
+    if (!column) { return; }
+    form.action = form.action.replace('COLUMN', column.id.replace('kb_col_', ''));
+  });
+})();
+</script>

@@ -10,7 +10,9 @@
         <p class="nodata"><%= l(:label_no_data) %></p>
       <% else %>
         <% col[:projects].each do |proj| %>
-          <div class="box" style="margin-bottom:8px; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:4px;">
+          <div class="box agile-portfolio-card" data-project-id="<%= proj.id %>"
+               data-position="<%= proj.id %>"
+               style="margin-bottom:8px; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:4px;">
             <strong><%= link_to h(proj.name), project_path(proj) %></strong>
             <div style="font-size:11px; color:#64748b; margin-top:4px;">
               <%= l(:label_issue_plural) %>: <%= proj.issues.visible.open.count %>
@@ -30,7 +32,7 @@
   var token = document.querySelector('meta[name="csrf-token"]');
   var csrf = token ? token.content : '';
 
-  document.querySelectorAll('.agile-portfolio-col .box').forEach(function(card) {
+  document.querySelectorAll('.agile-portfolio-col .agile-portfolio-card').forEach(function(card) {
     card.setAttribute('draggable', 'true');
     card.style.cursor = 'grab';
     var link = card.querySelector('a');
@@ -46,10 +48,14 @@
     col.addEventListener('drop', function(e) {
       e.preventDefault();
       if (!draggedProjectId) return;
+      // The position is the number of cards already in the target column, so the
+      // drop point is remembered rather than lost on reload.
+      var position = col.querySelectorAll('.agile-portfolio-card').length;
       fetch('/agile/portfolio/update_status', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-        body: JSON.stringify({ project_id: draggedProjectId, status: col.dataset.status })
+        body: JSON.stringify({ project_id: draggedProjectId, status: col.dataset.status,
+                               position: position })
       }).then(function(r) { return r.json(); }).then(function(d) {
         if (d.ok) { window.location.reload(); } else { window.alert('<%= j(l(:label_generic_error)) %>'); }
       });

@@ -2,6 +2,15 @@
 
 module ScrumHelper
 
+  # Board column badge: the card count, and the limit when one is configured.
+  # Kept server side so the first render matches what the JS recomputes.
+  def scrum_wip_badge(count, limit)
+    limit = limit.to_i
+    return count.to_s unless limit.positive?
+
+    count > limit ? "#{count} #{l(:label_scrum_wip_of)} #{limit}!" : "#{count} / #{limit}"
+  end
+
   include ProjectsHelper
 
   CFD_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#64748b', '#ef4444', '#06b6d4', '#a855f7'].freeze

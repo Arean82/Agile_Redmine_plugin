@@ -1,0 +1,102 @@
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+
+require File.expand_path('../../test_helper', __FILE__)
+
+# Multiple boards per project: listing, creating, opening, and managing the
+# columns that make a board a board.
+class AgileKanbanBoardsTest < Redmine::ControllerTest
+  tests AgileKanbanBoardsController
+
+  fixtures :projects, :users, :roles, :members, :member_roles, :issues,
+           :issue_statuses, :trackers, :enabled_modules, :enumerations
+
+  def setup
+    @request.session[:user_id] = 1
+    @project = Project.find(1)
+    @project.enable_module!(:kanban)
+    @project.reload
+    @board = ScrumBoard.create!(:project => @project, :name => 'Team A')
+  end
+
+  def test_index_lists_the_project_boards
+    get :index, :params => { :project_id => @project.identifier }
+
+    assert_response :success
+    assert_select 'a', :text => 'Team A'
+  end
+
+  def test_show_renders_columns_from_the_board
+    ScrumBoardColumn.create!(:scrum_board => @board, :status_id => 1, :wip_limit => 2,
+                             :policy => 'Finish first')
+
+    get :show, :params => { :project_id => @project.identifier, :id => @board.id }
+
+    assert_response :success
+    assert_select "div#kb_col_1[data-status-id=1][data-wip-limit=2]"
+    assert_select '.scrum-column-policy', :text => 'Finish first'
+  end
+
+  def test_show_falls_back_to_task_statuses_without_columns
+    get :show, :params => { :project_id => @project.identifier, :id => @board.id }
+
+    assert_response :success
+    assert_select 'div.agile-kanban-col', IssueStatus.task_statuses.size
+  end
+
+  def test_create_adds_a_board
+    post :create, :params => { :project_id => @project.identifier, :name => 'Team B' }
+
+    assert_response :success
+    payload = JSON.parse(response.body)
+    assert payload['ok']
+    assert_not_nil ScrumBoard.find_by(:project_id => @project.id, :name => 'Team B')
+  end
+
+  def test_create_rejects_a_duplicate_name
+    post :create, :params => { :project_id => @project.identifier, :name => 'Team A' }
+
+    assert_response :unprocessable_entity
+  end
+
+  def test_column_crud
+    post :create_column, :params => { :project_id => @project.identifier, :id => @board.id,
+                                      :status_id => 1, :wip_limit => 3, :policy => 'Rule' }
+    assert_response :success
+    column_id = JSON.parse(response.body)['column']['id']
+
+    patch :update_column, :params => { :project_id => @project.identifier, :id => @board.id,
+                                       :column_id => column_id, :policy => 'New rule' }
+    assert_response :success
+    assert_equal 'New rule', ScrumBoardColumn.find(column_id).policy
+
+    delete :destroy_column, :params => { :project_id => @project.identifier, :id => @board.id,
+                                         :column_id => column_id }
+    assert_response :success
+    assert_nil ScrumBoardColumn.find_by(:id => column_id)
+  end
+
+  def test_unknown_column_is_not_found
+    patch :update_column, :params => { :project_id => @project.identifier, :id => @board.id,
+                                       :column_id => 999_999, :policy => 'x' }
+
+    assert_response :not_found
+  end
+
+  def test_board_of_another_project_is_not_found
+    other = Project.find(2)
+    other.enable_module!(:kanban)
+    foreign = ScrumBoard.create!(:project => other, :name => 'Theirs')
+
+    get :show, :params => { :project_id => @project.identifier, :id => foreign.id }
+
+    assert_response :not_found
+  end
+
+  def test_api_lists_boards
+    get :index, :params => { :project_id => @project.identifier, :format => 'json' }
+
+    assert_response :success
+    payload = JSON.parse(response.body)
+    assert_equal ['Team A'], (payload['boards'].map { |board| board['name'] })
+  end
+end

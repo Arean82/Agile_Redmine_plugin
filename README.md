@@ -119,8 +119,14 @@ built from journal history, not estimates:
 - **Cumulative flow diagram** built per working day from status transitions.
 - **Velocity** across the last six sprints.
 - **Lead time and cycle time** measured from real timestamps.
-- Cross-project **global board** at `/scrum/board` with named, saved filter
-  presets.
+- **Flow metrics** — throughput per working day, a control chart of per-PBI cycle
+  time with its mean, and flow efficiency (cycle ÷ lead time), all measured from
+  issue timestamps and exposed in the stats JSON.
+- Cross-project **global board** at `/scrum/board`: drag-and-drop status changes
+  with workflow checks, keyboard move, per-status WIP limits and assignee/priority
+  swimlanes, plus **saved views stored on the server** (per user, so they follow
+  the account) with **colour rules** that highlight cards by class of service,
+  priority, tracker or assignee.
 - Project statistics page at `/projects/:project_id/scrum/stats`.
 
 ### Agile modules (WBS, Gantt, Kanban, Portfolio)
@@ -131,14 +137,24 @@ modules, so a project can enable any combination without enabling Sprints.
 - **WBS** — an Epic → PBI → task tree with rolled-up story points, estimated
   hours, pending effort, spent time and completion. Issues can be created under
   a node and dragged to a new parent (or to the top level).
-- **Agile Gantt** — dated bars, EVM (`PV`, `EV`, `AC`, `CPI`, `SPI`), sprint
-  overlays when Scrum is also enabled, baselines with snapshot comparison, and
-  a one-day reschedule action.
+  Filter it by Sprint and Tracker, collapse or expand subtrees, and
+  re-parent by dragging; the filters keep every descendant of a matching root.
+- **Agile Gantt** — dated bars on a working-day calendar (weekends plus configured
+  holidays), **critical path** over the issue dependency graph, EVM (`PV`, `EV`,
+  `AC`, `CPI`, `SPI`), sprint overlays when Scrum is also enabled, baselines with
+  snapshot comparison, and rescheduling that **pushes dependent issues** so a
+  successor never starts before its predecessor finishes.
 - **Kanban** — a standalone status board with drag and drop, WIP counters,
   search, *My issues*, swimlanes by assignee or priority, and a new-issue
-  shortcut.
+  shortcut. A project can also run **several named boards**
+  (`/projects/:project_id/kanban_boards`), each with its own columns, per-column
+  WIP limits and policy text.
 - **Portfolio** — a project-status board for programme-level visibility, with
-  drag and drop for administrators. Enabled by the global Agile settings.
+  drag and drop for administrators; the drop position is stored
+  (`scrum_portfolio_orders`) so the board keeps the order you arranged. Enabled by
+  the global Agile settings.
+- **Program board** — `/agile/program` lays epics against the open sprints and
+  shows each epic's progress per sprint, for planning above a single sprint.
 - **One Agile menu** — a single configurable entry opens an Agile hub that lists
   every global board and every project's Scrum, WBS, Gantt and Kanban links.
 
@@ -228,8 +244,11 @@ bundle exec rake redmine:plugins:migrate NAME=scrum VERSION=0 RAILS_ENV=producti
 ## Configuration
 
 Settings live under **Administration → Plugins → Scrum → Configure**, split into
-three tabs. 61 defaults are declared in `init.rb`; every value below is read
-through `Scrum::Setting`.
+four tabs: **General & Spillover**, **Sprint Board & Trackers**, **Charts & PBI
+Display** and **Agile (global)**. The first three apply to every project that
+enables the Scrum module; the last one holds the global Agile configuration,
+which is not project scoped. 64 defaults are declared in `init.rb`; every value
+below is read through `Scrum::Setting`.
 
 ### General & Spillover
 
@@ -248,6 +267,19 @@ through `Scrum::Setting`.
 | `default_sprint_name` | `Sprint 1` | Name pre-filled in the new-sprint form |
 | `default_sprint_days` | `10` | Default sprint length in days |
 | `default_sprint_shared` | on | New sprints shared by default |
+
+### Agile (global)
+
+Global, not project scoped: these settings control the single Agile entry and the
+global boards it reaches.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `enable_global_agile` | off | Master switch. Off means no Agile entry in any menu and the Agile Portfolio returns 403 |
+| `enable_global_board` | off | Show the global board link inside the Agile hub (`/agile`) |
+| `agile_menu_location` | `top_menu` | Where the single Agile entry is shown: `top_menu`, `account_menu`, `admin_menu` (administrators only) or `none` |
+| `agile_menu_caption` | empty | Custom caption for the Agile entry; empty uses the translation |
+| `agile_menu_icon` | on | Show the plugin's Agile icon next to the entry |
 
 ### Sprint Board & Trackers
 
@@ -270,10 +302,10 @@ through `Scrum::Setting`.
 | `wip_limit` | `6` | Default WIP limit used when a status has no override |
 | `wip_limits` | empty | Per-status WIP limits, keyed by status id |
 | `blocker_escalation_days` | `3` | Blocked days before an escalation alert; `0` disables it |
+| `column_policies` | empty | Policy text shown on each board column header, keyed by status id |
+| `class_of_service_custom_field_id` | none | List custom field read as the class of service; `expedite` gets its own lane and skips WIP limits |
+| `gantt_holiday_dates` | empty | Dates the Gantt skips on top of Redmine's non-working weekdays, as `YYYY-MM-DD` entries |
 | `blocker_escalation_email` | off | Also email project members on escalation |
-| `agile_menu_location` | `top_menu` | Where the single Agile entry is shown: top, account, administration or hidden |
-| `agile_menu_caption` | empty | Custom caption for the Agile entry; empty uses the translation |
-| `agile_menu_icon` | on | Show the plugin's Agile icon next to the entry |
 | per-tracker fields | — | Which core and custom fields appear on cards |
 
 Leaving `task_status_ids` or `pbi_status_ids` empty is a supported state: the
@@ -409,10 +441,28 @@ Enable **Administration → Settings → API → Enable REST web service**. Auth
 with `X-Redmine-API-Key: <key>` or HTTP Basic. Requests are authorized against
 the same permissions as the web interface.
 
-58 operations are exposed across sprints, PBIs and tasks, the product backlog,
-analytics, retrospectives, WBS, Gantt, Kanban, Portfolio and Poker. Every
-operation documented in `openapi/scrum.yml` accepts an API key — a test enforces
-it, so the document cannot advertise an endpoint a client cannot call.
+67 operations are exposed across sprints, PBIs and tasks, the product backlog,
+analytics, retrospectives, WBS, Gantt, Kanban (including multi-board), the Agile
+hub, program board, Portfolio, Poker and saved board views. Every operation
+documented in `openapi/scrum.yml` accepts an API key — a test enforces it, so the
+document cannot advertise an endpoint a client cannot call.
+
+### Agile boards and views
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/agile.json` | Agile hub: global boards and projects with Agile modules |
+| `GET` | `/agile/portfolio.json` | Portfolio grouped by project status |
+| `POST` | `/agile/portfolio/update_status.json` | Move a project between portfolio columns (admin, global Agile on) |
+| `GET` | `/agile/program.json` | Program board: epics with per-sprint progress |
+| `GET` | `/projects/:project_id/kanban_boards.json` | List the project's Kanban boards |
+| `GET` | `/projects/:project_id/kanban_boards/:id.json` | One board with columns, WIP limits and policies |
+| `GET` | `/scrum_board_queries.json` | The current user's saved board views |
+| `POST` | `/scrum_board_queries.json` | Create a saved view (`name`, `filters`, `color_rules`) |
+| `PUT` | `/scrum_board_queries/:id.json` | Replace a saved view's filters or colour rules |
+| `DELETE` | `/scrum_board_queries/:id.json` | Delete a saved view |
+| `POST` | `/projects/:project_id/agile_gantt/reschedule_preview.json` | Dry-run a Gantt reschedule |
+| `POST` | `/projects/:project_id/agile_gantt/undo_reschedule.json` | Undo the last Gantt reschedule |
 
 ### Sprints
 
@@ -594,8 +644,17 @@ code predates modern style rules, so correctness cops are enforced and taste is 
 
 All three jobs run in CI on every push and pull request — see
 [.github/workflows/ci.yml](.github/workflows/ci.yml). The Ruby job runs against
-Redmine 6.0 and 7.0; the JavaScript job runs `node --test`; the lint job runs the
-rake task above.
+Redmine 6.0 and 7.0 across SQLite, MySQL and PostgreSQL, applies the plugin
+migrations, then runs every file under `test/unit`, `test/functional` and
+`test/integration` (59 files); the JavaScript job runs `node --test` over the 6
+files in `test/javascript`; the lint job runs the rake task above plus Rubocop.
+
+Two contract tests are worth knowing about because they fail on drift rather than
+on a broken page: `test/unit/openapi_test.rb` fails if a documented operation does
+not accept an API key **or** if an action registered with `accept_api_auth` is
+missing from `openapi/scrum.yml`, and `test/unit/scrum_settings_tabs_test.rb`
+fails if a settings fieldset loses its tab assignment or the Agile tab label is
+missing from a locale.
 
 When a plugin migration is added, the test database records a new schema version
 and Rails rebuilds it on the next test run. That rebuild needs the `pgroonga`

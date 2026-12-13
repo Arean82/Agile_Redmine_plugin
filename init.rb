@@ -99,12 +99,21 @@ Redmine::Plugin.register :scrum do
 
   project_module    :agile_gantt do
     permission      :view_agile_gantt, {:agile_gantt => [:index, :data]}, :read => true
-    permission      :edit_agile_gantt, {:agile_gantt => [:reschedule, :create_baseline, :destroy_baseline]}, :require => :member
+    permission      :edit_agile_gantt,
+                    {:agile_gantt => [:reschedule, :reschedule_preview, :undo_reschedule,
+                                      :create_baseline, :destroy_baseline]},
+                    :require => :member
   end
 
   project_module    :kanban do
-    permission      :view_kanban, {:agile_kanban => [:index]}, :read => true
-    permission      :edit_kanban, {:agile_kanban => [:move]}, :require => :member
+    permission      :view_kanban,
+                    {:agile_kanban => [:index],
+                     :agile_kanban_boards => [:index, :show]}, :read => true
+    permission      :edit_kanban,
+                    {:agile_kanban => [:move],
+                     :agile_kanban_boards => [:create, :update, :destroy,
+                                              :create_column, :update_column, :destroy_column]},
+                    :require => :member
   end
 
   menu              :account_menu, :scrum_reports, {:controller => :scrum_reports, :action => :show},
@@ -156,6 +165,9 @@ Redmine::Plugin.register :scrum do
                     :caption => :label_agile_kanban, :after => :agile_gantt, :param => :project_id
 
   settings          :default => {:create_journal_on_pbi_position_change => '0',
+                                 :class_of_service_custom_field_id => nil,
+                                 :column_policies => {},
+                                 :gantt_holiday_dates => [],
                                  :doer_color => 'post-it-color-5',
                                  :pbi_status_ids => [],
                                  :pbi_tracker_ids => [],

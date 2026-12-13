@@ -4,14 +4,15 @@
 </div>
 <div class="tabs" id="scrum-settings-tabs" style="margin-bottom: 14px;">
   <ul>
-    <li><a href="#tab-general" class="selected"><%= l(:label_setting_tab_general_spillover) %></a></li>
-    <li><a href="#tab-board"><%= l(:label_setting_tab_board_trackers) %></a></li>
-    <li><a href="#tab-charts"><%= l(:label_setting_tab_charts_pbi) %></a></li>
+    <li><a href="#tab-general" class="selected" data-scrum-tab="general"><%= l(:label_setting_tab_general_spillover) %></a></li>
+    <li><a href="#tab-board" data-scrum-tab="board"><%= l(:label_setting_tab_board_trackers) %></a></li>
+    <li><a href="#tab-charts" data-scrum-tab="charts"><%= l(:label_setting_tab_charts_pbi) %></a></li>
+    <li><a href="#tab-agile-global" data-scrum-tab="agile"><%= l(:label_setting_tab_agile_global) %></a></li>
   </ul>
 </div>
 
 
-<fieldset>
+<fieldset data-scrum-tab="general">
   <legend><%= l(:label_settings) %></legend>
   <p>
     <label><%= l(:label_setting_render_plugin_tips) %>:</label>
@@ -84,6 +85,15 @@
     <em><%= l(:text_scheduler_interval_help) %></em>
   </p>
   <p>
+    <label for="settings_class_of_service_custom_field_id"><%= l(:label_setting_class_of_service_field) %></label>
+    <%- service_fields = IssueCustomField.where(:field_format => 'list', :is_for_all => true).sorted.to_a
+        service_options = service_fields.map { |cf| [cf.name, cf.id] } -%>
+    <%= select_tag 'settings[class_of_service_custom_field_id]',
+                   options_for_select([[l(:label_none), '']] + service_options,
+                                      Scrum::Setting.class_of_service_custom_field_id) %>
+    <em><%= l(:text_class_of_service_help) %></em>
+  </p>
+  <p>
     <label><%= l(:label_setting_wip_limit) %>:</label>
     <%= number_field_tag('settings[wip_limit]', Scrum::Setting.wip_limit, :min => 1, :max => 100) %>
     <em><%= l(:text_wip_limit_global_help) %></em>
@@ -91,16 +101,26 @@
   <fieldset class="box">
     <legend><%= l(:label_setting_wip_limits_per_status) %></legend>
     <em><%= l(:text_wip_limits_per_status_help) %></em>
+    <p>
+      <label for="settings_gantt_holiday_dates"><%= l(:label_setting_gantt_holidays) %></label>
+      <%= text_field_tag 'settings[gantt_holiday_dates]',
+                         Array(Scrum::Setting.gantt_holiday_dates).join(', '),
+                         :size => 60, :id => 'settings_gantt_holiday_dates' %>
+      <em><%= l(:text_gantt_holidays_help) %></em>
+    </p>
     <table class="list">
       <thead>
         <tr>
           <th><%= l(:field_status) %></th>
           <th><%= l(:label_setting_wip_limit) %></th>
+          <th><%= l(:label_setting_column_policies) %></th>
         </tr>
       </thead>
       <tbody>
         <%- wip_limits = Scrum::Setting.setting_or_default(:wip_limits)
             wip_limits = {} unless wip_limits.is_a?(Hash)
+            column_policies = Scrum::Setting.setting_or_default(:column_policies)
+            column_policies = {} unless column_policies.is_a?(Hash)
             IssueStatus.sorted.each do |status| -%>
           <tr>
             <td><%= h(status.name) %></td>
@@ -109,10 +129,17 @@
                                    wip_limits[status.id.to_s] || wip_limits[status.id.to_i],
                                    :min => 1, :max => 100, :placeholder => Scrum::Setting.wip_limit) %>
             </td>
+            <td>
+              <%= text_field_tag("settings[column_policies][#{status.id}]",
+                                 column_policies[status.id.to_s] || column_policies[status.id.to_i],
+                                 :size => 40,
+                                 :placeholder => l(:text_column_policy_placeholder)) %>
+            </td>
           </tr>
         <%- end -%>
       </tbody>
     </table>
+    <em><%= l(:text_column_policies_help) %></em>
   </fieldset>
   <p>
     <label><%= l(:label_setting_story_points_custom_field) %>:</label>
@@ -219,7 +246,7 @@
   </p>
 </fieldset>
 
-<fieldset>
+<fieldset data-scrum-tab="board">
   <legend><%= l(:label_post_it) %></legend>
   <p>
     <label><%= l(:label_setting_postit_size) %>:</label>
@@ -297,7 +324,7 @@
   </p>
 </fieldset>
 
-<fieldset>
+<fieldset data-scrum-tab="board">
   <legend><%= l(:label_sprint_board) %></legend>
   <%- unless IssueStatus.status_list_configured? -%>
     <p><em class="info"><%= l(:text_board_statuses_unset) %></em></p>
@@ -393,7 +420,7 @@
   </p>
 </fieldset>
 
-<fieldset>
+<fieldset data-scrum-tab="charts">
   <legend><%= l(:label_sprint_burndown_chart) %></legend>
   <p>
     <label><%= l(:label_setting_sprint_burndown_day_zero) %>:</label>
@@ -404,7 +431,7 @@
   </p>
 </fieldset>
 
-<fieldset>
+<fieldset data-scrum-tab="charts">
   <legend><%= l(:label_product_backlog) %></legend>
   <p>
     <label><%= l(:label_setting_create_journal_on_pbi_position_change) %>:</label>
@@ -463,7 +490,7 @@
   </p>
 </fieldset>
 
-<fieldset>
+<fieldset data-scrum-tab="charts">
   <legend><%= l(:label_product_backlog_burndown_chart) %></legend>
   <p>
     <label><%= l(:label_setting_product_burndown_sprints) %>:</label>
@@ -481,11 +508,7 @@
   </p>
 </fieldset>
 
-<%= render :partial => 'common/scrum_footer' %>
-
-<%= render :partial => 'scrum_settings', :formats => [:js] %>
-
-<fieldset class="box tabular">
+<fieldset class="box tabular" data-scrum-tab="agile">
   <legend><%= l(:label_agile_global) %></legend>
   <p>
     <%= label_tag 'settings_enable_global_agile', l(:label_enable_global_agile) %>
@@ -520,3 +543,7 @@
     <em><%= l(:text_agile_menu_icon_help) %></em>
   </p>
 </fieldset>
+
+<%= render :partial => 'common/scrum_footer' %>
+
+<%= render :partial => 'scrum_settings', :formats => [:js] %>

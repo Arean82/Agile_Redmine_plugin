@@ -8,6 +8,28 @@
 
 <h2><%= h(@project.name) %> &mdash; <%= l(:label_wbs) %></h2>
 
+<div class="scrum-filters-toolbar" id="wbs-filters">
+  <%= form_tag(project_agile_wbs_path(@project), :method => :get) do %>
+    <label for="wbs-sprint-filter"><%= l(:label_sprint) %></label>
+    <%= select_tag 'sprint_id',
+                   options_for_select([[l(:label_all), '']] +
+                                      @filter_sprints.map { |s| [s.name, s.id] },
+                                      @filter_sprint_id.to_s),
+                   :id => 'wbs-sprint-filter' %>
+    <label for="wbs-tracker-filter"><%= l(:field_tracker) %></label>
+    <%= select_tag 'tracker_id',
+                   options_for_select([[l(:label_all), '']] +
+                                      @filter_trackers.map { |tr| [tr.name, tr.id] },
+                                      @filter_tracker_id.to_s),
+                   :id => 'wbs-tracker-filter' %>
+    <%= submit_tag l(:button_apply) %>
+    <% unless @wbs_roots.empty? %>
+      <a href="#" id="wbs-expand-all" class="icon icon-zoom-in"><%= l(:label_wbs_expand_all) %></a>
+      <a href="#" id="wbs-collapse-all" class="icon icon-zoom-out"><%= l(:label_wbs_collapse_all) %></a>
+    <% end %>
+  <% end %>
+</div>
+
 <% if @wbs_roots.empty? %>
   <p class="nodata"><%= l(:label_no_data) %></p>
 <% else %>
@@ -40,6 +62,69 @@
 <% end %>
 
 <%= render :partial => 'common/wbs_dragdrop', :locals => { :can_edit => can_edit, :reparent_url => reparent_url } %>
+
+<style>
+  .scrum-wbs-toggle { cursor: pointer; display: inline-block; width: 14px; text-align: center; font-weight: bold; user-select: none; }
+  tr.scrum-wbs-row.wbs-collapsed-child { display: none; }
+  #wbs-filters { margin-bottom: 10px; }
+  #wbs-filters label { margin-right: 4px; }
+  #wbs-filters select { margin-right: 12px; }
+</style>
+
+<script>
+(function() {
+  function setChildrenVisibility(parentId, visible) {
+    document.querySelectorAll('tr.scrum-wbs-row[data-parent-id="' + parentId + '"]').forEach(function(row) {
+      if (visible) {
+        row.classList.remove('wbs-collapsed-child');
+        var toggle = row.querySelector('.scrum-wbs-toggle');
+        if (toggle && toggle.dataset.expanded === 'true') {
+          setChildrenVisibility(row.dataset.issueId, true);
+        }
+      } else {
+        row.classList.add('wbs-collapsed-child');
+        setChildrenVisibility(row.dataset.issueId, false);
+      }
+    });
+  }
+
+  document.querySelectorAll('tr.scrum-wbs-row .scrum-wbs-toggle[data-issue-id]').forEach(function(toggle) {
+    toggle.addEventListener('click', function(e) {
+      e.preventDefault();
+      var expanded = toggle.dataset.expanded === 'true';
+      toggle.dataset.expanded = expanded ? 'false' : 'true';
+      toggle.textContent = expanded ? '+' : '-';
+      setChildrenVisibility(toggle.dataset.issueId, !expanded);
+    });
+  });
+
+  var expandAll = document.getElementById('wbs-expand-all');
+  if (expandAll) {
+    expandAll.addEventListener('click', function(e) {
+      e.preventDefault();
+      document.querySelectorAll('tr.scrum-wbs-row').forEach(function(row) { row.classList.remove('wbs-collapsed-child'); });
+      document.querySelectorAll('tr.scrum-wbs-row .scrum-wbs-toggle[data-issue-id]').forEach(function(toggle) {
+        toggle.dataset.expanded = 'true';
+        toggle.textContent = '-';
+      });
+    });
+  }
+
+  var collapseAll = document.getElementById('wbs-collapse-all');
+  if (collapseAll) {
+    collapseAll.addEventListener('click', function(e) {
+      e.preventDefault();
+      document.querySelectorAll('tr.scrum-wbs-row').forEach(function(row) {
+        if (row.dataset.depth !== '0') { row.classList.add('wbs-collapsed-child'); }
+      });
+      document.querySelectorAll('tr.scrum-wbs-row .scrum-wbs-toggle[data-issue-id]').forEach(function(toggle) {
+        toggle.dataset.expanded = 'false';
+        toggle.textContent = '+';
+      });
+    });
+  }
+})();
+</script>
 
 <script>
 (function() {

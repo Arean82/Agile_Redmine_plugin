@@ -3,6 +3,31 @@
 module Scrum
   class Setting
 
+    def self.gantt_holiday_dates
+      value = setting_or_default(:gantt_holiday_dates)
+      return [] if value.nil?
+      return value if value.is_a?(Array)
+
+      value.to_s.split(',').map(&:strip).reject(&:empty?)
+    end
+
+    # Kanban column policy: the agreement printed on a column header. Stored per
+    # status id so it survives renaming the status.
+    def self.column_policy_for(status_id)
+      policies = setting_or_default(:column_policies)
+      return nil unless policies.is_a?(Hash)
+
+      value = (policies[status_id.to_s] || policies[status_id.to_i]).to_s.strip
+      value.presence
+    end
+
+    # Class of service is read from a configurable issue custom field so nothing
+    # is hard-coded and an installation can use its own vocabulary.
+    def self.class_of_service_custom_field_id
+      value = setting_or_default(:class_of_service_custom_field_id).to_i
+      value.positive? ? value : nil
+    end
+
     def self.wip_limit_for(status_id)
       limits = setting_or_default(:wip_limits)
       if limits.is_a?(Hash)

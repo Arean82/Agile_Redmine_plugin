@@ -10,8 +10,30 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - **REST API completed**: 58 documented operations, every one accepting `X-Redmine-API-Key`. The WBS, Gantt, Kanban, Portfolio and Agile-hub controllers are API-capable, Poker is exposed, and new endpoints cover retrospectives, roadmap, epics, sprint statistics, PBI/task updates, backlog moves, bulk pending effort, time entries and release planning. `test/unit/openapi_test.rb` now fails if a documented operation does not accept an API key.
 - **No third-party libraries**: the vendored chart bundles were replaced by plugin-owned SVG charts (`assets/javascripts/charts.js`); burndown, pie and bar charts render from that code, so the plugin bundles no third-party code.
 - **Licence**: the plugin is licensed under the **GNU General Public License v2 or later**, matching Redmine. The text lives in `license.txt`; the README badge, the manual and the OpenAPI metadata agree with it.
+- Tab switching reads `data-scrum-tab` instead of counting fieldsets by position; the old counter was thrown off by the nested fieldset on the first tab, which put the Sprint Board settings under *Charts & PBI Display*.
+- `README.md` and `USER_MANUAL.md` document the four tabs and the global Agile settings as their own section.
+- **Agile Gantt is its own module** (`agile_gantt`), no longer sharing Redmine's core `gantt` module. A migration enables *Agile Gantt* for projects that already had Gantt enabled; new projects enable it explicitly.
+- **WIP limits are configurable per status** in the plugin settings, falling back to the global limit when a status is blank.
+- **Blocker escalation is wired**: `blocker_escalated?` is now used by `Scrum::BlockerEscalator`, which posts a webhook and optionally emails project members once per issue per day (`blocker_escalation_days`, `blocker_escalation_email`).
+- **Gantt baselines are readable**: selecting a baseline overlays its dates, and baselines can be deleted.
+- **WBS re-parenting has a UI**: drag a row onto another row, or onto the top-level strip.
+- **Capacity table on the product backlog**, with a per-member breakdown.
+- **Dependency matrix** added next to the dependency list.
+- WBS rollup logic moved to the shared `Scrum::WbsRollup`; completion is weighted by estimate.
 
 ### Added
+- **Portfolio ordering**: a dropped card also records its position, stored in `scrum_portfolio_orders` (plugin table, no change to Redmine's `projects`), and the board sorts by it with alphabetical fallback (`ScrumPortfolioOrder.record!`, `.sort_projects`). The update endpoint accepts an optional `position`.
+- **Documentation and contract tests**: `openapi/scrum.yml` grew from 58 to 67 operations (multi-board, program board, saved views, Gantt preview/undo), the README counts and testing section match the code again, the settings help is titled for Scrum **and** Agile in all seven locales, and a new test fails when an action registered with `accept_api_auth` is missing from the document.
+- **Gantt preview and undo**: `reschedule_preview` returns the changes a shift would make without writing anything; every applied shift records its previous dates in `scrum_gantt_reschedules` so `undo_reschedule` can restore them (dates only, no issue deletion).
+- **Dependency graph**: `Scrum::DependencyGraph` lays the issues out in layers by longest dependency path and the dependency-check page draws it as SVG with arrows, alongside the existing matrix; the JSON payload carries `graph`. Cycles are laid out without hanging.
+- **Program board** at `/agile/program`: epics across the open sprints with per-sprint `closed/total`, login-only and filtered to visible projects, with JSON.
+- **Multiple Kanban boards per project**: `scrum_boards` and `scrum_board_columns` (migrations + `ScrumBoard` / `ScrumBoardColumn`), `AgileKanbanBoardsController` with board and column CRUD scoped to the project, per-column WIP limit and policy with fallbacks to the plugin-wide settings, a board that falls back to task statuses until columns are defined, drag-and-drop through the existing move endpoint, JSON for `index`/`show`, and tests for the model and every action.
+- **Server-side saved board views with colour rules**: `scrum_board_queries` (migration + `ScrumBoardQuery`) stores a user's filters and colour rules, `ScrumBoardQueriesController` exposes index/create/update/destroy scoped to the record owner (404 for anyone else), and the global board's browser-local presets were replaced by them. Colour rules match class of service, priority, tracker or assignee, with the rule editor and matcher (`scrumColorFor`) tested.
+- **Gantt scheduling**: `Scrum::WorkingCalendar` counts working days (Redmine's non-working weekdays plus the new `gantt_holiday_dates` setting, invalid entries ignored); `Scrum::GanttCriticalPath` runs a forward/backward pass over `precedes` and `blocks` relations and reports slack per issue, refusing to invent a path when the graph has a cycle; `Scrum::GanttRescheduler` pushes successors when an issue is moved so a dependency is never violated. Critical rows are drawn in orange with a legend, and the Gantt JSON exposes `critical_path` and `critical_path_cycle`.
+- **Classes of service and column policies (Kanban canon)**: a configurable list custom field supplies the class of service; `expedite` gets a badge, sorts first on the sprint board and is exempt from WIP limits on the sprint board, Kanban and global board. Per-status column policies print on each column header. New settings `class_of_service_custom_field_id` and `column_policies` (`Sprint#scrum_class_of_service`, `#scrum_expedite?`, `#scrum_counts_towards_wip?`).
+- **Lean flow metrics on the sprint stats page**: throughput per working day, a control chart of per-PBI cycle time with its mean, and flow efficiency (cycle ÷ lead time). `Sprint#throughput_by_day`, `#cycle_time_series` and `#flow_efficiency` are also in the stats JSON.
+- **WBS filters and tree controls**: the standalone WBS page filters by Sprint and Tracker (combinable), keeps the descendants of a matching root, and its collapse/expand markers now work — they were inert spans before. The JSON endpoint reports the active filters.
+- **Global board is a working board**: cards are draggable with workflow checks (allowed columns highlight, blocked columns stripe and refuse), cards move by keyboard (`←`/`→`), every column carries the per-status WIP limit with a red exceeded state, and assignee/priority swimlanes regroup the cards. The page was a read-only roll-up before.
 - **Modular Project Modules (`scrum`, `wbs`, `agile_gantt`, `kanban`)**: each is an independent `project_module`, allowing a project to enable any combination standalone or coupled together.
 - **Work Breakdown Structure (WBS)**: Hierarchical Epic → PBI → Task → Subtask tree with recursive rollups (Story Points, Estimated Hours, Pending Effort, Spent Time, % Done) and inline child creation (`AgileWbsController`, `Scrum::WbsActions`).
 - **Agile Gantt**: Project-level timeline view (`AgileGanttController`) with EVM (`PV`, `EV`, `AC`, `CPI`, `SPI`), `AgileGanttBaseline` snapshots, rescheduling, and Sprint boundary overlays when `scrum` is enabled.
@@ -22,6 +44,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - **Blocker Aging**: `IssuePatch#blocked_days` tracking blocked duration from `JournalDetail` history.
 - **Single Agile hub**: One configurable `Agile` menu entry (top, account, administration or hidden, with caption and native icon) opens an Agile hub listing the global board, portfolio and every project's Scrum/WBS/Gantt/Kanban pages.
 - **Global Agile Settings**: Added the `Agile` settings section (`enable_global_agile`, `enable_global_board`, off by default) that controls the single configurable Agile menu and the global Board/Portfolio links.
+- **Agile (global) settings tab**: the master switch, the global board toggle, the menu location, caption and icon now sit on their own fourth settings tab instead of the bottom of another tab, and the settings page no longer renders them below the plugin footer.
+- **Settings help rewritten and translated**: the help dialog documents the four tabs, the Agile master switch and its consequences, per-status WIP limits and the Sidekiq requirement for schedules, and every string now goes through i18n in all seven locales.
+- `test/unit/scrum_settings_tabs_test.rb` and `test/javascript/scrum_settings_tabs.test.js` pin the tab structure, the fieldset-to-tab mapping and the locale key.
 
 ### Tests
 - `test/functional/api_agile_endpoints_test.rb` exercises the Kanban, WBS, Gantt, Agile-hub and Poker endpoints with a real API token.
@@ -37,16 +62,6 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - **Kanban test**: the page test asserted on text the template never rendered.
 - **Blocker email visibility**: escalation emails are sent only to project members who can see the blocked issue, so private issues are not disclosed.
 - **Duplicate board controls**: the sprint board rendered two `scrum-swimlane-select` elements and two change handlers; one select and one handler remain.
-
-### Changed
-- **Agile Gantt is its own module** (`agile_gantt`), no longer sharing Redmine's core `gantt` module. A migration enables *Agile Gantt* for projects that already had Gantt enabled; new projects enable it explicitly.
-- **WIP limits are configurable per status** in the plugin settings, falling back to the global limit when a status is blank.
-- **Blocker escalation is wired**: `blocker_escalated?` is now used by `Scrum::BlockerEscalator`, which posts a webhook and optionally emails project members once per issue per day (`blocker_escalation_days`, `blocker_escalation_email`).
-- **Gantt baselines are readable**: selecting a baseline overlays its dates, and baselines can be deleted.
-- **WBS re-parenting has a UI**: drag a row onto another row, or onto the top-level strip.
-- **Capacity table on the product backlog**, with a per-member breakdown.
-- **Dependency matrix** added next to the dependency list.
-- WBS rollup logic moved to the shared `Scrum::WbsRollup`; completion is weighted by estimate.
 
 ## [1.0.0] - 2026-12-10
 

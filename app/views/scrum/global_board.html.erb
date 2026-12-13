@@ -1,6 +1,10 @@
+<% html_title(l(:label_global_board)) %>
+
 <h2><%= l(:label_global_board) %></h2>
 
-<div class="scrum-modern-header" data-scrum-text-view-name="<%= l(:label_view_name) %>">
+<div class="scrum-modern-header" data-scrum-text-view-name="<%= l(:label_view_name) %>"
+     data-scrum-text-wip-of="<%= l(:label_scrum_wip_of) %>"
+     data-scrum-text-lane-none="<%= l(:label_swimlane_none) %>">
   <div class="scrum-filters-toolbar">
     <input type="text" id="global-scrum-search" class="scrum-search-input"
            placeholder="<%= l(:label_search_all_projects) %>" />
@@ -10,21 +14,53 @@
         <option value="<%= proj.id %>"><%= proj.name %></option>
       <%- end -%>
     </select>
+    <select id="global-swimlane-select" class="scrum-search-input"
+            aria-label="<%= l(:label_swimlanes) %>">
+      <option value=""><%= l(:label_swimlane_none) %></option>
+      <option value="assignee"><%= l(:label_swimlane_assignee) %></option>
+      <option value="priority"><%= l(:label_swimlane_priority) %></option>
+    </select>
     <select id="scrum-preset-select" class="scrum-search-input" style="min-width: 150px;">
       <option value=""><%= l(:label_saved_views) %></option>
+      <%- @saved_views.each do |view| -%>
+        <option value="<%= view.id %>"><%= h(view.name) %></option>
+      <%- end -%>
     </select>
     <button type="button" id="scrum-preset-save" class="scrum-filter-btn"><%= l(:label_save_view_preset) %></button>
     <button type="button" id="scrum-preset-l" class="scrum-filter-btn"><%= l(:label_load_saved_view) %></button>
     <button type="button" id="scrum-preset-delete" class="scrum-filter-btn"><%= l(:label_delete_saved_view) %></button>
     <button type="button" id="scrum-preset-reset" class="scrum-filter-btn"><%= l(:button_reset) %></button>
   </div>
+  <div id="scrum-color-rules"
+       data-queries-url="<%= scrum_board_queries_path %>"
+       data-query-url="<%= scrum_board_query_path('ID') %>">
+    <strong><%= l(:label_color_rules) %></strong>
+    <select id="scrum-rule-field" class="scrum-search-input">
+      <option value="class_of_service"><%= l(:label_class_of_service) %></option>
+      <option value="priority_id"><%= l(:field_priority) %></option>
+      <option value="tracker_id"><%= l(:field_tracker) %></option>
+      <option value="assignee"><%= l(:field_assigned_to) %></option>
+    </select>
+    <input type="text" id="scrum-rule-value" class="scrum-search-input"
+           placeholder="<%= l(:text_color_rule_value) %>" size="14" />
+    <input type="color" id="scrum-rule-color" value="#ef4444" />
+    <button type="button" id="scrum-rule-add" class="scrum-filter-btn"><%= l(:button_add) %></button>
+    <ul id="scrum-rule-list" class="scrum-rule-list"></ul>
+  </div>
+  <script>
+    window.scrumSavedViews = <%= raw(@saved_views.map { |view|
+      { :id => view.id, :name => view.name, :filters => view.filters, :color_rules => view.color_rules }
+    }.to_json) %>;
+  </script>
 </div>
 
 <%- if @sprints.empty? -%>
   <p class="nodata"><%= l(:label_no_data) %></p>
 <%- else -%>
   <%- @sprints.each do |sprint| -%>
-    <div class="box global-sprint-group" data-project-id="<%= sprint.project_id %>" style="margin-bottom: 18px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0; padding: 14px;">
+    <div class="box global-sprint-group" data-project-id="<%= sprint.project_id %>"
+         data-sprint-id="<%= sprint.id %>"
+         style="margin-bottom: 18px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0; padding: 14px;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
         <h3 style="margin: 0;">
           <%= link_to sprint.project.name, project_path(sprint.project) %> &raquo;
@@ -35,25 +71,58 @@
           <%= l(:label_pbi_plural) %>: <%= sprint.closed_pbis.size %> / <%= sprint.pbis.size %>
         </span>
       </div>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+      <div class="global-board-columns"
+           style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
         <%- @task_statuses.each do |status| -%>
           <%- issues = sprint.issues.select { |i| i.status_id == status.id } -%>
-          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px;">
+          <%- limit = Scrum::Setting.wip_limit_for(status.id).to_i -%>
+          <%- wip_count = issues.count(&:scrum_counts_towards_wip?) -%>
+          <%- exceeded = limit.positive? && wip_count > limit -%>
+          <div id="global_sprint_<%= sprint.id %>_status_<%= status.id %>"
+               class="global-board-column<%= ' scrum-wip-exceeded' if exceeded %>"
+               data-status-id="<%= status.id %>"
+               data-wip-limit="<%= limit %>"
+               data-sprint-id="<%= sprint.id %>"
+               style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px;">
             <div style="font-weight: 600; font-size: 12px; color: #334155; margin-bottom: 6px; display: flex; justify-content: space-between;">
               <span><%= status.name %></span>
-              <span><%= issues.size %></span>
+              <span class="scrum-wip-indicator<%= ' scrum-wip-exceeded' if exceeded %>"
+                    data-wip-count="<%= wip_count %>"><%= scrum_wip_badge(wip_count, limit) %></span>
             </div>
-            <%- issues.each do |issue| -%>
-              <div class="global-board-card" style="background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px;">
-                <div><%= link_to "##{issue.id} #{issue.subject}", issue_path(issue) %></div>
-                <%- if issue.assigned_to -%>
-                  <div style="font-size: 11px; color: #64748b; margin-top: 2px;"><%= issue.assigned_to.name %></div>
-                <%- end -%>
-              </div>
-            <%- end -%>
+            <div class="global-lane-body">
+              <%- issues.each do |issue| -%>
+                <%- editable = User.current.allowed_to?(:edit_issues, issue.project) -%>
+                <div class="global-board-card"
+                     id="global_card_<%= issue.id %>"
+                     data-issue-id="<%= issue.id %>"
+                     data-project-id="<%= issue.project_id %>"
+                     data-status-id="<%= issue.status_id %>"
+                     data-sprint-id="<%= sprint.id %>"
+                     data-allowed-status-ids="<%= editable ? issue.new_statuses_allowed_to(User.current).map(&:id).to_json : '[]' %>"
+                     data-lane-assignee="<%= issue.assigned_to ? issue.assigned_to.name : '' %>"
+                     data-lane-priority="<%= issue.priority ? issue.priority.name : '' %>"
+                     data-class-of-service="<%= h(issue.scrum_class_of_service) %>"
+                     data-priority-id="<%= issue.priority_id %>"
+                     data-tracker-id="<%= issue.tracker_id %>"
+                     data-assignee="<%= h(issue.assigned_to ? issue.assigned_to.name : '') %>"
+                     <%- if editable -%>draggable="true" tabindex="0" role="button" aria-roledescription="<%= l(:label_draggable_card) %>"<%- end -%>
+                     style="background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px;">
+                  <div>
+                    <%- if issue.scrum_expedite? -%>
+                      <span class="scrum-cos-badge"><%= l(:label_cos_expedite) %></span>
+                    <%- end -%>
+                    <%= link_to "##{issue.id} #{issue.subject}", issue_path(issue) %>
+                  </div>
+                  <%- if issue.assigned_to -%>
+                    <div style="font-size: 11px; color: #64748b; margin-top: 2px;"><%= issue.assigned_to.name %></div>
+                  <%- end -%>
+                </div>
+              <%- end -%>
+            </div>
           </div>
         <%- end -%>
       </div>
     </div>
   <%- end -%>
+  <p id="scrum-announcer" class="scrum-sr-only" aria-live="polite" role="status"></p>
 <%- end -%>

@@ -57,19 +57,33 @@ resources :projects do
   get "agile_gantt", :to => "agile_gantt#index", :as => :agile_gantt
   get "agile_gantt/data", :to => "agile_gantt#data", :as => :agile_gantt_data
   post "agile_gantt/reschedule", :to => "agile_gantt#reschedule", :as => :agile_gantt_reschedule
+  post "agile_gantt/reschedule_preview", :to => "agile_gantt#reschedule_preview", :as => :agile_gantt_reschedule_preview
+  post "agile_gantt/undo_reschedule", :to => "agile_gantt#undo_reschedule", :as => :agile_gantt_undo_reschedule
   post "agile_gantt/create_baseline", :to => "agile_gantt#create_baseline", :as => :agile_gantt_create_baseline
   delete "agile_gantt/baselines/:baseline_id", :to => "agile_gantt#destroy_baseline", :as => :agile_gantt_destroy_baseline
   get "kanban", :to => "agile_kanban#index", :as => :agile_kanban
   post "kanban/move", :to => "agile_kanban#move", :as => :agile_kanban_move
+  get    "kanban_boards",                :to => "agile_kanban_boards#index",   :as => :kanban_boards
+  post   "kanban_boards",                :to => "agile_kanban_boards#create"
+  get    "kanban_boards/:id",            :to => "agile_kanban_boards#show",    :as => :kanban_board
+  patch  "kanban_boards/:id",            :to => "agile_kanban_boards#update"
+  put    "kanban_boards/:id",            :to => "agile_kanban_boards#update"
+  delete "kanban_boards/:id",            :to => "agile_kanban_boards#destroy"
+  post   "kanban_boards/:id/columns",    :to => "agile_kanban_boards#create_column",  :as => :kanban_board_columns
+  patch  "kanban_boards/:id/columns/:column_id",  :to => "agile_kanban_boards#update_column",  :as => :kanban_board_column
+  delete "kanban_boards/:id/columns/:column_id",  :to => "agile_kanban_boards#destroy_column"
 end
 
 get "issues/:id/tasks", :controller => :scrum, :action => :pbi_tasks, :format => :json,
     :as => :scrum_pbi_tasks
 
 get "scrum/board", :controller => :scrum, :action => :global_board, :as => :scrum_global_board
+
+resources :scrum_board_queries, :only => [:index, :create, :update, :destroy]
 get "agile", :controller => :agile_overview, :action => :index, :as => :agile_overview
 get "agile/portfolio", :controller => :agile_portfolio, :action => :index, :as => :agile_portfolio
 post "agile/portfolio/update_status", :controller => :agile_portfolio, :action => :update_status, :as => :agile_portfolio_update_status
+get "agile/program", :controller => :agile_program, :action => :index, :as => :agile_program
 
 post "issues/:id/story_points",
      :controller => :scrum, :action => :change_story_points,

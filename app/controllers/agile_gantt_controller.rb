@@ -2,7 +2,8 @@
 
 class AgileGanttController < ApplicationController
   menu_item :agile_gantt
-  accept_api_auth :index, :data, :reschedule, :create_baseline, :destroy_baseline
+  accept_api_auth :index, :data, :reschedule, :reschedule_preview, :undo_reschedule,
+                  :create_baseline, :destroy_baseline
   before_action :find_project_by_project_id
   before_action :authorize
 
@@ -20,6 +21,13 @@ class AgileGanttController < ApplicationController
     @baseline_payload = @baselines.map do |baseline|
       { :id => baseline.id, :name => baseline.name, :issues => baseline.snapshot }
     end
+    @critical_path = Scrum::GanttCriticalPath.compute(
+      @issues.select { |issue| issue.start_date || issue.due_date },
+      IssueRelation.where(:issue_from_id => @issues.map(&:id),
+                          :issue_to_id => @issues.map(&:id),
+                          :relation_type => Scrum::GanttCriticalPath::FORWARD_RELATIONS).to_a
+    )
+    @critical_path_ids = @critical_path[:critical].to_set
     @evm = compute_evm(@issues)
     respond_to do |format|
       format.html
@@ -43,6 +51,8 @@ class AgileGanttController < ApplicationController
             { :id => sprint.id, :name => sprint.name,
               :start_date => sprint.sprint_start_date, :end_date => sprint.sprint_end_date }
           end,
+          :critical_path => @critical_path[:critical],
+          :critical_path_cycle => @critical_path[:cycle],
           :baselines => @baseline_payload.map { |baseline| { :id => baseline[:id], :name => baseline[:name] } }
         }
       }
@@ -75,17 +85,42 @@ class AgileGanttController < ApplicationController
     return render(:json => { :ok => false, :error => l(:error_issue_not_found) }, :status => :not_found) unless issue
 
     shift_days = params[:shift_days].to_i
-    issue.init_journal(User.current)
-    issue.start_date = (issue.start_date || Date.today) + shift_days if params[:shift_days].present?
-    issue.due_date = (issue.due_date || issue.start_date || Date.today) + shift_days if params[:shift_days].present?
-    issue.start_date = params[:start_date] if params[:start_date].present?
-    issue.due_date = params[:due_date] if params[:due_date].present?
-
-    if issue.save
-      render :json => { :ok => true, :start_date => issue.start_date, :due_date => issue.due_date }
-    else
-      render :json => { :ok => false, :error => issue.errors.full_messages.join(', ') }, :status => :unprocessable_entity
+    if params[:start_date].present? || params[:due_date].present?
+      issue.init_journal(User.current)
+      issue.start_date = params[:start_date] if params[:start_date].present?
+      issue.due_date = params[:due_date] if params[:due_date].present?
+      unless issue.save
+        return render(:json => { :ok => false, :error => issue.errors.full_messages.join(', ') },
+                      :status => :unprocessable_entity)
+      end
     end
+
+    plan = Scrum::GanttRescheduler.preview(issue, shift_days)
+    shifted = Scrum::GanttRescheduler.shift(issue, shift_days)
+    undo = ScrumGanttReschedule.record!(@project, User.current, plan)
+    issue.reload
+    render :json => { :ok => true, :start_date => issue.start_date, :due_date => issue.due_date,
+                      :shifted_issue_ids => shifted, :undo_id => undo&.id }
+  end
+
+  # Dry run: what a shift would move, without writing anything.
+  def reschedule_preview
+    issue = @project.issues.visible.find_by(:id => params[:issue_id])
+    return render(:json => { :ok => false, :error => l(:error_issue_not_found) }, :status => :not_found) unless issue
+
+    plan = Scrum::GanttRescheduler.preview(issue, params[:shift_days].to_i)
+    render :json => { :ok => true, :count => plan.size, :changes => plan }
+  end
+
+  # Undo the most recent reschedule of this project by this user.
+  def undo_reschedule
+    undo = ScrumGanttReschedule.where(:project_id => @project.id, :user_id => User.current.id)
+                              .order(:created_at => :desc).first
+    return render(:json => { :ok => false, :error => l(:error_no_reschedule_to_undo) },
+                  :status => :not_found) unless undo
+
+    restored = undo.revert!
+    render :json => { :ok => true, :restored_issue_ids => restored }
   end
 
   def create_baseline

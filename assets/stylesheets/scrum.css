@@ -1020,3 +1020,112 @@ table.sprint-board.scrum-compact-mode table.post-it {
 .xchart .color8 .line { stroke: #2eb9b4; }
 .xchart .color9 .line { stroke: #0e2e42; }
 .scrum-chart-canvas { display: block; max-width: 100%; }
+
+/* Global board: drop targets, WIP state, swimlanes */
+div.global-board-column.scrum-drop-allowed {
+  background-color: rgba(34, 197, 94, 0.12) !important;
+  outline: 2px dashed #22c55e;
+  outline-offset: -3px;
+}
+
+div.global-board-column.scrum-drop-blocked {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(239, 68, 68, 0.05),
+    rgba(239, 68, 68, 0.05) 6px,
+    rgba(239, 68, 68, 0.12) 6px,
+    rgba(239, 68, 68, 0.12) 12px
+  ) !important;
+}
+
+.global-board-column.scrum-wip-exceeded {
+  border-color: #f87171 !important;
+}
+
+.global-board-card[draggable="true"] {
+  cursor: grab;
+}
+
+.global-board-card.scrum-card-dragging {
+  opacity: 0.5;
+}
+
+.global-board-lane {
+  margin-bottom: 8px;
+}
+
+.global-board-lane-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  margin: 4px 0;
+}
+
+/* Classes of service and column policies */
+.scrum-cos-badge {
+  display: inline-block;
+  padding: 0 5px;
+  margin-right: 4px;
+  border-radius: 3px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.scrum-column-policy {
+  font-size: 10px;
+  font-weight: 400;
+  color: #64748b;
+  margin-top: 4px;
+  white-space: normal;
+  font-style: italic;
+}
+
+.ak-col .scrum-column-policy {
+  padding: 0 8px 6px;
+}
+
+/* Saved board views and colour rules */
+#scrum-color-rules {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.scrum-rule-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.scrum-rule-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #f8fafc;
+}
+
+.scrum-rule-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+/* Multi-board Kanban */
+.ak-col-edit { padding: 4px 0 0; }
+.kb-column-form { display: flex; gap: 4px; align-items: center; }
+.kb-column-form input[type="number"] { width: 46px; }
+.agile-kanban-col.scrum-drop-allowed { outline: 2px dashed #22c55e; outline-offset: -3px; }

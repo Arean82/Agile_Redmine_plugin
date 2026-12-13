@@ -11,6 +11,8 @@ module Scrum
                  :class_name => 'Sprint'
         has_many :sprints, -> { where(:is_product_backlog => false).order('sprint_start_date ASC, name ASC') },
                  :class_name => 'Sprint'
+        has_many :scrum_boards, -> { order(:position, :id) },
+                 :class_name => 'ScrumBoard', :dependent => :delete_all
         has_many :sprints_and_product_backlogs, -> { order('sprint_start_date ASC, name ASC') },
                  :class_name => 'Sprint', :dependent => :destroy
         has_many :open_sprints_and_product_backlogs, -> { where(:status => 'open').order('sprint_start_date ASC, name ASC') },

@@ -32,7 +32,8 @@ already set up.
 18. [Portfolio](#18-portfolio)
 19. [Capacity and WIP limits](#19-capacity-and-wip-limits)
 20. [Planning Poker](#20-planning-poker)
-21. [FAQ](#21-faq)
+21. [Plugin settings](#21-plugin-settings)
+22. [FAQ](#22-faq)
 
 ---
 
@@ -222,13 +223,25 @@ scope grew during the sprint.
 Open `/scrum/board` from anywhere.
 
 - Shows every open sprint in every project you can see, on one board.
+- **Drag a card** to another column to change its status, exactly as on a sprint
+  board: allowed columns highlight green, blocked ones show red stripes, and the
+  drop is refused. A refusal is announced, never silently ignored.
+- **Keyboard**: focus a card and press <kbd>←</kbd> or <kbd>→</kbd> to move it to
+  the adjacent status the workflow permits.
+- **WIP limits** apply here too: each column shows `count / limit`, turns red and
+  flags itself when the limit is exceeded. The status limit from the settings
+  page is used; a status without a limit only shows the count.
+- **Swimlanes** group the cards of every column by **assignee** or **priority**,
+  or can be switched off.
 - **Search** filters cards; the **project** dropdown filters to one project.
-- **Save view preset** stores the current filter state under a name in your
-  browser (`localStorage`), per user and per browser.
-- **Load saved view** restores a preset; **Delete** removes it; **Reset** clears
-  to the default view.
-- Presets are stored locally, not on the server — they do not follow you to
-  another machine or browser.
+- **Save view preset** stores the current filters, swimlane and colour rules
+  under a name, **on the server and per user**, so the view follows your account
+  to any browser.
+- **Load saved view** restores it; **Delete** removes it; **Reset** clears the
+  board back to the default view.
+- **Colour rules** highlight cards: pick a field (class of service, priority,
+  tracker or assignee), the value to match, and a colour. Rules are ordered and
+  the first match wins; they are saved with the view.
 
 ---
 
@@ -365,6 +378,17 @@ burndown says.
 
 ---
 
+**Throughput** — how many PBIs were closed on each working day of the sprint.
+It counts items, not story points, so it measures flow rather than size.
+
+**Control chart** — the cycle time of every PBI closed in the sprint, in close
+order, with the mean drawn across it. Points that drift above the mean are the
+items that took longer than usual.
+
+**Flow efficiency** — cycle time divided by lead time: how much of the time an
+item spent in the system it was actually being worked on. 100% means work started
+the moment the item was created.
+
 ## 12. Quick notes and time logging
 
 - **Quick note** attaches a short note to an issue straight from the board,
@@ -420,6 +444,14 @@ The **WBS** tab (module *WBS*) shows epics, PBIs, tasks and subtasks as a tree.
 Each row shows rolled-up story points, estimated hours, pending effort, spent
 time and completion. Completion rolls up weighted by each child's estimate.
 
+**Filter** the tree with the **Sprint** and **Tracker** selects at the top; both
+default to *all* and can be combined. Filtering narrows which roots appear — the
+descendants of a matching root are always kept, so a filtered tree is never cut
+in half.
+
+Click the **-/+** next to a parent to collapse or expand its subtree, or use
+**Expand all** / **Collapse all**.
+
 Users with **Edit WBS** can add a child with the **Add** link, and drag a row
 onto another row to re-parent it. Dropping on the dashed *top level* strip makes
 the issue a root again. Sprint and product-backlog WBS screens work the same way
@@ -436,6 +468,27 @@ baseline. Choose a baseline in the selector to overlay its dates as an amber bar
 the **Delete** link removes the selected baseline. Baselines store the dates and
 completion at the moment they were created.
 
+### Working calendar
+
+Scheduling counts working days only: Redmine's non-working weekdays plus the dates
+listed as **Gantt holidays** in the plugin settings (`YYYY-MM-DD`, comma separated).
+A task that spans a weekend or a holiday is not moved by them.
+
+### Critical path
+
+The **critical path** is the longest chain of dependent work, computed from the
+`precedes` and `blocks` relations with each issue's working-day duration. Critical
+rows are marked and drawn in orange, with a legend above the chart. `relates` and
+`duplicates` relations are not scheduling dependencies and are ignored. If the
+dependency graph contains a cycle, the page says so instead of inventing a path.
+
+### Rescheduling
+
+**+1d / -1d** shifts an issue by one working day and then **pushes** every
+downstream issue that would otherwise start before its predecessor finishes. The
+JSON response lists the ids in `shifted_issue_ids`. Successors are never pulled
+earlier automatically.
+
 ## 17. Kanban
 
 The **Kanban** tab (module *Kanban*) is a status board that does not need
@@ -443,6 +496,29 @@ sprints. Drag a card to another column to change its status — Redmine's workfl
 still decides which moves are legal. The toolbar offers search, *My issues*,
 swimlanes by assignee or priority, and a new-issue shortcut. Columns show their
 issue count, estimated time and a red count when the WIP limit is exceeded.
+
+### Several boards per project
+
+A project is not limited to one Kanban. **Boards** (linked from the Kanban page)
+lists them and lets a member create another — one per team, per service or per
+stage. Each board has **columns**, and each column carries its own WIP limit and
+policy text; a column without a limit falls back to the plugin-wide limit for that
+status, and a board with no columns yet shows every task status so it works
+immediately. Drag a card between columns to change its status; the move goes
+through the same workflow checks as every other board.
+
+### Classes of service and column policies
+
+An administrator can pick a **list** custom field as the *class of service* on the
+settings page. A value of `expedite` (case and spaces are normalised) marks the
+item as expedited: it carries an **Expedite** badge, is ordered ahead of everything
+else on the sprint board, and is **exempt from WIP limits** on every board — the
+count shown in a column header excludes it, because rushing work is not counted
+against flow.
+
+**Column policies** are free text per status, printed on the column header so the
+agreement is visible where the work happens — for example *"No new work: finish
+first"*. A policy is only displayed, it is never enforced.
 
 ## 18. Portfolio and the Agile hub
 
@@ -454,6 +530,34 @@ may access.
 **Agile → Portfolio** shows every visible project in Active, Closed and Archived
 columns. Administrators can drag a project
 card between columns to change its project status.
+
+### Portfolio ordering
+
+Dropping a project card in the portfolio also stores where it was dropped. The
+order is kept in the plugin's own table, not in Redmine's projects table, so
+nothing core is modified; projects without a stored position follow the ordered
+ones alphabetically.
+
+### Program board
+
+`/agile/program` (linked from the Agile page when global Agile is enabled) puts
+every epic of your visible projects against the open sprints. Each cell shows
+`closed/total` of that epic's issues in that sprint, so a programme's load and
+progress read at a glance across sprints. It is a planning view: nothing here
+changes a sprint.
+
+### Dependency graph
+
+The dependency check on the product backlog also draws the graph: issues as boxes
+layered left to right by dependency, arrows from a blocker to the work it blocks.
+Unlike the matrix it shows the shape of the chain. `relates` and `duplicates`
+relations are not drawn because they do not constrain a schedule, and a cycle is
+laid out without hanging the page.
+
+### Undoing a reschedule
+
+Every Gantt reschedule records the dates it changed. **Undo last reschedule**
+restores them. This is undo for dates only — it never deletes or restores issues.
 
 ## 19. Capacity and WIP limits
 
@@ -473,7 +577,44 @@ points and vote; votes stay hidden until **Reveal**. **Commit** writes the agree
 points to the PBI. Only users with **Edit product backlog** can vote or commit,
 and only PBI trackers can be estimated.
 
-## 21. FAQ
+## 21. Plugin settings
+
+Settings live under **Administration → Plugins → Scrum → Configure** and are split
+into four tabs.
+
+| Tab | What it holds |
+| --- | --- |
+| **General & Spillover** | Plugin-wide behaviour, post-it appearance, and how unfinished work is carried over at sprint close |
+| **Sprint Board & Trackers** | Which trackers act as PBIs and tasks, which statuses act as board columns, the fields shown on cards, WIP limits and blocker escalation |
+| **Charts & PBI Display** | Burndown ranges, backlog columns and the values shown on the product backlog |
+| **Agile (global)** | The single Agile entry and the global boards — not project scoped |
+
+### The Agile entry
+
+*Enable global Agile features* is the master switch. With it off there is no Agile
+entry in any menu and the Agile Portfolio answers 403. With it on, *Agile menu
+location* decides where the single entry appears: the top menu, the account menu,
+the administration menu (administrators only) or nowhere. The entry opens
+`/agile`, which lists every project with an Agile module enabled, so one entry
+reaches every board. *Agile menu caption* changes the label, the icon option adds
+the plugin icon, and *Show Global Board in top menu* only controls the global
+board link inside that page.
+
+### WIP limits
+
+A limit can be set per status; an empty per-status limit falls back to the
+installation-wide limit and zero disables the warning for that status. The limit
+warns, it never blocks a move.
+
+### Scheduled reports
+
+Schedules are managed on their own screen, linked as **Scheduled reports** at the
+top of the settings page. Delivery requires a running Sidekiq worker: schedules
+fire from the background worker, not from a page view. That screen also shows the
+worker heartbeat, recent deliveries, failed webhook deliveries and the users who
+opted out. A stale heartbeat means nothing is being delivered.
+
+## 22. FAQ
 
 **The board is empty.**
 No trackers or statuses are mapped. An administrator must set the PBI and task

@@ -53,8 +53,13 @@
         <%- task_statuses.each_with_index do |status, col_idx| -%>
           <th class="sprint-board" scope="col" style="cursor: pointer;" title="<%= l(:label_toggle_column) %>"
               data-scrum-column-index="<%= col_idx + 3 %>"
-              data-wip-limit="<%= Scrum::Setting.wip_limit_for(status.id) %>">
+              data-wip-limit="<%= Scrum::Setting.wip_limit_for(status.id) %>"
+              <%- policy = Scrum::Setting.column_policy_for(status.id) -%>
+              <%- if policy -%>title="<%= l(:label_toggle_column) %> — <%= h(policy) %>" data-column-policy="<%= h(policy) %>"<%- end %>>
             <%= status.name.include?(':') ? status.name.split(':', 2).last.strip : status.name %>
+            <%- if policy -%>
+              <div class="scrum-column-policy" title="<%= h(policy) %>"><%= h(policy) %></div>
+            <%- end -%>
           </th>
         <%- end -%>
       </tr>

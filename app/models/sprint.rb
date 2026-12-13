@@ -477,6 +477,40 @@ class Sprint < ActiveRecord::Base
     end
   end
 
+  # Throughput: how many PBIs were closed on each working day of the sprint.
+  # Counts, not story points, so it measures flow rather than size.
+  def throughput_by_day
+    closed_by_day = Hash.new(0)
+    pbis.where.not(:closed_on => nil).each do |pbi|
+      closed_by_day[pbi.closed_on.to_date] += 1
+    end
+    sprint_working_days.map { |day| {:date => day, :count => closed_by_day[day]} }
+  end
+
+  # Control chart data: cycle time of every PBI closed in the sprint, in close
+  # order, plus the mean the limits are drawn around.
+  def cycle_time_series
+    items = pbis.select { |pbi| pbi.closed_on }.sort_by(&:closed_on).map do |pbi|
+      started = first_work_on(pbi) || pbi.created_on
+      days = started ? ((pbi.closed_on - started) / 86_400.0).round(1) : 0.0
+      {:issue_id => pbi.id, :closed_on => pbi.closed_on.to_date, :cycle_days => days}
+    end
+    mean = items.empty? ? 0.0 : (items.sum { |item| item[:cycle_days] } / items.size).round(1)
+    {:items => items, :mean => mean}
+  end
+
+  # Flow efficiency: cycle time over lead time. It answers "how much of the time
+  # an item spent in the system was it being worked on" without inventing hours.
+  def flow_efficiency
+    stats = cycle_time_stats
+    lead = stats[:lead_time].to_f
+    return {:cycle_days => 0.0, :lead_days => 0.0, :ratio => 0.0} if lead <= 0.0
+
+    {:cycle_days => stats[:cycle_time].to_f,
+     :lead_days => lead,
+     :ratio => ((stats[:cycle_time].to_f / lead) * 100).round(1)}
+  end
+
   # Lead time = created -> closed. Cycle time = first status change -> closed.
   # Both are measured from real timestamps; nothing is estimated.
   def cycle_time_stats

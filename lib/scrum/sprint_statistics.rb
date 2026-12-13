@@ -64,6 +64,9 @@ module Scrum
 
       @cycle_time_stats = @sprint.cycle_time_stats
       @burnup_by_day = @sprint.burnup_by_day
+      @throughput_by_day = @sprint.throughput_by_day
+      @cycle_time_series = @sprint.cycle_time_series
+      @flow_efficiency = @sprint.flow_efficiency
       @status_counts_by_day = @sprint.status_counts_by_day
 
       respond_to do |format|
@@ -95,6 +98,9 @@ module Scrum
             :effort_by_activity => @effort_by_activity.as_json,
             :effort_by_activity_total => @effort_by_activity_total.to_f,
             :burnup_by_day => @burnup_by_day.as_json,
+            :throughput_by_day => @throughput_by_day.as_json,
+            :cycle_time_series => @cycle_time_series.as_json,
+            :flow_efficiency => @flow_efficiency.as_json,
             :status_counts_by_day => @status_counts_by_day.as_json
           }
         }

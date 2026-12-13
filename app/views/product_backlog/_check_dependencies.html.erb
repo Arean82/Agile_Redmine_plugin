@@ -65,3 +65,32 @@
     </table>
   </div>
 <%- end -%>
+
+<%- if @dependency_graph && @dependency_graph[:nodes].any? -%>
+  <h3 class="title"><%= l(:label_dependency_graph) %></h3>
+  <div class="autoscroll">
+    <svg class="scrum-dependency-graph" width="<%= @dependency_graph[:width] %>"
+         height="<%= @dependency_graph[:height] %>" role="img"
+         aria-label="<%= l(:label_dependency_graph) %>">
+      <%- @dependency_graph[:edges].each do |edge| -%>
+        <%- from = @dependency_graph[:nodes].detect { |node| node[:issue_id] == edge[:from] } -%>
+        <%- to = @dependency_graph[:nodes].detect { |node| node[:issue_id] == edge[:to] } -%>
+        <%- next unless from && to -%>
+        <line x1="<%= from[:x] + from[:width] %>" y1="<%= from[:y] + from[:height] / 2 %>"
+              x2="<%= to[:x] %>" y2="<%= to[:y] + to[:height] / 2 %>"
+              stroke="#94a3b8" stroke-width="1.5" marker-end="url(#scrum-arrow)"/>
+      <%- end -%>
+      <defs>
+        <marker id="scrum-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 z" fill="#94a3b8"/>
+        </marker>
+      </defs>
+      <%- @dependency_graph[:nodes].each do |node| -%>
+        <rect x="<%= node[:x] %>" y="<%= node[:y] %>" width="<%= node[:width] %>"
+              height="<%= node[:height] %>" rx="4" fill="#f8fafc" stroke="#cbd5e1"/>
+        <text x="<%= node[:x] + 6 %>" y="<%= node[:y] + node[:height] / 2 + 4 %>"
+              font-size="11" fill="#0f172a">#<%= node[:issue_id] %> <%= h(node[:subject].to_s[0, 24]) %></text>
+      <%- end -%>
+    </svg>
+  </div>
+<%- end -%>

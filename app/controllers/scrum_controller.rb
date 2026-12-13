@@ -58,6 +58,11 @@ class ScrumController < ApplicationController
                      .where(is_product_backlog: false, status: 'open')
                      .select { |s| User.current.allowed_to?(:view_sprint_board, s.project) }
     @task_statuses = IssueStatus.task_statuses
+    @saved_views = if User.current.logged?
+                     ScrumBoardQuery.where(:user_id => User.current.id).order(:name).to_a
+                   else
+                     []
+                   end
   end
 
   def poker_vote

@@ -92,6 +92,63 @@ function scrumWipBadgeText(count, limit) {
 function scrumWipExceeded(count, limit) {
   return count > limit;
 }
+// Pure: first matching colour rule for a card, or null. Colour rules are an
+// ordered list so the first match wins, which is what the editor shows.
+function scrumColorFor(rules, attributes) {
+  if (!Array.isArray(rules) || !attributes) { return null; }
+  for (var i = 0; i < rules.length; i++) {
+    var rule = rules[i];
+    if (!rule || !rule.field || rule.value === undefined || rule.value === null) { continue; }
+    var actual = attributes[rule.field];
+    if (actual === undefined || actual === null) { continue; }
+    if (String(actual) === String(rule.value)) { return rule.color || null; }
+  }
+  return null;
+}
+
+// Expedite items skip WIP limits by policy, on every board.
+function scrumCountsTowardsWip(classOfService) {
+  return classOfService !== 'expedite';
+}
+
+// Global board swimlanes: the lane a card belongs to for a dimension
+// (assignee, priority, ...). Empty when the card does not carry the attribute.
+function scrumGlobalLaneKey(card, dimension) {
+  if (!card || !dimension) { return ''; }
+  var raw = card.getAttribute ? card.getAttribute('data-lane-' + dimension) : null;
+  return raw ? String(raw) : '';
+}
+
+// Group cards into lanes, keeping first-seen order so a re-render does not
+// shuffle the board. With no dimension every card lands in one lane.
+function scrumGlobalLaneGroups(cards, dimension) {
+  var order = [];
+  var groups = {};
+  Array.prototype.forEach.call(cards, function (card, index) {
+    var key = scrumGlobalLaneKey(card, dimension);
+    if (!Object.prototype.hasOwnProperty.call(groups, key)) {
+      groups[key] = [];
+      order.push(key);
+    }
+    groups[key].push(index);
+  });
+  return order.map(function (key) {
+    return { key: key, indexes: groups[key] };
+  });
+}
+
+// Pure: given the fieldsets of the settings form and a tab group, return the
+// indexes that belong to that tab. Nested fieldsets follow their parent, so
+// they are never returned; an unknown group shows nothing.
+function scrumVisibleFieldsetIndexes(fieldsets, group) {
+  var visible = [];
+  fieldsets.forEach(function (fieldset, index) {
+    if (fieldset.nested) { return; }
+    if (fieldset.tab === group) { visible.push(index); }
+  });
+  return visible;
+}
+
 
 (function () {
   'use strict';
@@ -176,6 +233,9 @@ function scrumWipExceeded(count, limit) {
       if (!row.hasAttribute('data-orig-idx')) { row.setAttribute('data-orig-idx', index); }
     });
     rows.sort(function (a, b) {
+      var expediteA = a.getAttribute('data-class-of-service') === 'expedite' ? 0 : 1;
+      var expediteB = b.getAttribute('data-class-of-service') === 'expedite' ? 0 : 1;
+      if (expediteA !== expediteB) { return expediteA - expediteB; }
       if (mode === 'pbi') {
         return parseInt(a.getAttribute('data-orig-idx'), 10) - parseInt(b.getAttribute('data-orig-idx'), 10);
       }
@@ -287,6 +347,10 @@ function scrumWipExceeded(count, limit) {
 
   // ------------------------------------------------------------- WIP counter
 
+  function countsTowardsWip(element) {
+    return scrumCountsTowardsWip(element.getAttribute('data-class-of-service'));
+  }
+
   function annotateWipLimits() {
     var defaultLimit = parseInt((boardHeader() || document.body).getAttribute('data-wip-limit'), 10) || WIP_LIMIT;
     document.querySelectorAll('thead.sprint-board th[data-scrum-column-index]').forEach(function (header) {
@@ -294,7 +358,9 @@ function scrumWipExceeded(count, limit) {
       var columnIndex = parseInt(header.getAttribute('data-scrum-column-index'), 10);
       if (!columnIndex) { return; }
       var limit = parseInt(header.getAttribute('data-wip-limit'), 10) || defaultLimit;
-      var cards = document.querySelectorAll('tbody#sprint_board td:nth-child(' + columnIndex + ') table.sprint-task');
+      var cards = Array.prototype.filter.call(
+        document.querySelectorAll('tbody#sprint_board td:nth-child(' + columnIndex + ') table.sprint-task'),
+        countsTowardsWip);
       var badge = document.createElement('span');
       badge.className = 'scrum-wip-indicator' + (scrumWipExceeded(cards.length, limit) ? ' scrum-wip-exceeded' : '');
       badge.textContent = scrumWipBadgeText(cards.length, limit);
@@ -320,31 +386,233 @@ function scrumWipExceeded(count, limit) {
     });
   }
 
-  // Named view presets, stored per browser. { "<name>": {q, projId} }
-  var PRESET_STORE = 'scrum_global_presets';
-
-  function readPresets() {
-    try {
-      var raw = localStorage.getItem(PRESET_STORE);
-      return raw ? JSON.parse(raw) : {};
-    } catch (error) {
-      return {};
-    }
+  function globalColumns() {
+    return document.querySelectorAll('.global-board-column');
   }
 
-  function writePresets(presets) {
-    try {
-      localStorage.setItem(PRESET_STORE, JSON.stringify(presets));
-    } catch (error) {
-      return false;
-    }
-    return true;
+  function swimlaneDimension() {
+    var select = document.getElementById('global-swimlane-select');
+    return select ? select.value : '';
   }
 
-  function refreshPresetList(selected) {
+  function refreshGlobalWip(column) {
+    if (!column) { return; }
+    var badge = column.querySelector('.scrum-wip-indicator');
+    if (!badge) { return; }
+    var count = Array.prototype.filter.call(
+      column.querySelectorAll('.global-board-card'), countsTowardsWip).length;
+    var limit = parseInt(column.getAttribute('data-wip-limit'), 10) || 0;
+    var exceeded = limit > 0 && scrumWipExceeded(count, limit);
+    if (limit > 0) {
+      badge.textContent = exceeded
+        ? count + ' ' + scrumText('wip-of', 'of') + ' ' + limit + '!'
+        : count + ' / ' + limit;
+    } else {
+      badge.textContent = String(count);
+    }
+    badge.classList.toggle('scrum-wip-exceeded', exceeded);
+    column.classList.toggle('scrum-wip-exceeded', exceeded);
+  }
+
+  // Rebuild the lanes of every column for the chosen dimension. Cards keep
+  // their DOM identity so an in-flight move is not lost.
+  function applyGlobalSwimlanes(dimension) {
+    globalColumns().forEach(function (column) {
+      var body = column.querySelector('.global-lane-body');
+      if (!body) { return; }
+      var cards = Array.prototype.slice.call(body.querySelectorAll('.global-board-card'));
+      body.innerHTML = '';
+      if (!dimension) {
+        cards.forEach(function (card) { body.appendChild(card); });
+        return;
+      }
+      scrumGlobalLaneGroups(cards, dimension).forEach(function (group) {
+        var lane = document.createElement('div');
+        lane.className = 'global-board-lane';
+        lane.setAttribute('data-lane-key', group.key);
+        var label = document.createElement('div');
+        label.className = 'global-board-lane-label';
+        label.textContent = group.key || scrumText('lane-none', '-');
+        lane.appendChild(label);
+        group.indexes.forEach(function (index) { lane.appendChild(cards[index]); });
+        body.appendChild(lane);
+      });
+    });
+  }
+
+  function moveGlobalCard(card, column) {
+    var targetStatus = column.getAttribute('data-status-id');
+    var from = card.closest ? card.closest('.global-board-column') : null;
+    var params = new URLSearchParams();
+    params.set('issue_id', card.getAttribute('data-issue-id'));
+    params.set('status', targetStatus);
+    fetch('/projects/' + card.getAttribute('data-project-id') + '/sprints/change_issue_status', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': csrfToken()},
+      body: params.toString()
+    }).then(function (response) {
+      if (!response.ok) { throw new Error('status change failed'); }
+      var body = column.querySelector('.global-lane-body');
+      if (body) { body.appendChild(card); }
+      card.setAttribute('data-status-id', targetStatus);
+      refreshGlobalWip(from);
+      refreshGlobalWip(column);
+      applyGlobalSwimlanes(swimlaneDimension());
+      card.focus();
+      announce(scrumText('card-moved', 'Card moved'));
+    }).catch(function () {
+      announce(scrumText('card-move-failed', 'Could not move the card'));
+    });
+  }
+
+  function globalTargetColumn(card, statusId) {
+    return document.getElementById(
+      'global_sprint_' + card.getAttribute('data-sprint-id') + '_status_' + statusId);
+  }
+
+  // Drag-and-drop plus the keyboard equivalent, on the read-only roll-up the
+  // global board used to be.
+  function bindGlobalBoardDrag() {
+    var columns = globalColumns();
+    if (!columns.length) { return; }
+    var dragged = null;
+
+    columns.forEach(function (column) {
+      column.addEventListener('dragover', function (event) {
+        if (!dragged) { return; }
+        if (scrumIsDropAllowed(dragged, column)) {
+          event.preventDefault();
+          column.classList.add('scrum-drop-allowed');
+        } else {
+          column.classList.add('scrum-drop-blocked');
+        }
+      });
+      column.addEventListener('dragleave', function () {
+        column.classList.remove('scrum-drop-allowed', 'scrum-drop-blocked');
+      });
+      column.addEventListener('drop', function (event) {
+        event.preventDefault();
+        column.classList.remove('scrum-drop-allowed', 'scrum-drop-blocked');
+        if (dragged && scrumIsDropAllowed(dragged, column)) { moveGlobalCard(dragged, column); }
+        dragged = null;
+      });
+    });
+
+    document.querySelectorAll('.global-board-card[draggable="true"]').forEach(function (card) {
+      card.addEventListener('dragstart', function (event) {
+        dragged = card;
+        card.classList.add('scrum-card-dragging');
+        if (event.dataTransfer) {
+          event.dataTransfer.setData('text/plain', card.id);
+          event.dataTransfer.effectAllowed = 'move';
+        }
+      });
+      card.addEventListener('dragend', function () {
+        card.classList.remove('scrum-card-dragging');
+        dragged = null;
+      });
+      card.addEventListener('keydown', function (event) {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') { return; }
+        var current = parseInt(card.getAttribute('data-status-id'), 10);
+        var target = scrumAdjacentStatusId(scrumAllowedStatusIds(card), current,
+                                           event.key === 'ArrowRight' ? 1 : -1);
+        if (target === null) { return; }
+        var column = globalTargetColumn(card, target);
+        if (!column) { return; }
+        event.preventDefault();
+        moveGlobalCard(card, column);
+      });
+    });
+
+    var swimlane = document.getElementById('global-swimlane-select');
+    if (swimlane) {
+      swimlane.addEventListener('change', function () { applyGlobalSwimlanes(swimlane.value); });
+    }
+    var addRule = document.getElementById('scrum-rule-add');
+    if (addRule) { addRule.addEventListener('click', function (event) { event.preventDefault(); addColorRule(); }); }
+    renderRuleList();
+  }
+
+  // Saved board views live on the server, per user, so they follow the account
+  // instead of one browser. Colour rules are stored with the view.
+  var currentColorRules = [];
+
+  function queriesUrl() {
+    var panel = document.getElementById('scrum-color-rules');
+    return panel ? panel.getAttribute('data-queries-url') : '';
+  }
+
+  function queryUrl(id) {
+    var panel = document.getElementById('scrum-color-rules');
+    if (!panel) { return ''; }
+    return panel.getAttribute('data-query-url').replace('ID', String(id));
+  }
+
+  function savedViews() {
+    return Array.isArray(window.scrumSavedViews) ? window.scrumSavedViews : [];
+  }
+
+  function selectedView() {
+    var select = document.getElementById('scrum-preset-select');
+    if (!select || !select.value) { return null; }
+    var id = parseInt(select.value, 10);
+    return savedViews().filter(function (view) { return view.id === id; })[0] || null;
+  }
+
+  function renderRuleList() {
+    var list = document.getElementById('scrum-rule-list');
+    if (!list) { return; }
+    list.innerHTML = '';
+    currentColorRules.forEach(function (rule, index) {
+      var item = document.createElement('li');
+      item.className = 'scrum-rule-item';
+      var swatch = document.createElement('span');
+      swatch.className = 'scrum-rule-swatch';
+      swatch.style.background = rule.color;
+      item.appendChild(swatch);
+      item.appendChild(document.createTextNode(rule.field + ' = ' + rule.value));
+      var remove = document.createElement('a');
+      remove.href = '#';
+      remove.className = 'icon icon-del';
+      remove.textContent = ' ';
+      remove.addEventListener('click', function (event) {
+        event.preventDefault();
+        currentColorRules.splice(index, 1);
+        renderRuleList();
+        applyColorRules();
+      });
+      item.appendChild(remove);
+      list.appendChild(item);
+    });
+  }
+
+  function applyColorRules() {
+    document.querySelectorAll('.global-board-card').forEach(function (card) {
+      card.style.borderLeft = '';
+      var color = scrumColorFor(currentColorRules, {
+        class_of_service: card.getAttribute('data-class-of-service'),
+        priority_id: card.getAttribute('data-priority-id'),
+        tracker_id: card.getAttribute('data-tracker-id'),
+        assignee: card.getAttribute('data-assignee')
+      });
+      if (color) { card.style.borderLeft = '4px solid ' + color; }
+    });
+  }
+
+  function currentFilters() {
+    var search = document.getElementById('global-scrum-search');
+    var project = document.getElementById('global-project-filter');
+    var swimlane = document.getElementById('global-swimlane-select');
+    return {
+      query: search ? search.value : '',
+      project_id: project ? project.value : '',
+      swimlane: swimlane ? swimlane.value : ''
+    };
+  }
+
+  function refreshPresetList(selectedId) {
     var select = document.getElementById('scrum-preset-select');
     if (!select) { return; }
-    var presets = readPresets();
     var placeholder = select.options.length ? select.options[0].textContent : '';
     select.innerHTML = '';
     if (placeholder) {
@@ -353,50 +621,94 @@ function scrumWipExceeded(count, limit) {
       head.textContent = placeholder;
       select.appendChild(head);
     }
-    Object.keys(presets).sort().forEach(function (name) {
+    savedViews().forEach(function (view) {
       var option = document.createElement('option');
-      option.value = name;
-      option.textContent = name;
-      if (name === selected) { option.selected = true; }
+      option.value = String(view.id);
+      option.textContent = view.name;
+      if (selectedId && String(selectedId) === String(view.id)) { option.selected = true; }
       select.appendChild(option);
     });
   }
 
+  function requestJson(url, method, body) {
+    return fetch(url, {
+      method: method,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken()
+      },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok || data.ok === false) { throw new Error(data.error || 'request failed'); }
+        return data;
+      });
+    });
+  }
+
   function saveGlobalPreset() {
-    var search = document.getElementById('global-scrum-search');
-    var project = document.getElementById('global-project-filter');
-    if (!search || !project) { return; }
+    var url = queriesUrl();
     var name = window.prompt(scrumText('view-name', 'View name'));
-    if (!name) { return; }
-    name = name.trim();
-    if (!name) { return; }
-    var presets = readPresets();
-    presets[name] = { q: search.value, projId: project.value };
-    if (writePresets(presets)) {
-      refreshPresetList(name);
-    }
+    if (!url || !name || !name.trim()) { return; }
+    var payload = {
+      name: name.trim(),
+      filters: currentFilters(),
+      color_rules: currentColorRules
+    };
+    requestJson(url, 'POST', payload).then(function (data) {
+      var views = savedViews();
+      views.push(data.query);
+      window.scrumSavedViews = views;
+      refreshPresetList(data.query.id);
+      announce(scrumText('view-saved', 'View saved'));
+    }).catch(function () {
+      announce(scrumText('view-save-failed', 'Could not save the view'));
+    });
   }
 
   function loadGlobalPreset() {
+    var view = selectedView();
+    if (!view) { return; }
     var search = document.getElementById('global-scrum-search');
     var project = document.getElementById('global-project-filter');
-    var select = document.getElementById('scrum-preset-select');
-    if (!search || !project || !select || !select.value) { return; }
-    var data = readPresets()[select.value];
-    if (!data) { return; }
-    search.value = data.q || '';
-    project.value = data.projId || '';
+    var swimlane = document.getElementById('global-swimlane-select');
+    var filters = view.filters || {};
+    if (search) { search.value = filters.query || ''; }
+    if (project) { project.value = filters.project_id || ''; }
+    if (swimlane) {
+      swimlane.value = filters.swimlane || '';
+      applyGlobalSwimlanes(swimlane.value);
+    }
+    currentColorRules = Array.isArray(view.color_rules) ? view.color_rules : [];
+    renderRuleList();
+    applyColorRules();
     filterGlobalBoard();
   }
 
   function deleteGlobalPreset() {
-    var select = document.getElementById('scrum-preset-select');
-    if (!select || !select.value) { return; }
-    var presets = readPresets();
-    delete presets[select.value];
-    if (writePresets(presets)) {
+    var view = selectedView();
+    if (!view) { return; }
+    requestJson(queryUrl(view.id), 'DELETE').then(function () {
+      window.scrumSavedViews = savedViews().filter(function (item) { return item.id !== view.id; });
       refreshPresetList();
-    }
+      currentColorRules = [];
+      renderRuleList();
+      applyColorRules();
+      announce(scrumText('view-deleted', 'View deleted'));
+    }).catch(function () {
+      announce(scrumText('view-delete-failed', 'Could not delete the view'));
+    });
+  }
+
+  function addColorRule() {
+    var field = document.getElementById('scrum-rule-field');
+    var value = document.getElementById('scrum-rule-value');
+    var color = document.getElementById('scrum-rule-color');
+    if (!field || !value || !color || !value.value.trim()) { return; }
+    currentColorRules.push({ field: field.value, value: value.value.trim(), color: color.value });
+    value.value = '';
+    renderRuleList();
+    applyColorRules();
   }
 
   function resetGlobalBoard() {
@@ -404,6 +716,9 @@ function scrumWipExceeded(count, limit) {
     var project = document.getElementById('global-project-filter');
     if (search) { search.value = ''; }
     if (project) { project.value = ''; }
+    currentColorRules = [];
+    renderRuleList();
+    applyColorRules();
     filterGlobalBoard();
   }
 
@@ -542,29 +857,44 @@ function scrumWipExceeded(count, limit) {
 
   // ---------------------------------------------------------- settings tabs
 
-  function switchSettingsTab(link, index) {
+  // Fieldsets declare their tab with data-scrum-tab; nested fieldsets are
+  // excluded so they follow their parent instead of being hidden on their own.
+  function settingsFieldsets() {
+    return Array.prototype.filter.call(
+      document.querySelectorAll('#settings form fieldset, form[action*="scrum"] fieldset'),
+      function (fieldset) { return !fieldset.parentElement.closest('fieldset'); }
+    );
+  }
+
+  function switchSettingsTab(link) {
+    var group = link.getAttribute('data-scrum-tab');
     document.querySelectorAll('#scrum-settings-tabs a').forEach(function (tab) {
       tab.classList.remove('selected');
     });
     link.classList.add('selected');
-    var fieldsets = document.querySelectorAll('#settings form fieldset, form[action*="scrum"] fieldset');
-    fieldsets.forEach(function (fieldset, position) {
-      if (index === 0) { fieldset.style.display = (position === 0 || position === 1) ? '' : 'none'; }
-      else if (index === 1) { fieldset.style.display = (position === 2) ? '' : 'none'; }
-      else { fieldset.style.display = (position >= 3) ? '' : 'none'; }
+    if (!group) { return; }
+    var fieldsets = settingsFieldsets();
+    var visible = scrumVisibleFieldsetIndexes(fieldsets.map(function (fieldset) {
+      return {
+        tab: fieldset.getAttribute('data-scrum-tab'),
+        nested: !!fieldset.parentElement.closest('fieldset')
+      };
+    }), group);
+    fieldsets.forEach(function (fieldset, index) {
+      fieldset.style.display = visible.indexOf(index) === -1 ? 'none' : '';
     });
   }
 
   function bindSettingsTabs() {
     var tabs = document.querySelectorAll('#scrum-settings-tabs a');
     if (!tabs.length) { return; }
-    tabs.forEach(function (tab, index) {
+    tabs.forEach(function (tab) {
       tab.addEventListener('click', function (event) {
         event.preventDefault();
-        switchSettingsTab(tab, index);
+        switchSettingsTab(tab);
       });
     });
-    switchSettingsTab(tabs[0], 0);
+    switchSettingsTab(tabs[0]);
   }
 
   // -------------------------------------------------------------- bindings
@@ -682,6 +1012,11 @@ function scrumWipExceeded(count, limit) {
   window.loadGlobalPreset = loadGlobalPreset;
   window.deleteGlobalPreset = deleteGlobalPreset;
   window.resetGlobalBoard = resetGlobalBoard;
+  window.addColorRule = addColorRule;
+  window.applyColorRules = applyColorRules;
+  window.scrumColorFor = scrumColorFor;
+  window.applyGlobalSwimlanes = applyGlobalSwimlanes;
+  window.bindGlobalBoardDrag = bindGlobalBoardDrag;
   }
 
   if (typeof document !== 'undefined') {
@@ -690,6 +1025,7 @@ function scrumWipExceeded(count, limit) {
       bindColumnToggles();
       bindKeyboardShortcuts();
       bindGlobalBoard();
+      bindGlobalBoardDrag();
       bindSettingsTabs();
       annotateWipLimits();
       buildQuickControls();
@@ -708,6 +1044,11 @@ if (typeof module !== 'undefined' && module.exports) {
     scrumClassifyDropTargets: scrumClassifyDropTargets,
     scrumAdjacentStatusId: scrumAdjacentStatusId,
     scrumWipBadgeText: scrumWipBadgeText,
-    scrumWipExceeded: scrumWipExceeded
+    scrumWipExceeded: scrumWipExceeded,
+    scrumVisibleFieldsetIndexes: scrumVisibleFieldsetIndexes,
+    scrumGlobalLaneKey: scrumGlobalLaneKey,
+    scrumGlobalLaneGroups: scrumGlobalLaneGroups,
+    scrumCountsTowardsWip: scrumCountsTowardsWip,
+    scrumColorFor: scrumColorFor
   };
 }

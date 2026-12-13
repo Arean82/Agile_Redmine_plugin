@@ -1,0 +1,42 @@
+<% html_title(l(:label_program_board)) %>
+
+<h2><%= l(:label_program_board) %></h2>
+
+<p class="info"><%= l(:text_program_board_help) %></p>
+
+<%- if @epics.empty? || @sprints.empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <div class="autoscroll">
+    <table class="list scrum-program-board">
+      <thead>
+        <tr>
+          <th><%= l(:label_epics) %></th>
+          <%- @sprints.each do |sprint| -%>
+            <th title="<%= h(sprint.project.name) %>">
+              <%= link_to h(sprint.name), sprint_path(sprint) %>
+              <div class="scrum-program-sprint-dates"><%= sprint.sprint_start_date %> &rarr; <%= sprint.sprint_end_date %></div>
+            </th>
+          <%- end -%>
+        </tr>
+      </thead>
+      <tbody>
+        <%- @epics.each do |epic| -%>
+          <tr>
+            <td><%= link_to_issue(epic) %> <span class="scrum-program-project"><%= h(epic.project.name) %></span></td>
+            <%- @sprints.each do |sprint| -%>
+              <%- cell = (@cells[epic.id] || {})[sprint.id] -%>
+              <td class="scrum-program-cell">
+                <%- if cell -%>
+                  <span class="scrum-program-count"><%= cell[:closed] %>/<%= cell[:total] %></span>
+                <%- else -%>
+                  &nbsp;
+                <%- end -%>
+              </td>
+            <%- end -%>
+          </tr>
+        <%- end -%>
+      </tbody>
+    </table>
+  </div>
+<%- end -%>

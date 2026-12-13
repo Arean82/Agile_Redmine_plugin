@@ -14,7 +14,10 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
                   new_time_entry create_time_entry global_board),
     # Global pages: login-only, and they filter their output per permission.
     'agile_overview' => %w(index),
-    'agile_portfolio' => %w(index update_status)
+    'agile_portfolio' => %w(index update_status),
+    # Personal saved views: login only, every record scoped to its owner.
+    'scrum_board_queries' => %w(index create update destroy),
+    'agile_program' => %w(index)
   }.freeze
 
   CONTROLLERS = {
@@ -24,8 +27,11 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
     'agile_wbs' => AgileWbsController,
     'agile_gantt' => AgileGanttController,
     'agile_kanban' => AgileKanbanController,
+    'agile_kanban_boards' => AgileKanbanBoardsController,
     'agile_overview' => AgileOverviewController,
-    'agile_portfolio' => AgilePortfolioController
+    'agile_portfolio' => AgilePortfolioController,
+    'scrum_board_queries' => ScrumBoardQueriesController,
+    'agile_program' => AgileProgramController
   }.freeze
 
   def test_every_public_action_is_mapped_to_a_permission

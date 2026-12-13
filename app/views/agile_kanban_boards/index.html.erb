@@ -1,0 +1,49 @@
+<% html_title(l(:label_kanban_boards)) %>
+
+<h2><%= h(@project.name) %> &mdash; <%= l(:label_kanban_boards) %></h2>
+
+<div class="contextual">
+  <%= link_to l(:label_agile_kanban), project_agile_kanban_path(@project), :class => 'icon icon-kanban' %>
+</div>
+
+<%- can_edit = User.current.allowed_to?(:edit_kanban, @project) -%>
+
+<%- if @boards.empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:field_name) %></th>
+        <th><%= l(:label_columns) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @boards.each do |board| -%>
+        <tr>
+          <td><%= link_to h(board.name), project_kanban_board_path(@project, board) %></td>
+          <td><%= board.columns.count %></td>
+          <td>
+            <%- if can_edit -%>
+              <%= link_to l(:button_delete), project_kanban_board_path(@project, board),
+                          :method => :delete, :data => { :confirm => l(:text_are_you_sure) },
+                          :class => 'icon icon-del' %>
+            <%- end -%>
+          </td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+<%- end -%>
+
+<%- if can_edit -%>
+  <div class="box">
+    <h3><%= l(:label_new_board) %></h3>
+    <%= form_tag(project_kanban_boards_path(@project), :method => :post) do %>
+      <label for="board-name"><%= l(:field_name) %></label>
+      <%= text_field_tag 'name', '', :id => 'board-name', :size => 40, :required => true %>
+      <%= submit_tag l(:button_create) %>
+    <% end %>
+  </div>
+<%- end -%>

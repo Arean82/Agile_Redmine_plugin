@@ -1,7 +1,8 @@
 <%- pbi_row_id = "pbi_#{pbi.id}_row" -%>
 <%- is_simple = pbi.is_simple_pbi? -%>
 <tr class="sprint-board"
-    id="<%= pbi_row_id %>">
+    id="<%= pbi_row_id %>"
+    data-class-of-service="<%= h(pbi.scrum_class_of_service) %>">
   <td class="<%= pbi.sortable? ? 'sprint-board-pbi-handle post-it-vertical-move-cursor' : '' %>"
       id="pbi_<%= pbi.id %>_handle">
   </td>

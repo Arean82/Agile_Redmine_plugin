@@ -7,11 +7,16 @@ class AgileWbsController < ApplicationController
   before_action :authorize
 
   def index
-    @wbs_roots = @project.issues.visible
-                         .where(:parent_id => nil)
-                         .includes(:status, :assigned_to, :tracker, :fixed_version)
-                         .order(:id)
-                         .to_a
+    @filter_sprint_id = params[:sprint_id].presence
+    @filter_tracker_id = params[:tracker_id].presence
+    scope = @project.issues.visible.where(:parent_id => nil)
+    scope = scope.where(:sprint_id => @filter_sprint_id) if @filter_sprint_id
+    scope = scope.where(:tracker_id => @filter_tracker_id) if @filter_tracker_id
+    @wbs_roots = scope.includes(:status, :assigned_to, :tracker, :fixed_version)
+                      .order(:id)
+                      .to_a
+    @filter_sprints = @project.module_enabled?(:scrum) ? @project.sprints.order(:sprint_start_date).to_a : []
+    @filter_trackers = @project.trackers.sort_by(&:name)
     root_ids = @wbs_roots.map(&:root_id).uniq
     all_issues = if root_ids.any?
                    Issue.where(:root_id => root_ids)
@@ -26,7 +31,13 @@ class AgileWbsController < ApplicationController
     @wbs_rollups = Scrum::WbsRollup.compute(@wbs_roots, @wbs_children_by_parent)
     respond_to do |format|
       format.html
-      format.api { render :json => { :project_id => @project.id, :nodes => wbs_json_nodes(@wbs_roots) } }
+      format.api {
+        render :json => {
+          :project_id => @project.id,
+          :filters => { :sprint_id => @filter_sprint_id, :tracker_id => @filter_tracker_id },
+          :nodes => wbs_json_nodes(@wbs_roots)
+        }
+      }
     end
   end
 

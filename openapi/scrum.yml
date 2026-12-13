@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Redmine Scrum plugin API
+  title: Redmine Scrum & Agile plugin API
   version: 1.1.0
   description: |
     REST surface of the Scrum plugin. Every path accepts the `.json` suffix and
@@ -389,9 +389,10 @@ paths:
         '200': {description: Committed story points JSON}
   /agile/portfolio/update_status:
     post:
-      summary: Update project status on Portfolio Kanban
+      summary: Update project status on Portfolio Kanban, optionally storing the card position
       responses:
-        '200': {description: Status updated JSON}
+        '200': {description: Status updated JSON, with the stored position}
+        '403': {description: Not an administrator, or global Agile disabled}
   /sprints/{id}/retrospective:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -569,6 +570,54 @@ paths:
       summary: Agile hub listing the boards available to the user
       responses:
         '200': {description: Boards JSON}
+  /projects/{project_id}/agile_gantt/reschedule_preview:
+    post:
+      summary: Preview what a Gantt reschedule would move, without writing
+      responses:
+        '200': {description: Planned date changes JSON}
+  /projects/{project_id}/agile_gantt/undo_reschedule:
+    post:
+      summary: Undo the last Gantt reschedule of this project by the current user
+      responses:
+        '200': {description: Restored issue ids JSON}
+        '404': {description: Nothing to undo}
+  /projects/{project_id}/kanban_boards:
+    get:
+      summary: List the Kanban boards of a project
+      responses:
+        '200': {description: Boards JSON}
+  /projects/{project_id}/kanban_boards/{id}:
+    get:
+      summary: Get one Kanban board with its columns, WIP limits and policies
+      responses:
+        '200': {description: Board JSON}
+        '404': {description: Board not found in this project}
+  /agile/program:
+    get:
+      summary: Program board of epics against the open sprints
+      responses:
+        '200': {description: Epics with per-sprint progress JSON}
+  /scrum_board_queries:
+    get:
+      summary: List the current user's saved board views
+      responses:
+        '200': {description: Saved views JSON}
+    post:
+      summary: Create a saved board view with filters and colour rules
+      responses:
+        '200': {description: Created view JSON}
+        '422': {description: Invalid or duplicate name}
+  /scrum_board_queries/{id}:
+    put:
+      summary: Replace the filters or colour rules of a saved view
+      responses:
+        '200': {description: Updated view JSON}
+        '404': {description: Not the current user's view}
+    delete:
+      summary: Delete a saved board view
+      responses:
+        '200': {description: Deleted JSON}
+        '404': {description: Not the current user's view}
   /agile/portfolio:
     get:
       summary: Portfolio board grouped by project status
