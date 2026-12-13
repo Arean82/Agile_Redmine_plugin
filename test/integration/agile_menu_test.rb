@@ -33,7 +33,9 @@ class AgileMenuTest < Redmine::IntegrationTest
     set_agile_menu('account_menu', '1')
     get '/agile'
     assert_select '#account a.scrum-agile-menu'
-    assert_select '#top-menu a.scrum-agile-menu', :count => 0
+    # #account sits inside nav#top-menu, so the general menu is the selector that
+    # proves the entry did not also land there.
+    assert_select '#top-menu .general-menu a.scrum-agile-menu', :count => 0
   end
 
   def test_admin_menu_location
