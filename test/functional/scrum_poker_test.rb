@@ -12,7 +12,7 @@ class ScrumPokerTest < Redmine::ControllerTest
   def setup
     @project = Project.find(1)
     @project.enable_module!(:scrum)
-    @role = Role.find(2)
+    @role = @project.members.find_by(:user_id => 2).roles.first
     @issue = Issue.find(1)
     Scrum::Setting.stubs(:pbi_tracker_ids).returns([@issue.tracker_id])
     @request.session[:user_id] = 2
