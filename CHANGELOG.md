@@ -7,6 +7,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [1.1.0] - 2026-12-13
 
 ### Changed
+- **CI reports every failing test file**: the Ruby job previously ran the test files in a `for` loop under `set -e`, so it stopped at the first red file and the rest of the suite was never exercised — one push could only ever reveal one problem. It now runs every file, annotates each failure and fails the job once at the end; the JavaScript job also syntax-checks `assets/javascripts/*.js` with `node --check` before the tests.
 - **REST API completed**: 58 documented operations, every one accepting `X-Redmine-API-Key`. The WBS, Gantt, Kanban, Portfolio and Agile-hub controllers are API-capable, Poker is exposed, and new endpoints cover retrospectives, roadmap, epics, sprint statistics, PBI/task updates, backlog moves, bulk pending effort, time entries and release planning. `test/unit/openapi_test.rb` now fails if a documented operation does not accept an API key.
 - **No third-party libraries**: the vendored chart bundles were replaced by plugin-owned SVG charts (`assets/javascripts/charts.js`); burndown, pie and bar charts render from that code, so the plugin bundles no third-party code.
 - **Licence**: the plugin is licensed under the **GNU General Public License v2 or later**, matching Redmine. The text lives in `license.txt`; the README badge, the manual and the OpenAPI metadata agree with it.

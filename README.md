@@ -646,8 +646,10 @@ All three jobs run in CI on every push and pull request — see
 [.github/workflows/ci.yml](.github/workflows/ci.yml). The Ruby job runs against
 Redmine 6.0 and 7.0 across SQLite, MySQL and PostgreSQL, applies the plugin
 migrations, then runs every file under `test/unit`, `test/functional` and
-`test/integration` (59 files); the JavaScript job runs `node --test` over the 6
-files in `test/javascript`; the lint job runs the rake task above plus Rubocop.
+`test/integration` (60 files) — **all of them, even when one fails**, so a single
+run lists every broken file instead of stopping at the first; the JavaScript job
+syntax-checks `assets/javascripts/*.js` and runs `node --test` over the 6 files in
+`test/javascript`; the lint job runs the rake task above plus Rubocop.
 
 Two contract tests are worth knowing about because they fail on drift rather than
 on a broken page: `test/unit/openapi_test.rb` fails if a documented operation does
