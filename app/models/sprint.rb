@@ -329,7 +329,7 @@ class Sprint < ActiveRecord::Base
   end
 
   def capacity_summary
-    cap = sprint_efforts.sum(:effort).to_f
+    cap = efforts.sum(:effort).to_f
     comm = committed_hours.to_f
     pct = cap > 0 ? ((comm / cap) * 100.0).round(1) : 0.0
     {
@@ -344,7 +344,7 @@ class Sprint < ActiveRecord::Base
   # itself, a complex PBI through its leaf tasks, matching committed_hours.
   def capacity_by_member
     capacity = Hash.new(0.0)
-    sprint_efforts.includes(:user).each do |effort|
+    efforts.includes(:user).each do |effort|
       capacity[effort.user_id] += effort.effort.to_f if effort.user
     end
     committed = Hash.new(0.0)

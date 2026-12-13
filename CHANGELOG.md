@@ -30,6 +30,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - `redmine:plugins:scrum:lint` now syntax-checks `.rake` files and parses `openapi/scrum.yml` as well as the locales.
 
 ### Fixed
+- **Sprint capacity**: `Sprint#capacity_summary` and `#capacity_by_member` called a non-existent `sprint_efforts` association instead of the model's `efforts`, raising `NameError` on every sprint page with capacity data.
 - **Planning Poker authorization**: `poker_vote`, `poker_reveal` and `poker_commit` now resolve the issue through the project and check visibility; `poker_commit` also requires the issue to be editable and every poker action rejects non-PBI issues. Previously the actions had no project context and were denied to every user.
 - **Cross-project issue writes**: board status changes and WBS re-parent/create-child actions are now scoped to the project's visible issues, so an issue from another project cannot be moved or re-parented.
 - **Portfolio drag and drop**: the status endpoint accepts the project identifier used by the page links, so moving a project card works.
