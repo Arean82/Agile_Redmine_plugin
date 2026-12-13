@@ -1,0 +1,188 @@
+<% html_title(l(:label_agile_gantt)) %>
+<% can_edit = User.current.allowed_to?(:edit_agile_gantt, @project) %>
+
+<div class="contextual">
+  <% if @baselines.any? %>
+    <select id="agile-gantt-baseline-select">
+      <option value="">-- <%= l(:label_baseline) %> --</option>
+      <% @baselines.each do |b| %>
+        <option value="<%= b.id %>"><%= h(b.name) %></option>
+      <% end %>
+    </select>
+  <% end %>
+  <% if can_edit %>
+    <a href="#" id="agile-gantt-create-baseline" class="icon icon-add"><%= l(:label_create_baseline) %></a>
+    <a href="#" id="agile-gantt-delete-baseline" class="icon icon-del" style="display:none;"><%= l(:button_delete) %></a>
+  <% end %>
+</div>
+
+<h2><%= h(@project.name) %> &mdash; <%= l(:label_agile_gantt) %></h2>
+
+<div class="box" style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:12px;">
+  <span><strong>PV:</strong> <%= @evm[:pv] %>h</span>
+  <span><strong>EV:</strong> <%= @evm[:ev] %>h</span>
+  <span><strong>AC:</strong> <%= @evm[:ac] %>h</span>
+  <span><strong>CPI:</strong> <span style="color:<%= @evm[:cpi] >= 1.0 ? '#166534' : '#991b1b' %>;"><%= @evm[:cpi] %></span></span>
+  <span><strong>SPI:</strong> <span style="color:<%= @evm[:spi] >= 1.0 ? '#166534' : '#991b1b' %>;"><%= @evm[:spi] %></span></span>
+</div>
+
+<% if @sprints.any? %>
+  <div class="box" style="margin-bottom: 12px;">
+    <strong><%= l(:label_sprint_plural) %>:</strong>
+    <% @sprints.each do |s| %>
+      <span style="display:inline-block; margin-right: 10px; padding: 2px 6px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 4px;">
+        <%= h(s.name) %> (<%= s.sprint_start_date %> &ndash; <%= s.sprint_end_date %>)
+      </span>
+    <% end %>
+  </div>
+<% end %>
+
+<% if @issues.empty? %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% else %>
+  <%
+    dated = @issues.select { |i| i.start_date || i.due_date }
+    min_date = dated.map { |i| i.start_date || i.due_date }.min || Date.today
+    max_date = dated.map { |i| i.due_date || i.start_date }.max || (min_date + 14)
+    span_days = [(max_date - min_date).to_i + 1, 1].max
+  %>
+  <div class="autoscroll">
+    <table class="list">
+      <thead>
+        <tr>
+          <th><%= l(:field_subject) %></th>
+          <th><%= l(:field_start_date) %></th>
+          <th><%= l(:field_due_date) %></th>
+          <th style="min-width:260px;"><%= l(:label_gantt) %></th>
+          <% if can_edit %><th></th><% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% @issues.each do |issue| %>
+          <%
+            s_date = issue.start_date || issue.due_date
+            e_date = issue.due_date || issue.start_date
+            overdue = issue.due_date && !issue.closed? && issue.due_date < Date.today
+            left_pct = s_date ? (((s_date - min_date).to_f / span_days) * 100.0).round(1) : 0
+            width_pct = (s_date && e_date) ? ([((e_date - s_date).to_f + 1.0) / span_days * 100.0, 4.0].max).round(1) : 0
+          %>
+          <tr class="<%= cycle('odd', 'even') %>" data-issue-id="<%= issue.id %>">
+            <td><%= link_to "##{issue.id}", issue_path(issue) %> <%= h(issue.subject) %></td>
+            <td><%= issue.start_date || '-' %></td>
+            <td><%= issue.due_date || '-' %></td>
+            <td>
+              <% if s_date %>
+                <div style="position:relative; height:18px; background:#f1f5f9; border-radius:4px;">
+                  <div title="<%= issue.done_ratio.to_i %>%"
+                       style="position:absolute; left:<%= left_pct %>%; width:<%= width_pct %>%; height:18px; border-radius:4px; background:<%= overdue ? '#ef4444' : '#3b82f6' %>; color:#fff; font-size:11px; text-align:center; line-height:18px; overflow:hidden;">
+                    <%= issue.done_ratio.to_i %>%
+                  </div>
+                </div>
+              <% else %>
+                -
+              <% end %>
+              <div class="agile-gantt-baseline-track" data-issue-id="<%= issue.id %>" style="position:relative; height:8px; margin-top:2px;"></div>
+            </td>
+            <% if can_edit %>
+              <td style="white-space:nowrap;">
+                <a href="#" class="agile-gantt-shift" data-issue-id="<%= issue.id %>" data-shift="-1">-1d</a>
+                <a href="#" class="agile-gantt-shift" data-issue-id="<%= issue.id %>" data-shift="1">+1d</a>
+              </td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>
+
+<script>
+(function() {
+  var token = document.querySelector('meta[name="csrf-token"]');
+  var csrf = token ? token.content : '';
+
+  var ganttMinDate = new Date('<%= (@issues.any? ? min_date : Date.today).strftime('%Y-%m-%d') %>T00:00:00');
+  var ganttSpanDays = <%= @issues.any? ? span_days : 1 %>;
+  var ganttBaselines = <%= raw @baseline_payload.to_json.gsub('<', '\\u003c') %>;
+  var baselineSelect = document.getElementById('agile-gantt-baseline-select');
+  var deleteBaseline = document.getElementById('agile-gantt-delete-baseline');
+
+  function renderBaseline(baselineId) {
+    document.querySelectorAll('.agile-gantt-baseline-track').forEach(function (track) { track.innerHTML = ''; });
+    if (!baselineId) {
+      if (deleteBaseline) { deleteBaseline.style.display = 'none'; }
+      return;
+    }
+    if (deleteBaseline) { deleteBaseline.style.display = 'inline'; }
+    var baseline = ganttBaselines.filter(function (b) { return String(b.id) === String(baselineId); })[0];
+    if (!baseline) { return; }
+    document.querySelectorAll('tr[data-issue-id]').forEach(function (row) {
+      var entry = baseline.issues[row.dataset.issueId];
+      if (!entry) { return; }
+      var start = entry.start_date || entry.due_date;
+      var end = entry.due_date || entry.start_date;
+      if (!start) { return; }
+      var s = new Date(start + 'T00:00:00');
+      var e = new Date(end + 'T00:00:00');
+      var left = Math.max(0, ((s - ganttMinDate) / 86400000) / ganttSpanDays * 100);
+      var width = Math.max(((e - s) / 86400000 + 1) / ganttSpanDays * 100, 2);
+      var track = row.querySelector('.agile-gantt-baseline-track');
+      if (!track) { return; }
+      var bar = document.createElement('div');
+      bar.title = baseline.name + ': ' + start + ' → ' + end;
+      bar.style.cssText = 'position:absolute; left:' + left + '%; width:' + width +
+        '%; height:8px; border-radius:3px; background:#f59e0b; opacity:0.85;';
+      track.appendChild(bar);
+    });
+  }
+
+  if (baselineSelect) {
+    baselineSelect.addEventListener('change', function () { renderBaseline(baselineSelect.value); });
+    if (baselineSelect.value) { renderBaseline(baselineSelect.value); }
+  }
+
+  if (deleteBaseline) {
+    deleteBaseline.addEventListener('click', function (e) {
+      e.preventDefault();
+      var baselineId = baselineSelect ? baselineSelect.value : '';
+      if (!baselineId) { return; }
+      if (!window.confirm('<%= j(l(:text_confirm_delete_baseline)) %>')) { return; }
+      fetch('<%= j(project_agile_gantt_destroy_baseline_path(@project, 'BASELINE')) %>'.replace('BASELINE', baselineId), {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': csrf }
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.ok) { window.location.reload(); } else { window.alert(d.error || '<%= j(l(:label_generic_error)) %>'); }
+      });
+    });
+  }
+
+  var createBtn = document.getElementById('agile-gantt-create-baseline');
+  if (createBtn) {
+    createBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      var name = window.prompt('<%= j(l(:label_baseline_name_prompt)) %>', '<%= j(l(:label_baseline)) %> ' + new Date().toISOString().slice(0, 10));
+      if (!name) { return; }
+      fetch('<%= j(project_agile_gantt_create_baseline_path(@project)) %>', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ name: name })
+      }).then(function(r) { return r.json(); }).then(function(d) {
+        if (d.ok) { window.location.reload(); }
+      });
+    });
+  }
+
+  document.querySelectorAll('.agile-gantt-shift').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.preventDefault();
+      fetch('<%= j(project_agile_gantt_reschedule_path(@project)) %>', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ issue_id: btn.dataset.issueId, shift_days: btn.dataset.shift })
+      }).then(function(r) { return r.json(); }).then(function(d) {
+        if (d.ok) { window.location.reload(); } else { window.alert(d.error || '<%= j(l(:label_generic_error)) %>'); }
+      });
+    });
+  });
+})();
+</script>

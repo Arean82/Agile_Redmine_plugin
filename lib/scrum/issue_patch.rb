@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 require_dependency 'issue'
 
@@ -392,6 +390,31 @@ module Scrum
               !((value = custom_value.value).blank?)
             return (value == '1')
           end
+        end
+
+        # Visibility-independent variant for background work: the scheduler runs
+        # as Anonymous, so visible_custom_field_values would hide the field.
+        def scrum_blocked_value?
+          custom_field_id = Scrum::Setting.blocked_custom_field_id
+          return false if custom_field_id.nil? || custom_field_id.to_s.empty?
+          custom_value = custom_value_for(custom_field_id)
+          !custom_value.nil? && custom_value.value.to_s == '1'
+        end
+
+        def blocked_days
+          return 0 unless scrum_blocked_value?
+          cf_id = Scrum::Setting.blocked_custom_field_id.to_s
+          detail = JournalDetail.joins(:journal)
+                                .where(:journals => { :journalized_type => 'Issue', :journalized_id => id },
+                                       :property => 'cf', :prop_key => cf_id, :value => '1')
+                                .order('journals.created_on DESC')
+                                .first
+          since = detail ? detail.journal.created_on : (updated_on || created_on || Time.current)
+          ((Time.current - since) / 86400.0).floor
+        end
+
+        def blocker_escalated?(threshold_days = 3)
+          scrum_blocked_value? && blocked_days >= threshold_days
         end
 
         def move_pbi_to(position, other_pbi_id = nil)

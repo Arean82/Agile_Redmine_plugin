@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 # A user who opted out of scheduled reports. The audience filter removes their
 # address from every delivery, so an administrator cannot override it.

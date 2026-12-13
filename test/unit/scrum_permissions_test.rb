@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+
 require File.expand_path('../../test_helper', __FILE__)
 
 # Guards the bug where routed actions had no permission mapping and were
@@ -9,13 +11,21 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
   EXEMPT = {
     'scrum' => %w(new_pbi create_pbi new_task create_task move_to_last_sprint
                   move_not_closed_pbis_to_last_sprint move_to_product_backlog
-                  new_time_entry create_time_entry global_board)
+                  new_time_entry create_time_entry global_board),
+    # Global pages: login-only, and they filter their output per permission.
+    'agile_overview' => %w(index),
+    'agile_portfolio' => %w(index update_status)
   }.freeze
 
   CONTROLLERS = {
     'sprints' => SprintsController,
     'scrum' => ScrumController,
-    'product_backlog' => ProductBacklogController
+    'product_backlog' => ProductBacklogController,
+    'agile_wbs' => AgileWbsController,
+    'agile_gantt' => AgileGanttController,
+    'agile_kanban' => AgileKanbanController,
+    'agile_overview' => AgileOverviewController,
+    'agile_portfolio' => AgilePortfolioController
   }.freeze
 
   def test_every_public_action_is_mapped_to_a_permission

@@ -1,9 +1,7 @@
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+
 # Plugin's routes
 # See: http://guides.rubyonrails.org/routing.html
-
-# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 resources :projects do
   resources :sprints, :shallow => true do
@@ -16,6 +14,9 @@ resources :projects do
       post :save_retrospective
       get :roadmap
       get :epics
+      get :wbs
+      post :wbs_reparent
+      post :wbs_create_child
       post :sort
       post :spillover
       get :user_stats
@@ -37,6 +38,9 @@ resources :projects do
       get :burndown
       get :check_dependencies
       get :release_plan
+      get :wbs
+      post :wbs_reparent
+      post :wbs_create_child
     end
   end
   get "product_backlog/new_pbi/:tracker_id",
@@ -46,16 +50,39 @@ resources :projects do
   get "scrum/stats",
       :controller => :scrum, :action => :stats,
       :as => :scrum_stats
+
+  get "wbs", :to => "agile_wbs#index", :as => :project_agile_wbs
+  post "wbs/reparent", :to => "agile_wbs#reparent", :as => :project_agile_wbs_reparent
+  post "wbs/create_child", :to => "agile_wbs#create_child", :as => :project_agile_wbs_create_child
+  get "agile_gantt", :to => "agile_gantt#index", :as => :project_agile_gantt
+  get "agile_gantt/data", :to => "agile_gantt#data", :as => :project_agile_gantt_data
+  post "agile_gantt/reschedule", :to => "agile_gantt#reschedule", :as => :project_agile_gantt_reschedule
+  post "agile_gantt/create_baseline", :to => "agile_gantt#create_baseline", :as => :project_agile_gantt_create_baseline
+  delete "agile_gantt/baselines/:baseline_id", :to => "agile_gantt#destroy_baseline", :as => :project_agile_gantt_destroy_baseline
+  get "kanban", :to => "agile_kanban#index", :as => :project_agile_kanban
+  post "kanban/move", :to => "agile_kanban#move", :as => :project_agile_kanban_move
 end
 
 get "issues/:id/tasks", :controller => :scrum, :action => :pbi_tasks, :format => :json,
     :as => :scrum_pbi_tasks
 
 get "scrum/board", :controller => :scrum, :action => :global_board, :as => :scrum_global_board
+get "agile", :controller => :agile_overview, :action => :index, :as => :agile_overview
+get "agile/portfolio", :controller => :agile_portfolio, :action => :index, :as => :agile_portfolio
+post "agile/portfolio/update_status", :controller => :agile_portfolio, :action => :update_status, :as => :agile_portfolio_update_status
 
 post "issues/:id/story_points",
      :controller => :scrum, :action => :change_story_points,
      :as => :change_story_points
+post "issues/:id/poker_vote",
+     :controller => :scrum, :action => :poker_vote,
+     :as => :scrum_poker_vote
+post "issues/:id/poker_reveal",
+     :controller => :scrum, :action => :poker_reveal,
+     :as => :scrum_poker_reveal
+post "issues/:id/poker_commit",
+     :controller => :scrum, :action => :poker_commit,
+     :as => :scrum_poker_commit
 post "issues/:id/remaining_story_points",
      :controller => :scrum, :action => :change_remaining_story_points,
      :as => :change_remaining_story_points

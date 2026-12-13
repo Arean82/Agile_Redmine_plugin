@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+
 --- 
 scrum_sprint_effort_today:
   sprint_id: <%= ActiveRecord::FixtureSet.identify(:scrum_sprint_open) %>

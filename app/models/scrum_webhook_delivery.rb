@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 # One webhook attempt, successful or not, with the payload kept so an
 # administrator can resend it after the receiver has been fixed.

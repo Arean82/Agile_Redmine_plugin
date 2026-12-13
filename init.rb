@@ -1,9 +1,6 @@
 # encoding: UTF-8
 
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
-
 require_dependency File.dirname(__FILE__) + '/lib/scrum/helper_hooks'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/view_hooks'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/pdf_export'
@@ -19,6 +16,9 @@ require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_board_actions'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_effort_planning'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_burndown'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/sprint_statistics'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/wbs_actions'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/wbs_rollup'
+require_dependency File.dirname(__FILE__) + '/lib/scrum/blocker_escalator'
 
 require_dependency File.dirname(__FILE__) + '/lib/scrum/patches'
 
@@ -36,7 +36,7 @@ Redmine::Plugin.register :scrum do
   name              'Scrum Redmine plugin'
   author            'Arean Narrayan'
   description       'Enterprise Scrum methodology plugin for Redmine (Sprints, Product Backlog, Burndown & Velocity)'
-  version           '1.0.0'
+  version           '1.1.0'
   url               'https://github.com/Arean82/scrum'
   author_url        'https://github.com/Arean82'
   requires_redmine  :version_or_higher => '6.0.0'
@@ -46,10 +46,11 @@ Redmine::Plugin.register :scrum do
                     {:sprints => [:new, :create, :edit, :update, :destroy, :edit_effort, :update_effort, :spillover]},
                     :require => :member
     permission      :view_sprint_board,
-                    {:sprints => [:index, :show, :retrospective, :roadmap, :epics],
+                    {:sprints => [:index, :show, :retrospective, :roadmap, :epics, :wbs],
                      :scrum => [:pbi_tasks]}
     permission      :edit_sprint_board,
-                    {:sprints => [:change_issue_status, :sort, :save_retrospective, :quick_note],
+                    {:sprints => [:change_issue_status, :sort, :save_retrospective, :quick_note,
+                                  :wbs_reparent, :wbs_create_child],
                      :scrum => [:change_story_points, :change_remaining_story_points,
                                 :change_pending_effort, :change_assigned_to,
                                 :new_pbi, :create_pbi, :edit_pbi, :update_pbi,
@@ -63,10 +64,10 @@ Redmine::Plugin.register :scrum do
     permission      :view_sprint_stats, {:sprints => [:stats_index, :stats, :user_stats]}
     permission      :view_sprint_stats_by_member, {}
     permission      :view_product_backlog,
-                    {:product_backlog => [:index, :show, :check_dependencies]}
+                    {:product_backlog => [:index, :show, :check_dependencies, :wbs]}
     permission      :edit_product_backlog,
-                    {:product_backlog => [:new_pbi, :create_pbi],
-                     :scrum => [:edit_pbi, :update_pbi]},
+                    {:product_backlog => [:new_pbi, :create_pbi, :wbs_reparent, :wbs_create_child],
+                     :scrum => [:edit_pbi, :update_pbi, :poker_vote, :poker_reveal, :poker_commit]},
                     :require => :member
     permission      :sort_product_backlog,
                     {:product_backlog => [:sort],
@@ -91,13 +92,68 @@ Redmine::Plugin.register :scrum do
                     :require => :member
   end
 
+  project_module    :wbs do
+    permission      :view_wbs, {:agile_wbs => [:index]}, :read => true
+    permission      :edit_wbs, {:agile_wbs => [:reparent, :create_child]}, :require => :member
+  end
+
+  project_module    :agile_gantt do
+    permission      :view_agile_gantt, {:agile_gantt => [:index, :data]}, :read => true
+    permission      :edit_agile_gantt, {:agile_gantt => [:reschedule, :create_baseline, :destroy_baseline]}, :require => :member
+  end
+
+  project_module    :kanban do
+    permission      :view_kanban, {:agile_kanban => [:index]}, :read => true
+    permission      :edit_kanban, {:agile_kanban => [:move]}, :require => :member
+  end
+
   menu              :account_menu, :scrum_reports, {:controller => :scrum_reports, :action => :show},
                     :caption => :label_my_scrum_reports, :after => :my_account, :if => Proc.new { User.current.logged? }
+  # One Agile entry, reachable from the top menu, the account menu or the
+  # administration menu. The hub it opens links every global and project board.
+  agile_menu_positions = {
+    :top_menu => { :after => :projects },
+    :account_menu => { :after => :my_account },
+    :admin_menu => { :after => :users }
+  }
+  agile_menu_positions.each do |menu_name, position|
+    [
+      { :suffix => '_icon', :icon => 'agile', :icon_enabled => true },
+      { :suffix => '', :icon => nil, :icon_enabled => false }
+    ].each do |variant|
+      options = {
+        :caption => Proc.new { |_project| Scrum::Setting.agile_menu_caption.presence || I18n.t(:label_agile_global) },
+        :html => { :class => 'scrum-agile-menu' },
+        :if => Proc.new {
+          User.current.logged? &&
+            Scrum::Setting.enable_global_agile &&
+            Scrum::Setting.agile_menu_location == menu_name.to_s &&
+            Scrum::Setting.agile_menu_icon == variant[:icon_enabled] &&
+            (menu_name != :admin_menu || User.current.admin?)
+        }
+      }
+      if variant[:icon]
+        options[:icon] = variant[:icon]
+        options[:plugin] = :scrum
+      end
+      options.merge!(position)
+      menu menu_name,
+           :"agile_overview_#{menu_name}#{variant[:suffix]}",
+           { :controller => :agile_overview, :action => :index },
+           options
+    end
+  end
 
   menu              :project_menu, :product_backlog, {:controller => :product_backlog, :action => :index},
                     :caption => :label_menu_product_backlog, :after => :activity, :param => :project_id
   menu              :project_menu, :sprint, {:controller => :sprints, :action => :index},
                     :caption => :label_menu_sprint, :after => :activity, :param => :project_id
+  menu              :project_menu, :agile_wbs, {:controller => :agile_wbs, :action => :index},
+                    :caption => :label_wbs, :after => :sprint, :param => :project_id
+  menu              :project_menu, :agile_gantt, {:controller => :agile_gantt, :action => :index},
+                    :caption => :label_agile_gantt, :after => :agile_wbs, :param => :project_id
+  menu              :project_menu, :agile_kanban, {:controller => :agile_kanban, :action => :index},
+                    :caption => :label_agile_kanban, :after => :agile_gantt, :param => :project_id
 
   settings          :default => {:create_journal_on_pbi_position_change => '0',
                                  :doer_color => 'post-it-color-5',
@@ -148,6 +204,14 @@ Redmine::Plugin.register :scrum do
                                  :webhook_url => '',
                                  :dod_enforce => '0',
                                  :show_scope_creep => '0',
+                                 :wip_limits => {},
+                                 :blocker_escalation_days => 3,
+                                 :blocker_escalation_email => '0',
+                                 :agile_menu_location => 'top_menu',
+                                 :agile_menu_caption => '',
+                                 :agile_menu_icon => '1',
+                                 :enable_global_agile => '0',
+                                 :enable_global_board => '0',
                                  :wip_limit => 6,
                                  :max_report_deliveries => '200',
                                  :scheduler_interval_seconds => '60',

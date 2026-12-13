@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+
 require File.expand_path('../../test_helper', __FILE__)
 
 class ScrumPluginTest < ActiveSupport::TestCase

@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 # One attempt to deliver one schedule to one project. Kept so a failure stays
 # visible after a later success overwrites the schedule's last_status.

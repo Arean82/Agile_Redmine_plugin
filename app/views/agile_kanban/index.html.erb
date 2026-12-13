@@ -1,0 +1,218 @@
+<% html_title(l(:label_agile_kanban)) %>
+<% can_edit = User.current.allowed_to?(:edit_kanban, @project) %>
+
+<div class="ak-header">
+  <div class="ak-title-group">
+    <span class="ak-badge"><%= l(:label_agile_kanban).upcase %></span>
+    <h2><%= h(@project.name) %></h2>
+  </div>
+  <div class="ak-tabs">
+    <span class="ak-tab active"><%= l(:label_agile_kanban) %></span>
+    <% if @project.module_enabled?(:wbs) %>
+      <%= link_to l(:label_wbs), project_agile_wbs_path(@project), :class => 'ak-tab' %>
+    <% end %>
+    <% if @project.module_enabled?(:agile_gantt) %>
+      <%= link_to l(:label_agile_gantt), project_agile_gantt_path(@project), :class => 'ak-tab' %>
+    <% end %>
+  </div>
+</div>
+
+<div class="ak-toolbar">
+  <input type="text" id="ak-search" placeholder="<%= l(:label_search_cards) %>" />
+  <button type="button" id="ak-my-issues" class="ak-btn" data-user-id="<%= User.current.id %>"><%= l(:label_kanban_my_issues) %></button>
+  <select id="ak-swimlane" class="ak-btn">
+    <option value="none"><%= l(:label_swimlane_none) %></option>
+    <option value="assignee"><%= l(:label_swimlane_assignee) %></option>
+    <option value="priority"><%= l(:label_swimlane_priority) %></option>
+  </select>
+  <span class="ak-summary"><%= @issues_by_status.values.flatten.size %> <%= l(:label_issue_plural) %></span>
+  <% if can_edit %>
+    <button type="button" id="ak-new-issue-btn" class="ak-btn active">+ <%= l(:label_issue_new) %></button>
+  <% end %>
+</div>
+
+<div id="agile-kanban-warning" class="flash warning" style="display:none;"></div>
+
+<div class="ak-board">
+  <% @statuses.each_with_index do |st, idx| %>
+    <%
+      issues = @issues_by_status[st.id] || []
+      wip_limit = Scrum::Setting.wip_limit_for(st.id)
+      over_wip = wip_limit && issues.size > wip_limit
+      est_sum = issues.sum { |i| i.estimated_hours.to_f }.round(1)
+      colors = ['#94a3b8', '#3b82f6', '#f59e0b', '#8b5cf6', '#10b981', '#06b6d4']
+      top_color = over_wip ? '#dc2626' : colors[idx % colors.size]
+    %>
+    <div class="ak-col agile-kanban-col" data-status-id="<%= st.id %>" style="border-top: 3px solid <%= top_color %>;">
+      <div class="ak-col-head">
+        <div>
+          <strong><%= h(st.name) %></strong>
+          <span class="ak-count <%= over_wip ? 'over-wip' : '' %>">
+            <%= issues.size %><%= wip_limit ? "/#{wip_limit}" : '' %>
+          </span>
+        </div>
+        <div class="ak-col-sub"><%= l(:label_estimated_time) %>: <%= est_sum %>h</div>
+      </div>
+      <div class="ak-col-body">
+        <% issues.each do |issue| %>
+          <%
+            initials = issue.assigned_to ? issue.assigned_to.name.split.map { |w| w[0] }.join.upcase[0, 2] : ''
+          %>
+          <div class="ak-card agile-kanban-card"
+               draggable="<%= can_edit %>"
+               data-issue-id="<%= issue.id %>"
+               data-assignee-id="<%= issue.assigned_to_id %>"
+               data-assignee="<%= h(issue.assigned_to&.name || 'Unassigned') %>"
+               data-priority="<%= h(issue.priority&.name || '') %>">
+            <div class="ak-card-top">
+              <span class="ak-tracker"><%= h(issue.tracker&.name&.upcase) %></span>
+              <%= link_to "##{issue.id}", issue_path(issue), :class => 'ak-id' %>
+            </div>
+            <div class="ak-card-subject"><%= h(issue.subject) %></div>
+            <div class="ak-card-meta">
+              <% if issue.priority %>
+                <span class="ak-pill"><%= h(issue.priority.name) %></span>
+              <% end %>
+              <% if issue.category %>
+                <span class="ak-pill"><%= h(issue.category.name) %></span>
+              <% end %>
+              <% if issue.estimated_hours.to_f > 0 || issue.spent_hours.to_f > 0 %>
+                <span class="ak-hours"><%= issue.spent_hours.round(1) %>/<%= issue.estimated_hours.to_f.round(1) %>h</span>
+              <% end %>
+            </div>
+            <% if issue.done_ratio.to_i > 0 %>
+              <div class="ak-progress">
+                <div class="ak-progress-bar" style="width:<%= issue.done_ratio.to_i %>%;"></div>
+                <span><%= issue.done_ratio.to_i %>%</span>
+              </div>
+            <% end %>
+            <% if issue.assigned_to %>
+              <div class="ak-assignee">
+                <span class="ak-avatar"><%= initials %></span>
+                <span><%= h(issue.assigned_to.name) %></span>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</div>
+
+<style>
+  .ak-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px; }
+  .ak-title-group { display:flex; align-items:center; gap:8px; }
+  .ak-title-group h2 { margin:0; }
+  .ak-badge { background:#e0e7ff; color:#3730a3; font-size:11px; font-weight:700; padding:2px 8px; border-radius:4px; }
+  .ak-tabs { display:flex; gap:4px; }
+  .ak-tab { padding:5px 12px; border:1px solid #cbd5e1; border-radius:6px; text-decoration:none; color:#334155; font-size:12px; background:#fff; }
+  .ak-tab.active { background:#eff6ff; border-color:#3b82f6; color:#1d4ed8; font-weight:600; }
+  .ak-toolbar { display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .ak-toolbar input { padding:5px 10px; border:1px solid #cbd5e1; border-radius:6px; width:220px; }
+  .ak-btn { padding:5px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer; font-size:12px; }
+  .ak-btn.active { background:#1d4ed8; color:#fff; border-color:#1d4ed8; }
+  .ak-summary { margin-left:auto; font-size:12px; color:#64748b; }
+  .ak-board { display:flex; gap:12px; align-items:flex-start; overflow-x:auto; padding-bottom:8px; }
+  .ak-col { flex:1; min-width:250px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; }
+  .ak-col-head { padding:10px; border-bottom:1px solid #e2e8f0; background:#fff; border-radius:4px 4px 0 0; }
+  .ak-col-sub { font-size:11px; color:#64748b; margin-top:2px; }
+  .ak-count { font-size:12px; color:#475569; margin-left:4px; }
+  .ak-count.over-wip { color:#dc2626; font-weight:700; }
+  .ak-col-body { padding:8px; min-height:80px; }
+  .ak-card { background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:10px; margin-bottom:8px; box-shadow:0 1px 2px rgba(0,0,0,0.04); cursor:grab; }
+  .ak-card-top { display:flex; align-items:center; gap:6px; font-size:11px; color:#64748b; margin-bottom:4px; }
+  .ak-tracker { font-weight:700; color:#475569; }
+  .ak-card-subject { font-weight:600; color:#0f172a; margin-bottom:6px; font-size:13px; }
+  .ak-card-meta { display:flex; gap:4px; flex-wrap:wrap; align-items:center; margin-bottom:6px; }
+  .ak-pill { background:#f1f5f9; color:#334155; font-size:11px; padding:1px 6px; border-radius:4px; border:1px solid #e2e8f0; }
+  .ak-hours { font-size:11px; color:#64748b; margin-left:auto; }
+  .ak-progress { display:flex; align-items:center; gap:6px; font-size:11px; color:#64748b; margin-bottom:6px; }
+  .ak-progress-bar { height:5px; background:#10b981; border-radius:3px; flex:1; max-width:80px; }
+  .ak-assignee { display:flex; align-items:center; gap:6px; font-size:12px; color:#475569; }
+  .ak-avatar { width:20px; height:20px; border-radius:50%; background:#fde68a; color:#92400e; font-size:10px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+</style>
+
+<script>
+(function() {
+  var searchEl = document.getElementById('ak-search');
+  var myBtn = document.getElementById('ak-my-issues');
+  var onlyMine = false;
+  var myId = myBtn ? myBtn.dataset.userId : '';
+
+  function applyFilters() {
+    var q = (searchEl ? searchEl.value : '').toLowerCase();
+    document.querySelectorAll('.agile-kanban-card').forEach(function(card) {
+      var matchText = !q || card.textContent.toLowerCase().indexOf(q) !== -1;
+      var matchMine = !onlyMine || card.dataset.assigneeId === myId;
+      card.style.display = (matchText && matchMine) ? '' : 'none';
+    });
+  }
+
+  if (searchEl) { searchEl.addEventListener('input', applyFilters); }
+  if (myBtn) {
+    myBtn.addEventListener('click', function() {
+      onlyMine = !onlyMine;
+      myBtn.classList.toggle('active', onlyMine);
+      applyFilters();
+    });
+  }
+
+  var swimSelect = document.getElementById('ak-swimlane');
+  if (swimSelect) {
+    swimSelect.addEventListener('change', function() {
+      var mode = swimSelect.value;
+      document.querySelectorAll('.ak-col-body').forEach(function(body) {
+        var cards = Array.prototype.slice.call(body.querySelectorAll('.agile-kanban-card'));
+        cards.sort(function(a, b) {
+          if (mode === 'none') {
+            return parseInt(a.dataset.issueId, 10) - parseInt(b.dataset.issueId, 10);
+          }
+          return (a.dataset[mode] || '').localeCompare(b.dataset[mode] || '');
+        });
+        cards.forEach(function(c) { body.appendChild(c); });
+      });
+    });
+  }
+
+  var newBtn = document.getElementById('ak-new-issue-btn');
+  if (newBtn) {
+    newBtn.addEventListener('click', function() {
+      window.location.href = '<%= j(new_project_issue_path(@project)) %>';
+    });
+  }
+
+  <% if can_edit %>
+  var draggedId = null;
+  var token = document.querySelector('meta[name="csrf-token"]');
+  var csrf = token ? token.content : '';
+
+  document.querySelectorAll('.agile-kanban-card').forEach(function(card) {
+    card.addEventListener('dragstart', function() { draggedId = card.dataset.issueId; });
+  });
+
+  document.querySelectorAll('.agile-kanban-col').forEach(function(col) {
+    col.addEventListener('dragover', function(e) { e.preventDefault(); });
+    col.addEventListener('drop', function(e) {
+      e.preventDefault();
+      if (!draggedId) return;
+      fetch('<%= j(project_agile_kanban_move_path(@project)) %>', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ issue_id: draggedId, status_id: col.dataset.statusId })
+      }).then(function(r) { return r.json(); }).then(function(d) {
+        if (d.ok) {
+          if (d.wip_warning) {
+            var w = document.getElementById('agile-kanban-warning');
+            w.textContent = d.wip_warning;
+            w.style.display = 'block';
+          }
+          window.location.reload();
+        } else {
+          window.alert(d.error || '<%= j(l(:label_generic_error)) %>');
+        }
+      });
+    });
+  });
+  <% end %>
+})();
+</script>

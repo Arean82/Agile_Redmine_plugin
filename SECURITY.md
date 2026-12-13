@@ -47,7 +47,9 @@ following before deploying it.
 
 ### Authorization
 
-Every controller action is bound to a Redmine permission declared in `init.rb`:
+Every controller action is bound to a Redmine permission declared in `init.rb`,
+except the global Agile hub (`/agile`), which requires a signed-in user and only
+lists boards the user is allowed to open:
 
 | Permission | Scope | Grants |
 | --- | --- | --- |
@@ -68,6 +70,9 @@ Every controller action is bound to a Redmine permission declared in `init.rb`:
 | `edit_pending_effort` | project | Change pending effort, story points |
 | `view_remaining_story_points` | project | See remaining story points |
 | `edit_remaining_story_points` | project | Change remaining story points |
+| `view_wbs` / `edit_wbs` | project | See the WBS tree; create children and re-parent issues |
+| `view_agile_gantt` / `edit_agile_gantt` | project | See the Agile Gantt; reschedule issues and manage baselines |
+| `view_kanban` / `edit_kanban` | project | See the Kanban board; move cards |
 
 The `scrum` project module must be enabled on a project as well; disabling it
 removes access regardless of role permissions.
@@ -78,11 +83,18 @@ The REST endpoints accept a Redmine API key (`X-Redmine-API-Key` header or
 `key=` parameter) or HTTP Basic authentication, and require
 **Administration → Settings → API → Enable REST web service**. Requests are
 authorized against the same permissions as the HTML interface; an API key
-carries the permissions of its owning user only.
+carries the permissions of its owning user only. Planning Poker actions resolve
+the issue through `find_issue`, reject non-PBI trackers, and `poker_commit`
+requires the issue to be editable. Board and WBS writes re-check the issue's own
+project, so a member of one project cannot mutate an issue from another.
 
 ### Webhook egress
 
 When `webhook_url` is configured, closing a sprint POSTs JSON to that URL. The
+same transport is used for blocker-escalation alerts, which fire at most once per
+issue per day and are gated by `blocker_escalation_days`. Escalation emails are
+restricted to project members who can see the issue, so a private issue is never
+mailed to a member without visibility. The
 delivery runs on a detached worker, so the sprint close is not held for the
 connect and read timeouts. The client:
 

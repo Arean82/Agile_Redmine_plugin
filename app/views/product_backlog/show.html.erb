@@ -2,6 +2,62 @@
 
 <h2><%= l(:label_product_backlog) %></h2>
 
+<% if @sprint_capacities.present? %>
+  <div class="box" id="backlog-capacity">
+    <h3><%= l(:label_backlog_capacity) %></h3>
+    <table class="list">
+      <thead>
+        <tr>
+          <th><%= l(:label_sprint) %></th>
+          <th class="num"><%= l(:label_capacity_hours) %></th>
+          <th class="num"><%= l(:label_committed_hours) %></th>
+          <th class="num"><%= l(:label_utilization) %></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @sprint_capacities.each do |sprint| %>
+          <% summary = sprint.capacity_summary %>
+          <tr class="<%= cycle('odd', 'even') %>">
+            <td>
+              <%= link_to h(sprint.name), sprint_path(sprint) %>
+              <details>
+                <summary><%= l(:label_capacity_by_member) %></summary>
+                <table class="list">
+                  <thead>
+                    <tr>
+                      <th><%= l(:field_assigned_to) %></th>
+                      <th class="num"><%= l(:label_capacity_hours) %></th>
+                      <th class="num"><%= l(:label_committed_hours) %></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% sprint.capacity_by_member.each do |row| %>
+                      <tr>
+                        <td><%= row[:user] ? link_to_user(row[:user]) : l(:label_unassigned) %></td>
+                        <td class="num"><%= row[:capacity_hours] %></td>
+                        <td class="num" style="<%= 'color:#991b1b;font-weight:700;' if row[:overloaded] %>"><%= row[:committed_hours] %></td>
+                      </tr>
+                    <% end %>
+                  </tbody>
+                </table>
+              </details>
+            </td>
+            <td class="num"><%= summary[:capacity_hours] %></td>
+            <td class="num"><%= summary[:committed_hours] %></td>
+            <td class="num"><%= summary[:utilization_pct] %>%</td>
+            <td>
+              <% if summary[:overloaded] %>
+                <span style="color:#991b1b;font-weight:700;"><%= l(:label_overloaded) %></span>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>
+
 <table class="box attributes" width="100%">
   <%= render :partial => 'post_its/product_backlog/head',
              :locals => {:project => @project, :product_backlog => @product_backlog,
@@ -41,3 +97,53 @@
 <%= render :partial => 'common/scrum_footer' %>
 
 <%- heads_for_wiki_formatter -%>
+
+<div id="scrum-poker-bar" class="box" style="margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+  <strong><%= l(:label_planning_poker) %>:</strong>
+  <input type="number" id="scrum-poker-issue-id" placeholder="<%= l(:label_pbi) %>" style="width: 80px;" />
+  <input type="number" step="0.5" id="scrum-poker-points" placeholder="<%= l(:label_sp_abbr) %>" style="width: 70px;" />
+  <button type="button" id="scrum-poker-vote-btn"><%= l(:label_poker_vote) %></button>
+  <button type="button" id="scrum-poker-reveal-btn"><%= l(:label_poker_reveal) %></button>
+  <button type="button" id="scrum-poker-commit-btn"><%= l(:label_poker_commit) %></button>
+  <span id="scrum-poker-status" style="margin-left: 8px; font-size: 12px;"></span>
+</div>
+<script>
+(function() {
+  var token = document.querySelector('meta[name="csrf-token"]');
+  var csrf = token ? token.content : '';
+  var statusEl = document.getElementById('scrum-poker-status');
+  function issueId() { return (document.getElementById('scrum-poker-issue-id').value || '').trim(); }
+  function pts() { return (document.getElementById('scrum-poker-points').value || '').trim(); }
+
+  document.getElementById('scrum-poker-vote-btn').addEventListener('click', function() {
+    var id = issueId(); if (!id) return;
+    fetch('/issues/' + id + '/poker_vote', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({ story_points: pts() })
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      statusEl.textContent = d.ok ? '<%= j(l(:text_poker_voted, :points => 'POINTS')) %>'.replace('POINTS', d.story_points) : (d.error || '<%= j(l(:label_generic_error)) %>');
+    });
+  });
+
+  document.getElementById('scrum-poker-reveal-btn').addEventListener('click', function() {
+    var id = issueId(); if (!id) return;
+    fetch('/issues/' + id + '/poker_reveal', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      if (d.ok && d.votes) {
+        statusEl.textContent = d.votes.map(function(v) { return '<%= j(l(:text_poker_vote_entry, :user => 'USER', :points => 'POINTS')) %>'.replace('USER', v.user || '<%= j(l(:label_user)) %>').replace('POINTS', v.story_points); }).join(', ');
+      }
+    });
+  });
+
+  document.getElementById('scrum-poker-commit-btn').addEventListener('click', function() {
+    var id = issueId(); if (!id) return;
+    fetch('/issues/' + id + '/poker_commit', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({ story_points: pts() })
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      if (d.ok) { statusEl.textContent = '<%= j(l(:text_poker_committed, :points => 'POINTS')) %>'.replace('POINTS', d.story_points); } else { statusEl.textContent = d.error || '<%= j(l(:label_generic_error)) %>'; }
+    });
+  });
+})();
+</script>

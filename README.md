@@ -1,9 +1,9 @@
 # Redmine Scrum Plugin
 
-[![Version](https://img.shields.io/badge/version-1.0.0-green.svg)](https://github.com/Arean82/scrum/releases)
+[![Version](https://img.shields.io/badge/version-1.1.0-green.svg)](https://github.com/Arean82/scrum/releases)
 [![Redmine](https://img.shields.io/badge/redmine->=6.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
 [![Ruby](https://img.shields.io/badge/ruby->=3.3-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](license.txt)
+[![License: GPLv2](https://img.shields.io/badge/License-GPLv2-blue.svg)](license.txt)
 [![CI](https://github.com/Arean82/scrum/actions/workflows/ci.yml/badge.svg)](https://github.com/Arean82/scrum/actions/workflows/ci.yml)
 
 *Maintained and developed by **Arean Narrayan** (<arean@synorastudio.in>)*
@@ -111,7 +111,8 @@ Compatible with **Redmine 6.x and 7.x** on **Ruby 3.3+** and **Rails 7.2+**.
 
 ### Analytics
 
-All charts are produced from journal history, not estimates:
+All charts are drawn by the plugin's own SVG code (`assets/javascripts/charts.js`) and
+built from journal history, not estimates:
 
 - Sprint **burndown** by hours and by story points.
 - Sprint **burnup** — completed scope against total scope.
@@ -121,6 +122,25 @@ All charts are produced from journal history, not estimates:
 - Cross-project **global board** at `/scrum/board` with named, saved filter
   presets.
 - Global statistics page at `/scrum/stats`.
+
+### Agile modules (WBS, Gantt, Kanban, Portfolio)
+
+WBS, Agile Gantt, Kanban and the portfolio board are independent project
+modules, so a project can enable any combination without enabling Sprints.
+
+- **WBS** — an Epic → PBI → task tree with rolled-up story points, estimated
+  hours, pending effort, spent time and completion. Issues can be created under
+  a node and dragged to a new parent (or to the top level).
+- **Agile Gantt** — dated bars, EVM (`PV`, `EV`, `AC`, `CPI`, `SPI`), sprint
+  overlays when Scrum is also enabled, baselines with snapshot comparison, and
+  a one-day reschedule action.
+- **Kanban** — a standalone status board with drag and drop, WIP counters,
+  search, *My issues*, swimlanes by assignee or priority, and a new-issue
+  shortcut.
+- **Portfolio** — a project-status board for programme-level visibility, with
+  drag and drop for administrators. Enabled by the global Agile settings.
+- **One Agile menu** — a single configurable entry opens an Agile hub that lists
+  every global board and every project's Scrum, WBS, Gantt and Kanban links.
 
 ### Notifications
 
@@ -174,8 +194,9 @@ Developed and tested against **Redmine 7.0.3 / Rails 8.1.4 / Ruby 4.0.9**.
 3. Restart Redmine (application server, and your process manager if you run
    Passenger or Puma under one).
 
-4. Enable the **Scrum** module on each project that needs it:
-   **Project → Settings → Modules → Scrum**.
+4. Enable the modules each project needs under **Project → Settings →
+   Modules**: **Scrum**, **WBS**, **Agile Gantt**, **Kanban**. The portfolio
+   board is global and is switched on under the plugin's **Agile** setting.
 
 5. Configure the plugin: **Administration → Plugins → Scrum → Configure**.
 
@@ -207,7 +228,7 @@ bundle exec rake redmine:plugins:migrate NAME=scrum VERSION=0 RAILS_ENV=producti
 ## Configuration
 
 Settings live under **Administration → Plugins → Scrum → Configure**, split into
-three tabs. 50 defaults are declared in `init.rb`; every value below is read
+three tabs. 61 defaults are declared in `init.rb`; every value below is read
 through `Scrum::Setting`.
 
 ### General & Spillover
@@ -246,6 +267,13 @@ through `Scrum::Setting`.
 | `inherit_pbi_attributes` | on | New tasks inherit attributes from their PBI |
 | `clear_new_tasks_assignee` | on | Leave new tasks unassigned |
 | `verification_activity_ids` | empty | Time-entry activities treated as verification |
+| `wip_limit` | `6` | Default WIP limit used when a status has no override |
+| `wip_limits` | empty | Per-status WIP limits, keyed by status id |
+| `blocker_escalation_days` | `3` | Blocked days before an escalation alert; `0` disables it |
+| `blocker_escalation_email` | off | Also email project members on escalation |
+| `agile_menu_location` | `top_menu` | Where the single Agile entry is shown: top, account, administration or hidden |
+| `agile_menu_caption` | empty | Custom caption for the Agile entry; empty uses the translation |
+| `agile_menu_icon` | on | Show the plugin's Agile icon next to the entry |
 | per-tracker fields | — | Which core and custom fields appear on cards |
 
 Leaving `task_status_ids` or `pbi_status_ids` empty is a supported state: the
@@ -343,7 +371,7 @@ It sends one mail per active project with the Scrum module, to the addresses in
 
 ## Permissions
 
-The plugin registers 17 permissions. Grant them **per role** in
+The plugin registers 23 permissions. Grant them **per role** in
 **Administration → Roles and permissions**, and enable the **Scrum** module per
 project.
 
@@ -366,6 +394,12 @@ project.
 | `edit_pending_effort` | project | Change pending effort and story points |
 | `view_remaining_story_points` | project | See remaining story points |
 | `edit_remaining_story_points` | project | Change remaining story points |
+| `view_wbs` | project | See the WBS tree |
+| `edit_wbs` | project | Create children and reparent WBS issues |
+| `view_agile_gantt` | project | See the Agile Gantt and its data |
+| `edit_agile_gantt` | project | Reschedule issues and manage baselines |
+| `view_kanban` | project | See the project Kanban board |
+| `edit_kanban` | project | Move Kanban cards |
 
 ---
 
@@ -374,6 +408,11 @@ project.
 Enable **Administration → Settings → API → Enable REST web service**. Authenticate
 with `X-Redmine-API-Key: <key>` or HTTP Basic. Requests are authorized against
 the same permissions as the web interface.
+
+58 operations are exposed across sprints, PBIs and tasks, the product backlog,
+analytics, retrospectives, WBS, Gantt, Kanban, Portfolio and Poker. Every
+operation documented in `openapi/scrum.yml` accepts an API key — a test enforces
+it, so the document cannot advertise an endpoint a client cannot call.
 
 ### Sprints
 
@@ -399,6 +438,22 @@ the same permissions as the web interface.
 | `POST` | `/scrum/:sprint_id/create_pbi.json` | Create a PBI directly in a sprint |
 | `POST` | `/scrum/:pbi_id/create_task.json` | Create a task under a PBI |
 | `POST` | `/sprints/quick_note.json` | Append a note to an issue (`issue_id`, `notes`) |
+| `GET` | `/sprints/:id/retrospective.json` | Sprint retrospective |
+| `POST` | `/sprints/:id/save_retrospective.json` | Save the retrospective (free-text fields) |
+| `GET` | `/sprints/:id/roadmap.json` | Sprints and target versions for the roadmap |
+| `GET` | `/sprints/:id/epics.json` | Paginated PBIs with their task ids |
+| `GET` | `/sprints/:id/stats.json` | Sprint statistics (points, capacity, cycle time, CFD, burnup) |
+| `GET` | `/sprints/:id/wbs.json` | Work-breakdown tree with rollups |
+| `POST` | `/sprints/:id/wbs_reparent.json` | Re-parent an issue (`issue_id`, `parent_id`) |
+| `POST` | `/sprints/:id/wbs_create_child.json` | Create a child issue (`parent_id`, `subject`) |
+| `PUT` | `/scrum/:pbi_id/update_pbi.json` | Update a PBI (same `issue[...]` payload as the form) |
+| `PUT` | `/scrum/:id/update_task.json` | Update a task |
+| `GET` | `/scrum/:pbi_id/move/:position.json` | Move a PBI (`top`, `bottom`, `before`, `after`) |
+| `POST` | `/scrum/:pbi_id/move_to_last_sprint.json` | Move a PBI to the last sprint |
+| `POST` | `/scrum/:pbi_id/move_to_product_backlog.json` | Move a PBI to the product backlog |
+| `POST` | `/issues/:id/pending_efforts.json` | Update several pending-effort rows (`pending_efforts[id]`) |
+| `POST` | `/issues/:id/time_entry.json` | Log time (`time_entry[hours]`, `spent_on`, `activity_id`, `comments`) |
+| `GET` | `/scrum/stats.json` | Project-level Scrum statistics |
 
 ### Product backlog
 
@@ -406,6 +461,13 @@ the same permissions as the web interface.
 | --- | --- | --- |
 | `GET` | `/product_backlog/:id.json` | Backlog with its PBIs, positions, story-point totals and per-PBI status |
 | `POST` | `/product_backlog/:id/sort.json` | Reorder the backlog (`pbi[]=id&pbi[]=id`); returns an array of dependency warnings |
+| `GET` | `/product_backlog/:id/check_dependencies.json` | Invalid dependencies for the backlog |
+| `POST` | `/product_backlog/:id/create_pbi.json` | Add a PBI to the backlog |
+| `GET` | `/product_backlog/:id/burndown.json` | Product burndown series |
+| `GET` | `/product_backlog/:id/release_plan.json` | Projected sprints at a given velocity |
+| `GET` | `/product_backlog/:id/wbs.json` | Work-breakdown tree with rollups |
+| `POST` | `/product_backlog/:id/wbs_reparent.json` | Re-parent an issue |
+| `POST` | `/product_backlog/:id/wbs_create_child.json` | Create a child issue |
 
 ### Analytics
 
@@ -414,8 +476,31 @@ the same permissions as the web interface.
 | `GET` | `/sprints/:id/user_stats.json` | Per-user effort and completion statistics |
 | `GET` | `/sprints/:id/burndown_data.json` | Burndown series |
 
-Errors are returned as `422` with a JSON `errors` array; unauthenticated requests
-receive `401`, unauthorized ones `403`.
+### Agile modules
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/projects/:project_id/wbs/reparent.json` | Reparent a WBS issue (`issue_id`, optional `parent_id`) |
+| `POST` | `/projects/:project_id/wbs/create_child.json` | Create a child issue (`parent_id`, `subject`) |
+| `GET` | `/projects/:project_id/agile_gantt/data.json` | Gantt issues, sprints and EVM |
+| `POST` | `/projects/:project_id/agile_gantt/reschedule.json` | Shift an issue (`issue_id`, `shift_days`) or set dates |
+| `POST` | `/projects/:project_id/agile_gantt/create_baseline.json` | Snapshot the schedule (`name`) |
+| `DELETE` | `/projects/:project_id/agile_gantt/baselines/:baseline_id` | Delete a baseline |
+| `POST` | `/projects/:project_id/kanban/move.json` | Move a card (`issue_id`, `status_id`) |
+| `POST` | `/issues/:id/poker_vote.json` | Submit a Planning Poker vote (`story_points`) |
+| `POST` | `/issues/:id/poker_reveal.json` | Reveal votes for a PBI |
+| `POST` | `/issues/:id/poker_commit.json` | Commit story points (`story_points`) |
+| `POST` | `/agile/portfolio/update_status.json` | Move a project between portfolio columns (`project_id`, `status`) |
+| `GET` | `/agile.json` | Agile hub: global boards and the projects with Agile modules |
+| `GET` | `/agile/portfolio.json` | Portfolio board grouped by project status |
+| `GET` | `/projects/:project_id/wbs.json` | Project work-breakdown tree |
+| `GET` | `/projects/:project_id/agile_gantt.json` | Gantt issues, sprints, EVM and baselines |
+| `GET` | `/projects/:project_id/kanban.json` | Kanban columns and their issues |
+
+Every operation above is authenticated the same way and is listed in
+`openapi/scrum.yml`; `test/unit/openapi_test.rb` fails if a documented operation
+does not accept an API key. Errors are returned as `422` with a JSON `errors`
+array; unauthenticated requests receive `401`, unauthorized ones `403`.
 
 ---
 
@@ -561,10 +646,12 @@ checklist. Report vulnerabilities privately — never in a public issue.
 - [SECURITY.md](SECURITY.md) — security policy and hardening guidance.
 - [openapi/scrum.yml](openapi/scrum.yml) — OpenAPI 3.0 description of every API
   operation, checked against the router by `test/unit/openapi_test.rb`.
+- [scrum.md](scrum.md) — narrative API guide with response examples (the OpenAPI
+  document remains the canonical contract).
 - Scheduled report deliverability is monitored through the
   `scrum_runner_heartbeats` table, which the admin screen reads to warn when the
   OS cron entry is missing.
-- [license.txt](license.txt) — MIT licence text.
+- [license.txt](license.txt) — GNU General Public License v2 text.
 
 ---
 
@@ -593,9 +680,5 @@ version, the full error from the log, and the steps that reproduce it.
 
 ## License
 
-Distributed under the **MIT License**. See [license.txt](license.txt) for the
-full text.
+Distributed under the **GNU General Public License, version 2 or later**. See [license.txt](license.txt) for the full text.
 
-Every source file carries the same MIT header. The plugin began as a fork of
-`redmine-plugin-scrum` by Emilio González Montaña; that authorship is preserved
-in the file headers and in `license.txt`.

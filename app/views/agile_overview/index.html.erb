@@ -1,0 +1,61 @@
+<% html_title(l(:label_agile_global)) %>
+
+<h2><%= l(:label_agile_boards) %></h2>
+
+<% if @global_board || @global_agile %>
+  <div class="box">
+    <% links = [] %>
+    <% links << link_to(l(:label_global_board), scrum_global_board_path) if @global_board %>
+    <% links << link_to(l(:label_agile_portfolio), agile_portfolio_path) if @global_agile %>
+    <%= safe_join(links, ' · ') %>
+  </div>
+<% end %>
+
+<%
+  rows = @projects.map do |project|
+    links = []
+    if project.module_enabled?(:scrum)
+      if User.current.allowed_to?(:view_sprint_board, project)
+        links << link_to(l(:label_sprint_board),
+                         url_for(:controller => 'sprints', :action => 'index', :project_id => project))
+      end
+      if User.current.allowed_to?(:view_product_backlog, project)
+        links << link_to(l(:label_product_backlog),
+                         url_for(:controller => 'product_backlog', :action => 'index', :project_id => project))
+      end
+    end
+    if project.module_enabled?(:wbs) && User.current.allowed_to?(:view_wbs, project)
+      links << link_to(l(:label_wbs), project_agile_wbs_path(project))
+    end
+    if project.module_enabled?(:agile_gantt) && User.current.allowed_to?(:view_agile_gantt, project)
+      links << link_to(l(:label_agile_gantt), project_agile_gantt_path(project))
+    end
+    if project.module_enabled?(:kanban) && User.current.allowed_to?(:view_kanban, project)
+      links << link_to(l(:label_agile_kanban), project_agile_kanban_path(project))
+    end
+    [project, links] unless links.empty?
+  end.compact
+%>
+
+<% if rows.empty? %>
+  <p class="nodata"><%= l(:text_no_agile_boards) %></p>
+<% else %>
+  <div class="autoscroll">
+    <table class="list">
+      <thead>
+        <tr>
+          <th><%= l(:field_project) %></th>
+          <th><%= l(:label_boards) %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.each do |project, links| %>
+          <tr class="<%= cycle('odd', 'even') %>">
+            <td><%= link_to_project(project) %></td>
+            <td><%= safe_join(links, ' · ') %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

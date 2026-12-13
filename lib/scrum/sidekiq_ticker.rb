@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 module Scrum
   # Runs the schedule tick as a daemon, inside the Sidekiq server process that the

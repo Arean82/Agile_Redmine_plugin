@@ -1,8 +1,6 @@
-# frozen_string_literal: true
-
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
+
+# frozen_string_literal: true
 
 class SprintMailer < ActionMailer::Base
   helper :application
@@ -15,6 +13,15 @@ class SprintMailer < ActionMailer::Base
 
     @project = @sprint.project
     mail to: recipients, subject: "[#{@project.name}] #{I18n.t(:mail_subject_sprint_completed, :sprint => @sprint.name)}"
+  end
+
+  def blocker_aged(issue_id, recipients)
+    @issue = Issue.find_by(id: issue_id)
+    return unless @issue
+
+    @project = @issue.project
+    mail to: recipients,
+         subject: "[#{@project.name}] #{I18n.t(:mail_subject_blocker_aged, :issue => "##{@issue.id}")}"
   end
 
   def monthly_report(project, recipients, summary, pdf = nil)

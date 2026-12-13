@@ -1,9 +1,17 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 module Scrum
   class Setting
+
+    def self.wip_limit_for(status_id)
+      limits = setting_or_default(:wip_limits)
+      if limits.is_a?(Hash)
+        val = (limits[status_id.to_s] || limits[status_id.to_i]).to_i
+        return val if val > 0
+      end
+      global = wip_limit
+      global > 0 ? global : nil
+    end
 
     %w(auto_update_pbi_status
        check_dependencies_on_pbi_sorting
@@ -27,7 +35,11 @@ module Scrum
        use_remaining_story_points
        default_sprint_shared
        dod_enforce
-       show_scope_creep).each do |setting|
+       show_scope_creep
+       blocker_escalation_email
+       agile_menu_icon
+       enable_global_agile
+       enable_global_board).each do |setting|
       src = <<-END_SRC
     def self.#{setting}
         setting_or_default_boolean(:#{setting})
@@ -136,6 +148,19 @@ module Scrum
   def self.wip_limit
       setting_or_default_integer(:wip_limit, :min => 1, :max => 100)
     end
+
+  def self.blocker_escalation_days
+    setting_or_default_integer(:blocker_escalation_days, :min => 0, :max => 365)
+  end
+
+  def self.agile_menu_location
+    value = setting_or_default(:agile_menu_location).to_s
+    %w(top_menu account_menu admin_menu none).include?(value) ? value : 'top_menu'
+  end
+
+  def self.agile_menu_caption
+    setting_or_default(:agile_menu_caption).to_s
+  end
 
   def self.default_sprint_days
       setting_or_default_integer(:default_sprint_days, :min => 1, :max => 20)

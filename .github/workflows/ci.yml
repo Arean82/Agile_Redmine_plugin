@@ -143,7 +143,7 @@ jobs:
           bundler-cache: true
           working-directory: redmine
 
-      - name: Syntax-check Ruby, compile ERB, parse locales
+      - name: Syntax-check Ruby/Rake, compile ERB, parse SVG, locales and OpenAPI
         working-directory: redmine
         run: bundle exec rake redmine:plugins:scrum:lint
 

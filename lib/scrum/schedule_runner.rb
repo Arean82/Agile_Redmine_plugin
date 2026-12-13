@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 module Scrum
   # Entry point for the OS cron line. Runs in its own process, so a multi-worker
@@ -11,9 +9,23 @@ module Scrum
 
     def self.run!(options = {})
       limit = (options[:max_deliveries] || max_deliveries).to_i
-      ScrumReportSchedule.with_cached_target_projects do
+      result = ScrumReportSchedule.with_cached_target_projects do
         run_due(limit)
       end
+      run_blocker_escalation
+      result
+    end
+
+    # The alert table already deduplicates per issue per day; this cache only
+    # avoids rescanning the issue table on every scheduler tick.
+    def self.run_blocker_escalation
+      Rails.cache.fetch('scrum:blocker_escalation', :expires_in => 10.minutes) do
+        Scrum::BlockerEscalator.run!
+        true
+      end
+    rescue StandardError => e
+      Rails.logger.error("Scrum blocker escalation failed: #{e.class}: #{e.message}")
+      false
     end
 
     def self.run_due(limit)

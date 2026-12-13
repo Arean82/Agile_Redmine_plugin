@@ -13,13 +13,13 @@ Redmine classes: everything is added through Redmine's own extension points.
 
 | Layer | Where | Responsibility |
 | --- | --- | --- |
-| Registration | `init.rb` | Plugin metadata, project module, permissions, menus, settings defaults, `require`s |
+| Registration | `init.rb` | Plugin metadata, four project modules (`scrum`, `wbs`, `agile_gantt`, `kanban`), permissions, the configurable single Agile menu, settings defaults, `require`s |
 | Patch layer | `lib/scrum/*_patch.rb`, `lib/scrum/patches.rb` | Adds columns, associations, validations and helpers to core classes |
 | Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective` and the report-scheduling models |
 | Behaviour mixins | `lib/scrum/sprint_*.rb`, `lib/scrum/sprint_board_actions.rb` | Board, burndown, statistics, effort planning and board actions, mixed into controllers |
-| Controllers | `app/controllers/` | Five controllers, one per screen plus the admin/self-service report screens |
+| Controllers | `app/controllers/` | Ten controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban and Portfolio screens, and the single Agile hub |
 | Views | `app/views/` | Board, backlog, roadmap, epics, stats, retrospectives, reports, settings, help |
-| Assets | `assets/` | One plugin stylesheet and script, plus vendored chart libraries; no build step |
+| Assets | `assets/` | One plugin stylesheet, the board script, and plugin-owned SVG charts (`charts.js`); no build step and no third-party libraries |
 | Background work | `lib/scrum/*job.rb`, `lib/scrum/sidekiq_ticker.rb` | Report delivery, webhook delivery, the schedule tick |
 | Exports | `lib/scrum/pdf_export.rb`, `lib/scrum/csv_sanitizer.rb` | Shared PDF table builder and CSV cell hardening |
 
@@ -77,6 +77,9 @@ because they live on core tables.
 | `scrum_webhook_deliveries` | One row per webhook attempt, newest 200 kept | `url`, `success`, `payload` |
 | `scrum_runner_heartbeats` | One row per scheduler tick, newest 200 kept | `ran_at`, `due_count`, `enqueued_count` |
 | `scrum_scheduler_leases` | Singleton `id = 1` lease row | `owner`, `locked_until`, `last_tick_at` |
+| `scrum_poker_votes` | Async Planning Poker votes, one per issue and user | `issue_id`, `user_id`, `story_points`, `revealed` |
+| `agile_gantt_baselines` | Gantt schedule snapshots | `project_id`, `name`, `snapshot_json`, `created_by_id` |
+| `scrum_blocker_alerts` | One escalation alert per issue per day | `issue_id`, `alerted_on` (unique together) |
 
 Columns added to Redmine tables:
 
@@ -98,6 +101,10 @@ Columns added to Redmine tables:
   recreates it if a restored database lost it.
 - **Positions are per sprint and per backlog**, assigned on move and renumbered
   by the sort endpoints.
+- **A blocked issue alerts at most once per day**, enforced by the unique
+  `(issue_id, alerted_on)` index on `scrum_blocker_alerts`.
+- **WBS rollups have one implementation**, `Scrum::WbsRollup`, shared by the
+  project-level and sprint/backlog WBS screens.
 
 ---
 
@@ -164,6 +171,9 @@ Sidekiq server process
   schedule.
 - **After deploying, `sudo systemctl restart sidekiq` is required** — the thread
   starts on Sidekiq's `:startup` hook.
+- **Blocker escalation** runs from the same tick at most every ten minutes
+  (`Rails.cache` gate); `Scrum::BlockerEscalator` posts the webhook and,
+  optionally, emails project members once per issue per day.
 
 `redmine:plugins:scrum:run_schedules` remains available for an OS scheduler and
 routes through the same lease and claim logic.
@@ -185,7 +195,7 @@ Excel, Sheets and LibreOffice rather than a formula.
 
 ## 7. Internationalisation
 
-- Seven locales in `config/locales/`, at exact key parity (391 keys each).
+- Seven locales in `config/locales/`, at exact key parity (462 keys each).
   `test/unit/locale_completeness_test.rb` fails if any locale drifts.
 - No user-facing string is hardcoded in views or scripts; text reaches the browser
   through `data-*` attributes and `l()` / `I18n.t`.
@@ -200,7 +210,7 @@ Excel, Sheets and LibreOffice rather than a formula.
 
 | Boundary | Rule |
 | --- | --- |
-| Permissions | Every controller action resolves to a permission in `init.rb`; `edit_pbi`, `update_pbi`, `update_task` additionally require `editable?` |
+| Permissions | Every controller action resolves to a permission in `init.rb`; `edit_pbi`, `update_pbi`, `update_task`, `poker_commit` additionally require `editable?`; poker actions reject non-PBI issues |
 | Attribute assignment | Request attributes go through Redmine's `safe_attributes`, so a posted `issue[project_id]` is filtered by the user's rights |
 | Sprint assignment | Checked explicitly (`assign_sprint!`) because it is written outside `safe_attributes` |
 | Report audience | Selected users are filtered to project members; opt-outs cannot be overridden; a schedule only targets projects with the module enabled |
@@ -216,9 +226,9 @@ See [SECURITY.md](SECURITY.md) for the full policy.
 
 | Suite | Covers |
 | --- | --- |
-| `test/unit/` | Models, the cron parser, PDF and CSV helpers, permissions, locale parity, regressions |
-| `test/functional/` | Controllers, JSON contracts, admin and self-service report screens |
-| `test/integration/` | Board round trips and the schedules page |
+| `test/unit/` | Models, WBS rollup, the cron parser, PDF and CSV helpers, permissions, locale parity, the OpenAPI contract (route + API-key coverage), regressions |
+| `test/functional/` | Controllers, JSON contracts, admin and self-service report screens, poker authorization, the Agile hub, and the Gantt and Portfolio screens |
+| `test/integration/` | Board round trips, the schedules page, and the Agile menu/hub rendering |
 | `test/javascript/` | Board logic with `node --test` |
 | `redmine:plugins:scrum:lint` | `ruby -c` on every Ruby file, ERB compile on every template, YAML parse on every locale |
 
@@ -235,3 +245,5 @@ See [SECURITY.md](SECURITY.md) for the full policy.
 5. Register the route in `config/routes.rb` and the operation in
    `openapi/scrum.yml`; `test/unit/openapi_test.rb` pins the two together.
 6. Export text through `CsvSanitizer` and tables through `PdfExport`.
+7. Add the action to the controller's `accept_api_auth` list and document it in
+   `openapi/scrum.yml`, or `test/unit/openapi_test.rb` fails.

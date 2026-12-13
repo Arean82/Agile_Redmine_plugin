@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 # Lets the plugin run its own schedule tick without an OS cron entry, while
 # keeping the work to one process at a time: a web worker only proceeds after it

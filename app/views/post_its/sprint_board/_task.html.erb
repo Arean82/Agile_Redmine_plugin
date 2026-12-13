@@ -79,3 +79,9 @@
                        :other_pbi_status_ids => other_pbi_status_ids,
                        :task_id => task_id,
                        :task => task}) %>
+
+<% if defined?(task) && task.respond_to?(:scrum_blocked?) && task.scrum_blocked? && task.blocked_days > 0 %>
+  <span class="scrum-blocker-age" title="Blocked for <%= task.blocked_days %> day(s)" style="display:inline-block; padding:1px 5px; font-size:10px; background:#dc2626; color:#fff; border-radius:3px;">
+    <%= task.blocked_days %>d blocked
+  </span>
+<% end %>

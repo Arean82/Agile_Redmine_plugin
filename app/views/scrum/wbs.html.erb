@@ -1,0 +1,136 @@
+<% html_title(l(:label_wbs)) %>
+
+<%
+  can_edit = @sprint.is_product_backlog? ?
+    User.current.allowed_to?(:edit_product_backlog, @project) :
+    User.current.allowed_to?(:edit_sprint_board, @project)
+  create_child_url = @sprint.is_product_backlog? ?
+    wbs_create_child_product_backlog_path(@sprint) :
+    wbs_create_child_sprint_path(@sprint)
+  reparent_url = @sprint.is_product_backlog? ?
+    wbs_reparent_product_backlog_path(@sprint) :
+    wbs_reparent_sprint_path(@sprint)
+  back_url = @sprint.is_product_backlog? ?
+    product_backlog_path(@sprint) :
+    sprint_path(@sprint)
+%>
+
+<div class="contextual">
+  <%= link_to l(:button_back), back_url, :class => 'icon icon-cancel' %>
+  <a href="#" id="wbs-expand-all" class="icon icon-zoom-in"><%= l(:label_wbs_expand_all) %></a>
+  <a href="#" id="wbs-collapse-all" class="icon icon-zoom-out"><%= l(:label_wbs_collapse_all) %></a>
+</div>
+
+<h2><%= h(@sprint.name) %> &mdash; <%= l(:label_wbs) %></h2>
+
+<% if @wbs_roots.empty? %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% else %>
+  <div class="autoscroll">
+    <table class="list scrum-wbs-table">
+      <thead>
+        <tr>
+          <th><%= l(:field_subject) %></th>
+          <th><%= l(:field_tracker) %></th>
+          <th><%= l(:field_status) %></th>
+          <th><%= l(:field_assigned_to) %></th>
+          <th class="num"><%= l(:label_story_points) %></th>
+          <th class="num"><%= l(:field_estimated_hours) %></th>
+          <th class="num"><%= l(:label_pending_effort) %></th>
+          <th class="num"><%= l(:label_spent_time) %></th>
+          <th class="num"><%= l(:field_done_ratio) %></th>
+          <% if can_edit %>
+            <th></th>
+          <% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% @wbs_roots.each do |root| %>
+          <%= render :partial => 'scrum/wbs_node',
+                     :locals => { :issue => root, :depth => 0, :can_edit => can_edit } %>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>
+
+<%= render :partial => 'common/wbs_dragdrop', :locals => { :can_edit => can_edit, :reparent_url => reparent_url } %>
+
+<style>
+  .scrum-wbs-table th.num, .scrum-wbs-table td.num { text-align: right; white-space: nowrap; }
+  .scrum-wbs-toggle { cursor: pointer; display: inline-block; width: 14px; text-align: center; font-weight: bold; user-select: none; }
+  .scrum-wbs-row.wbs-collapsed-child { display: none; }
+</style>
+
+<script>
+(function() {
+  function setChildrenVisibility(parentId, visible) {
+    var rows = document.querySelectorAll('tr.scrum-wbs-row[data-parent-id="' + parentId + '"]');
+    rows.forEach(function(row) {
+      if (visible) {
+        row.classList.remove('wbs-collapsed-child');
+        var toggle = row.querySelector('.scrum-wbs-toggle');
+        if (toggle && toggle.dataset.expanded === 'true') {
+          setChildrenVisibility(row.dataset.issueId, true);
+        }
+      } else {
+        row.classList.add('wbs-collapsed-child');
+        setChildrenVisibility(row.dataset.issueId, false);
+      }
+    });
+  }
+
+  document.querySelectorAll('.scrum-wbs-toggle').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.preventDefault();
+      var expanded = btn.dataset.expanded === 'true';
+      btn.dataset.expanded = expanded ? 'false' : 'true';
+      btn.textContent = expanded ? '+' : '-';
+      setChildrenVisibility(btn.dataset.issueId, !expanded);
+    });
+  });
+
+  var expandAll = document.getElementById('wbs-expand-all');
+  if (expandAll) {
+    expandAll.addEventListener('click', function(e) {
+      e.preventDefault();
+      document.querySelectorAll('tr.scrum-wbs-row').forEach(function(r) { r.classList.remove('wbs-collapsed-child'); });
+      document.querySelectorAll('.scrum-wbs-toggle').forEach(function(b) { b.dataset.expanded = 'true'; b.textContent = '-'; });
+    });
+  }
+
+  var collapseAll = document.getElementById('wbs-collapse-all');
+  if (collapseAll) {
+    collapseAll.addEventListener('click', function(e) {
+      e.preventDefault();
+      document.querySelectorAll('tr.scrum-wbs-row').forEach(function(r) {
+        if (r.dataset.depth !== '0') { r.classList.add('wbs-collapsed-child'); }
+      });
+      document.querySelectorAll('.scrum-wbs-toggle').forEach(function(b) { b.dataset.expanded = 'false'; b.textContent = '+'; });
+    });
+  }
+
+  document.querySelectorAll('.scrum-wbs-add-child').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.preventDefault();
+      var subject = window.prompt('<%= j(l(:label_wbs_new_child_prompt)) %>');
+      if (!subject || !subject.trim()) { return; }
+      var token = document.querySelector('meta[name="csrf-token"]');
+      fetch('<%= j(create_child_url) %>', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': token ? token.content : ''
+        },
+        body: JSON.stringify({ parent_id: btn.dataset.issueId, subject: subject.trim() })
+      }).then(function(r) { return r.json(); }).then(function(data) {
+        if (data.ok) {
+          window.location.reload();
+        } else {
+          window.alert(data.error || 'Error');
+        }
+      });
+    });
+  });
+})();
+</script>

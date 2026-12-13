@@ -1,0 +1,13 @@
+<h2>[<%= @project.name %>] <%= l(:mail_subject_blocker_aged, :issue => "##{@issue.id}") %></h2>
+
+<p>
+  <strong><%= l(:field_subject) %>:</strong> <%= link_to_issue(@issue) %><br />
+  <strong><%= l(:field_status) %>:</strong> <%= @issue.status %><br />
+  <strong><%= l(:field_assigned_to) %>:</strong> <%= @issue.assigned_to ? link_to_user(@issue.assigned_to) : l(:label_unassigned) %><br />
+  <strong><%= l(:label_blocked_days) %>:</strong> <%= @issue.blocked_days %>
+</p>
+
+<hr />
+<p style="font-size: 11px; color: #777;">
+  <%= l(:text_email_sent_by_scrum_plugin) %>
+</p>

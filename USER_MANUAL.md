@@ -1,6 +1,6 @@
 # Redmine Scrum Plugin — User Manual
 
-Version 1.0.0 · Redmine 6.0+ · MIT licence
+Version 1.1.0 · Redmine 6.0+ · GPLv2 licence
 
 This manual is for the people who use the plugin day to day: product owners
 running the backlog, scrum masters running the board, and team members moving
@@ -26,7 +26,13 @@ already set up.
 12. [Quick notes and time logging](#12-quick-notes-and-time-logging)
 13. [Keyboard shortcuts](#13-keyboard-shortcuts)
 14. [Permissions and what you can do](#14-permissions-and-what-you-can-do)
-15. [FAQ](#15-faq)
+15. [Work Breakdown Structure](#15-work-breakdown-structure)
+16. [Agile Gantt](#16-agile-gantt)
+17. [Kanban](#17-kanban)
+18. [Portfolio](#18-portfolio)
+19. [Capacity and WIP limits](#19-capacity-and-wip-limits)
+20. [Planning Poker](#20-planning-poker)
+21. [FAQ](#21-faq)
 
 ---
 
@@ -399,13 +405,75 @@ field.
 | `view_pending_effort` / `edit_pending_effort` | See and change pending effort |
 | `view_remaining_story_points` / `edit_remaining_story_points` | See and change remaining story points |
 | `view_scrum_stats` | Open the global statistics page |
+| `view_wbs` / `edit_wbs` | See the WBS tree and create or re-parent its issues |
+| `view_agile_gantt` / `edit_agile_gantt` | See the Agile Gantt and reschedule or manage baselines |
+| `view_kanban` / `edit_kanban` | See the Kanban board and move cards |
 
 Actions you lack permission for are hidden or refused with `403`. Ask an
 administrator — the plugin never grants access outside Redmine's role model.
 
 ---
 
-## 15. FAQ
+## 15. Work Breakdown Structure
+
+The **WBS** tab (module *WBS*) shows epics, PBIs, tasks and subtasks as a tree.
+Each row shows rolled-up story points, estimated hours, pending effort, spent
+time and completion. Completion rolls up weighted by each child's estimate.
+
+Users with **Edit WBS** can add a child with the **Add** link, and drag a row
+onto another row to re-parent it. Dropping on the dashed *top level* strip makes
+the issue a root again. Sprint and product-backlog WBS screens work the same way
+but are limited to that sprint or backlog.
+
+## 16. Agile Gantt
+
+The **Agile Gantt** tab (module *Agile Gantt*) draws a bar per dated issue and
+shows EVM: `PV`, `EV`, `AC`, `CPI` and `SPI`. When the Scrum module is also
+enabled, sprint date ranges are listed above the chart.
+
+Users with **Edit Agile Gantt** can shift an issue by one day, and create a
+baseline. Choose a baseline in the selector to overlay its dates as an amber bar;
+the **Delete** link removes the selected baseline. Baselines store the dates and
+completion at the moment they were created.
+
+## 17. Kanban
+
+The **Kanban** tab (module *Kanban*) is a status board that does not need
+sprints. Drag a card to another column to change its status — Redmine's workflow
+still decides which moves are legal. The toolbar offers search, *My issues*,
+swimlanes by assignee or priority, and a new-issue shortcut. Columns show their
+issue count, estimated time and a red count when the WIP limit is exceeded.
+
+## 18. Portfolio and the Agile hub
+
+The single **Agile** menu entry (top, account or administration menu, as the
+administrator configures it) opens the Agile hub. The hub links the global board
+and portfolio, plus every project's Scrum, WBS, Gantt and Kanban pages the user
+may access.
+
+**Agile → Portfolio** shows every visible project in Active, Closed and Archived
+columns. Administrators can drag a project
+card between columns to change its project status.
+
+## 19. Capacity and WIP limits
+
+The sprint board shows committed hours against the team's declared capacity, and
+warns when the sprint is over-allocated. The product backlog adds a
+*Sprint capacity vs commitment* table for every open sprint, with a per-member
+breakdown.
+
+WIP limits are configured per status under **Administration → Plugins → Scrum**.
+Leave a status blank to use the global limit. Warnings appear on the board and
+are returned when a move would exceed a limit; they do not block the move.
+
+## 20. Planning Poker
+
+The product backlog has a **Planning Poker** bar. Enter a PBI id and your story
+points and vote; votes stay hidden until **Reveal**. **Commit** writes the agreed
+points to the PBI. Only users with **Edit product backlog** can vote or commit,
+and only PBI trackers can be estimated.
+
+## 21. FAQ
 
 **The board is empty.**
 No trackers or statuses are mapped. An administrator must set the PBI and task

@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 module Scrum
   module SprintStatistics
@@ -75,6 +73,31 @@ module Scrum
         format.pdf { send_data sprint_stats_pdf, :type => 'application/pdf',
                                                 :filename => "sprint-stats-#{@sprint.id}.pdf",
                                                 :disposition => 'inline' }
+        format.api {
+          render :json => {
+            :sprint => { :id => @sprint.id, :name => @sprint.name,
+                         :start_date => @sprint.sprint_start_date,
+                         :end_date => @sprint.sprint_end_date },
+            :story_points => @sprint.story_points.to_f,
+            :closed_story_points => @sprint.closed_story_points.to_f,
+            :total_time => @sprint.total_time.to_f,
+            :committed_hours => @sprint.committed_hours.to_f,
+            :capacity => @sprint.capacity_summary,
+            :cycle_time => @cycle_time_stats,
+            :days => @days.map { |day| { :date => day[:date], :label => day[:label] } },
+            :members_efforts => @members_efforts.as_json,
+            :estimated_efforts_totals => @estimated_efforts_totals.as_json,
+            :done_efforts_totals => @done_efforts_totals.as_json,
+            :sps_by_pbi_category => @sps_by_pbi_category.as_json,
+            :sps_by_pbi_category_total => @sps_by_pbi_category_total.to_f,
+            :sps_by_pbi_type => @sps_by_pbi_type.as_json,
+            :sps_by_pbi_type_total => @sps_by_pbi_type_total.to_f,
+            :effort_by_activity => @effort_by_activity.as_json,
+            :effort_by_activity_total => @effort_by_activity_total.to_f,
+            :burnup_by_day => @burnup_by_day.as_json,
+            :status_counts_by_day => @status_counts_by_day.as_json
+          }
+        }
       end
     end
 

@@ -6,6 +6,7 @@
                                         :draggable => true) %>"
        data-allowed-status-ids="<%= pbi.new_statuses_allowed_to(User.current).map(&:id).to_json %>"
        data-priority-id="<%= pbi.priority_id %>"
+       data-category-name="<%= h(pbi.category&.name.to_s) %>"
        data-project-id="<%= pbi.project_id %>"
        data-pbi-id="<%= pbi.id %>"
        data-due-date="<%= pbi.due_date ? pbi.due_date.strftime('%Y-%m-%d') : '' %>"

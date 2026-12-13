@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 require File.expand_path('../../test_helper', __FILE__)
 
@@ -118,7 +116,6 @@ class SprintsApiContractTest < Redmine::ControllerTest
     assert_equal 'Renamed Sprint', @sprint.reload.name
     assert payload.key?('message')
   end
-
 
   def test_sprint_burndown_data_json_contract
     get :burndown_data, :params => {:id => @sprint.id, :format => 'json', :key => @token.value}

@@ -1,0 +1,65 @@
+<% html_title(l(:label_wbs)) %>
+
+<%
+  can_edit = User.current.allowed_to?(:edit_wbs, @project)
+  create_child_url = project_agile_wbs_create_child_path(@project)
+  reparent_url = project_agile_wbs_reparent_path(@project)
+%>
+
+<h2><%= h(@project.name) %> &mdash; <%= l(:label_wbs) %></h2>
+
+<% if @wbs_roots.empty? %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% else %>
+  <div class="autoscroll">
+    <table class="list scrum-wbs-table">
+      <thead>
+        <tr>
+          <th><%= l(:field_subject) %></th>
+          <th><%= l(:field_tracker) %></th>
+          <th><%= l(:field_status) %></th>
+          <th><%= l(:field_assigned_to) %></th>
+          <th class="num"><%= l(:label_story_points) %></th>
+          <th class="num"><%= l(:field_estimated_hours) %></th>
+          <th class="num"><%= l(:label_pending_effort) %></th>
+          <th class="num"><%= l(:label_spent_time) %></th>
+          <th class="num"><%= l(:field_done_ratio) %></th>
+          <% if can_edit %>
+            <th></th>
+          <% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% @wbs_roots.each do |root| %>
+          <%= render :partial => 'scrum/wbs_node',
+                     :locals => { :issue => root, :depth => 0, :can_edit => can_edit } %>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>
+
+<%= render :partial => 'common/wbs_dragdrop', :locals => { :can_edit => can_edit, :reparent_url => reparent_url } %>
+
+<script>
+(function() {
+  document.querySelectorAll('.scrum-wbs-add-child').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.preventDefault();
+      var subject = window.prompt('<%= j(l(:label_wbs_new_child_prompt)) %>');
+      if (!subject || !subject.trim()) { return; }
+      var token = document.querySelector('meta[name="csrf-token"]');
+      fetch('<%= j(create_child_url) %>', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': token ? token.content : ''
+        },
+        body: JSON.stringify({ parent_id: btn.dataset.issueId, subject: subject.trim() })
+      }).then(function(r) { return r.json(); }).then(function(data) {
+        if (data.ok) { window.location.reload(); } else { window.alert(data.error || 'Error'); }
+      });
+    });
+  });
+})();
+</script>

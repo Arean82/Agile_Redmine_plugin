@@ -86,7 +86,34 @@
   <p>
     <label><%= l(:label_setting_wip_limit) %>:</label>
     <%= number_field_tag('settings[wip_limit]', Scrum::Setting.wip_limit, :min => 1, :max => 100) %>
+    <em><%= l(:text_wip_limit_global_help) %></em>
   </p>
+  <fieldset class="box">
+    <legend><%= l(:label_setting_wip_limits_per_status) %></legend>
+    <em><%= l(:text_wip_limits_per_status_help) %></em>
+    <table class="list">
+      <thead>
+        <tr>
+          <th><%= l(:field_status) %></th>
+          <th><%= l(:label_setting_wip_limit) %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <%- wip_limits = Scrum::Setting.setting_or_default(:wip_limits)
+            wip_limits = {} unless wip_limits.is_a?(Hash)
+            IssueStatus.sorted.each do |status| -%>
+          <tr>
+            <td><%= h(status.name) %></td>
+            <td>
+              <%= number_field_tag("settings[wip_limits][#{status.id}]",
+                                   wip_limits[status.id.to_s] || wip_limits[status.id.to_i],
+                                   :min => 1, :max => 100, :placeholder => Scrum::Setting.wip_limit) %>
+            </td>
+          </tr>
+        <%- end -%>
+      </tbody>
+    </table>
+  </fieldset>
   <p>
     <label><%= l(:label_setting_story_points_custom_field) %>:</label>
     <%- custom_fields = CustomField.where(:type => 'IssueCustomField', :field_format => ['int', 'float', 'string', 'list'])
@@ -100,6 +127,17 @@
         custom_fields = custom_fields.collect{|c| [c.name, c.id]}
         options = options_for_select(custom_fields, Scrum::Setting.blocked_custom_field_id) -%>
     <%= select_tag 'settings[blocked_custom_field_id]', options, :include_blank => true %>
+  </p>
+  <p>
+    <label><%= l(:label_setting_blocker_escalation_days) %>:</label>
+    <%= number_field_tag('settings[blocker_escalation_days]', Scrum::Setting.blocker_escalation_days, :min => 0, :max => 365) %>
+    <em><%= l(:text_blocker_escalation_days_help) %></em>
+  </p>
+  <p>
+    <label><%= l(:label_setting_blocker_escalation_email) %>:</label>
+    <%= hidden_field_tag('settings[blocker_escalation_email]', 0) %>
+    <%= check_box_tag('settings[blocker_escalation_email]', 1, Scrum::Setting.blocker_escalation_email) %>
+    <em><%= l(:text_blocker_escalation_email_help) %></em>
   </p>
   <p>
     <label><%= l(:label_setting_simple_pbi_custom_field) %>:</label>
@@ -446,3 +484,39 @@
 <%= render :partial => 'common/scrum_footer' %>
 
 <%= render :partial => 'scrum_settings', :formats => [:js] %>
+
+<fieldset class="box tabular">
+  <legend><%= l(:label_agile_global) %></legend>
+  <p>
+    <%= label_tag 'settings_enable_global_agile', l(:label_enable_global_agile) %>
+    <%= hidden_field_tag 'settings[enable_global_agile]', '0' %>
+    <%= check_box_tag 'settings[enable_global_agile]', '1', Scrum::Setting.enable_global_agile %>
+  </p>
+  <p>
+    <%= label_tag 'settings_enable_global_board', l(:label_enable_global_board) %>
+    <%= hidden_field_tag 'settings[enable_global_board]', '0' %>
+    <%= check_box_tag 'settings[enable_global_board]', '1', Scrum::Setting.enable_global_board %>
+  </p>
+  <p>
+    <%= label_tag 'settings_agile_menu_location', l(:label_setting_agile_menu_location) %>
+    <%= select_tag 'settings[agile_menu_location]',
+                   options_for_select([[l(:label_agile_menu_top), 'top_menu'],
+                                       [l(:label_agile_menu_account), 'account_menu'],
+                                       [l(:label_agile_menu_admin), 'admin_menu'],
+                                       [l(:label_agile_menu_none), 'none']],
+                                      Scrum::Setting.agile_menu_location) %>
+    <em><%= l(:text_agile_menu_location_help) %></em>
+  </p>
+  <p>
+    <%= label_tag 'settings_agile_menu_caption', l(:label_setting_agile_menu_caption) %>
+    <%= text_field_tag 'settings[agile_menu_caption]', Scrum::Setting.agile_menu_caption,
+                       :placeholder => l(:label_agile_global) %>
+    <em><%= l(:text_agile_menu_caption_help) %></em>
+  </p>
+  <p>
+    <%= label_tag 'settings_agile_menu_icon', l(:label_setting_agile_menu_icon) %>
+    <%= hidden_field_tag 'settings[agile_menu_icon]', '0' %>
+    <%= check_box_tag 'settings[agile_menu_icon]', '1', Scrum::Setting.agile_menu_icon %>
+    <em><%= l(:text_agile_menu_icon_help) %></em>
+  </p>
+</fieldset>

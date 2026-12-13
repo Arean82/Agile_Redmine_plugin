@@ -1,0 +1,71 @@
+<%- if can_edit -%>
+<div class="scrum-wbs-root-drop" data-reparent-url="<%= j(reparent_url) %>">
+  <%= l(:label_wbs_drop_to_root) %>
+</div>
+<script>
+(function() {
+  var rootDrop = document.querySelector('.scrum-wbs-root-drop');
+  var reparentUrl = rootDrop ? rootDrop.dataset.reparentUrl : '';
+  var token = document.querySelector('meta[name="csrf-token"]');
+  var csrf = token ? token.content : '';
+  var draggedId = null;
+
+  function postReparent(issueId, parentId) {
+    if (!reparentUrl || !issueId) { return; }
+    fetch(reparentUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({ issue_id: issueId, parent_id: parentId || '' })
+    }).then(function(r) { return r.json(); }).then(function(data) {
+      if (data.ok) { window.location.reload(); } else { window.alert(data.error || '<%= j(l(:label_generic_error)) %>'); }
+    });
+  }
+
+  function isDescendant(candidate, ancestorId) {
+    var node = candidate;
+    while (node) {
+      if (node.dataset.issueId === ancestorId) { return true; }
+      node = node.parentElement ? node.parentElement.closest('tr.scrum-wbs-row') : null;
+    }
+    return false;
+  }
+
+  document.querySelectorAll('tr.scrum-wbs-row').forEach(function(row) {
+    row.setAttribute('draggable', 'true');
+    row.addEventListener('dragstart', function() { draggedId = row.dataset.issueId; });
+    row.addEventListener('dragend', function() {
+      document.querySelectorAll('tr.scrum-wbs-row').forEach(function(r) { r.classList.remove('scrum-wbs-drop-target'); });
+    });
+    row.addEventListener('dragover', function(e) {
+      if (!draggedId) { return; }
+      e.preventDefault();
+      row.classList.add('scrum-wbs-drop-target');
+    });
+    row.addEventListener('dragleave', function() { row.classList.remove('scrum-wbs-drop-target'); });
+    row.addEventListener('drop', function(e) {
+      e.preventDefault();
+      row.classList.remove('scrum-wbs-drop-target');
+      if (!draggedId || draggedId === row.dataset.issueId) { return; }
+      if (isDescendant(row, draggedId)) { return; }
+      postReparent(draggedId, row.dataset.issueId);
+    });
+  });
+
+  if (rootDrop) {
+    rootDrop.addEventListener('dragover', function(e) { e.preventDefault(); rootDrop.classList.add('scrum-wbs-drop-target'); });
+    rootDrop.addEventListener('dragleave', function() { rootDrop.classList.remove('scrum-wbs-drop-target'); });
+    rootDrop.addEventListener('drop', function(e) {
+      e.preventDefault();
+      rootDrop.classList.remove('scrum-wbs-drop-target');
+      if (!draggedId) { return; }
+      postReparent(draggedId, '');
+    });
+  }
+})();
+</script>
+<style>
+  .scrum-wbs-root-drop { margin: 8px 0; padding: 6px 10px; border: 1px dashed #94a3b8; border-radius: 4px; color: #475569; font-size: 12px; }
+  tr.scrum-wbs-drop-target > td { background: #dbeafe; }
+  .scrum-wbs-root-drop.scrum-wbs-drop-target { background: #dbeafe; border-color: #3b82f6; }
+</style>
+<%- end -%>

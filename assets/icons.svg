@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" class="icon--sprite">
+  <defs>
+    <symbol viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" id="icon--agile">
+      <path d="M4 4h5v16h-5z"/>
+      <path d="M10 4h4v10h-4z"/>
+      <path d="M15 4h5v7h-5z"/>
+    </symbol>
+  </defs>
+</svg>

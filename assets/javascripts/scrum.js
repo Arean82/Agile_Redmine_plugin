@@ -196,6 +196,11 @@ function scrumWipExceeded(count, limit) {
         var cardB = b.querySelector('.post-it');
         keyA = cardA ? cardA.className : '';
         keyB = cardB ? cardB.className : '';
+      } else if (mode === 'category') {
+        var catA = a.querySelector('[data-category-name]');
+        var catB = b.querySelector('[data-category-name]');
+        keyA = catA ? (catA.getAttribute('data-category-name') || '').toLowerCase() : 'zzz';
+        keyB = catB ? (catB.getAttribute('data-category-name') || '').toLowerCase() : 'zzz';
       }
       return keyA.localeCompare(keyB);
     });
@@ -283,10 +288,13 @@ function scrumWipExceeded(count, limit) {
   // ------------------------------------------------------------- WIP counter
 
   function annotateWipLimits() {
-    var limit = parseInt((boardHeader() || document.body).getAttribute('data-wip-limit'), 10) || WIP_LIMIT;
-    document.querySelectorAll('thead.sprint-board th.sprint-board').forEach(function (header, index) {
-      if (index === 0 || header.querySelector('.scrum-wip-indicator')) { return; }
-      var cards = document.querySelectorAll('tbody#sprint_board td:nth-child(' + (index + 2) + ') table.sprint-task');
+    var defaultLimit = parseInt((boardHeader() || document.body).getAttribute('data-wip-limit'), 10) || WIP_LIMIT;
+    document.querySelectorAll('thead.sprint-board th[data-scrum-column-index]').forEach(function (header) {
+      if (header.querySelector('.scrum-wip-indicator')) { return; }
+      var columnIndex = parseInt(header.getAttribute('data-scrum-column-index'), 10);
+      if (!columnIndex) { return; }
+      var limit = parseInt(header.getAttribute('data-wip-limit'), 10) || defaultLimit;
+      var cards = document.querySelectorAll('tbody#sprint_board td:nth-child(' + columnIndex + ') table.sprint-task');
       var badge = document.createElement('span');
       badge.className = 'scrum-wip-indicator' + (scrumWipExceeded(cards.length, limit) ? ' scrum-wip-exceeded' : '');
       badge.textContent = scrumWipBadgeText(cards.length, limit);

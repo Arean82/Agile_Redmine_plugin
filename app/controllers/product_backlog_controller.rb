@@ -1,21 +1,22 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 require 'csv'
 
 class ProductBacklogController < ApplicationController
-  accept_api_auth :show, :sort
+  accept_api_auth :show, :sort, :check_dependencies, :create_pbi, :burndown,
+                  :release_plan, :wbs, :wbs_reparent, :wbs_create_child
 
   menu_item :product_backlog
   self.model_object = Sprint
 
   before_action :find_model_object,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
-                          :release_plan, :stats, :sort, :check_dependencies]
+                          :release_plan, :stats, :sort, :check_dependencies,
+                          :wbs, :wbs_reparent, :wbs_create_child]
   before_action :find_project_from_association,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
-                          :release_plan, :stats, :sort, :check_dependencies]
+                          :release_plan, :stats, :sort, :check_dependencies,
+                          :wbs, :wbs_reparent, :wbs_create_child]
   before_action :find_project_by_project_id,
                 :only => [:index, :new, :create]
   before_action :find_subprojects,
@@ -27,6 +28,8 @@ class ProductBacklogController < ApplicationController
   before_action :authorize
 
   helper :scrum
+
+  include Scrum::WbsActions
 
   def index
     unless @project.product_backlogs.empty?
@@ -45,6 +48,8 @@ class ProductBacklogController < ApplicationController
     @pbi_count = @product_backlog.pbis(@pbi_filter).count
     @pagination = Redmine::Pagination::Paginator.new(@pbi_count, per_page_option, params[:page])
     @page_pbis = @product_backlog.pbis(@pbi_filter).limit(per_page_option).offset(@pagination.offset)
+    @sprint_capacities = @project.sprints.where(:is_product_backlog => false, :status => 'open')
+                                       .order(:sprint_start_date).to_a
     respond_to do |format|
       format.html
       format.csv { send_data product_backlog_csv(@product_backlog.pbis(@pbi_filter).limit(Setting.issues_export_limit.to_i)),
@@ -117,6 +122,18 @@ class ProductBacklogController < ApplicationController
     @pbis_dependencies = @product_backlog.get_dependencies
     respond_to do |format|
       format.js
+      format.api {
+        render :json => {
+          :product_backlog_id => @product_backlog.id,
+          :invalid_dependencies => @pbis_dependencies.map do |entry|
+            {
+              :pbi_id => entry[:pbi].id,
+              :pbi_subject => entry[:pbi].subject,
+              :depends_on => entry[:dependencies].map { |dependency| { :id => dependency.id, :subject => dependency.subject } }
+            }
+          end
+        }
+      }
     end
   end
 
@@ -149,6 +166,23 @@ class ProductBacklogController < ApplicationController
     end
     respond_to do |format|
       format.js
+      format.api {
+        if @exception.nil? && @pbi.persisted?
+          render :json => {
+            :pbi => {
+              :id => @pbi.id,
+              :subject => @pbi.subject,
+              :tracker_id => @pbi.tracker_id,
+              :status_id => @pbi.status_id,
+              :story_points => @pbi.story_points.to_f,
+              :sprint_id => @pbi.sprint_id,
+              :position => @pbi.position
+            }
+          }, :status => :created
+        else
+          render_api_errors(@exception ? @exception.message : @pbi.errors.full_messages)
+        end
+      }
     end
   end
 
@@ -195,6 +229,28 @@ class ProductBacklogController < ApplicationController
     if @series.count > MAX_SERIES
       @warning = l(:label_limited_to_n_series, :n => MAX_SERIES)
       @series = @series.first(MAX_SERIES)
+    end
+    respond_to do |format|
+      format.html
+      format.api {
+        render :json => {
+          :product_backlog_id => @product_backlog.id,
+          :sprints_count => @sprints_count,
+          :velocity => @velocity.to_f,
+          :velocity_type => @velocity_type,
+          :warning => @warning,
+          :x_axis_labels => @x_axis_labels,
+          :series => @series.map do |serie|
+            {
+              :label => serie[:label],
+              :project_id => serie[:project].respond_to?(:id) ? serie[:project].id : nil,
+              :points => serie[:data].map do |point|
+                { :label => point[:label], :pending_story_points => point[:pending_story_points] }
+              end
+            }
+          end
+        }
+      }
     end
   end
 
@@ -243,6 +299,28 @@ class ProductBacklogController < ApplicationController
     end
     versions.values.each do |info|
       @sprints[info[:sprint]][:versions] << info[:version]
+    end
+    respond_to do |format|
+      format.html
+      format.api {
+        render :json => {
+          :product_backlog_id => @product_backlog.id,
+          :velocity => @velocity.to_f,
+          :velocity_type => @velocity_type,
+          :sprints_count => @sprints_count,
+          :total_story_points => @total_story_points.to_f,
+          :pbis_with_estimation => @pbis_with_estimation,
+          :pbis_without_estimation => @pbis_without_estimation,
+          :sprints => @sprints.each_with_index.map do |sprint, index|
+            {
+              :number => index + 1,
+              :story_points => sprint[:story_points].to_f,
+              :pbi_ids => sprint[:pbis].map(&:id),
+              :versions => sprint[:versions].map { |version| { :id => version.id, :name => version.name } }
+            }
+          end
+        }
+      }
     end
   end
 

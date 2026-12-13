@@ -1,0 +1,35 @@
+<%
+  children = @wbs_children_by_parent[issue.id] || []
+  rollup = @wbs_rollups[issue.id] || {}
+%>
+<tr class="scrum-wbs-row <%= cycle('odd', 'even') %>"
+    data-issue-id="<%= issue.id %>"
+    data-parent-id="<%= issue.parent_id %>"
+    data-depth="<%= depth %>">
+  <td class="subject" style="padding-left: <%= 8 + (depth * 20) %>px;">
+    <% if children.any? %>
+      <span class="scrum-wbs-toggle" data-issue-id="<%= issue.id %>" data-expanded="true">-</span>
+    <% else %>
+      <span class="scrum-wbs-toggle">&nbsp;</span>
+    <% end %>
+    <%= link_to "##{issue.id}", issue_path(issue) %>
+    <%= h(issue.subject) %>
+  </td>
+  <td><%= h(issue.tracker&.name) %></td>
+  <td><%= h(issue.status&.name) %></td>
+  <td><%= issue.assigned_to ? link_to_user(issue.assigned_to) : '-' %></td>
+  <td class="num"><%= rollup[:story_points] %></td>
+  <td class="num"><%= rollup[:estimated_hours] %></td>
+  <td class="num"><%= rollup[:pending_effort] %></td>
+  <td class="num"><%= rollup[:spent_hours] %></td>
+  <td class="num"><%= rollup[:done_ratio] %>%</td>
+  <% if can_edit %>
+    <td>
+      <a href="#" class="icon icon-add scrum-wbs-add-child" data-issue-id="<%= issue.id %>"><%= l(:button_add) %></a>
+    </td>
+  <% end %>
+</tr>
+<% children.each do |child| %>
+  <%= render :partial => 'scrum/wbs_node',
+             :locals => { :issue => child, :depth => depth + 1, :can_edit => can_edit } %>
+<% end %>

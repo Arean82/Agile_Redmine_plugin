@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+
 // Unit tests for the pure board logic in assets/javascripts/scrum.js.
 // Run with: node --test test/javascript
 const test = require('node:test');

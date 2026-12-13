@@ -8,11 +8,7 @@
 </h2>
 
 <% content_for :header_tags do %>
-  <%= javascript_include_tag "d3.#{Rails.env.development? ? '' : 'min.'}js", :plugin => 'scrum' %>
-  <%= javascript_include_tag 'xcharts.min.js', :plugin => 'scrum' %>
-  <%= javascript_include_tag "nv.d3.#{Rails.env.development? ? '' : 'min.'}js", :plugin => 'scrum' %>
-  <%= stylesheet_link_tag 'xcharts.min.css', :plugin => 'scrum' %>
-  <%= stylesheet_link_tag "nv.d3.#{Rails.env.development? ? '' : 'min.'}css", :plugin => 'scrum' %>
+  <%= javascript_include_tag 'charts.js', :plugin => 'scrum' %>
 <% end %>
 
 <h3 align="center">

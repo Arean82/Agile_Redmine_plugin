@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 class ScrumController < ApplicationController
 
@@ -12,7 +10,8 @@ class ScrumController < ApplicationController
                           :change_pending_effort,
                           :change_assigned_to, :new_time_entry,
                           :create_time_entry, :edit_task, :update_task,
-                          :change_pending_efforts, :pbi_tasks]
+                          :change_pending_efforts, :pbi_tasks,
+                          :poker_vote, :poker_reveal, :poker_commit]
   before_action :find_sprint,
                 :only => [:new_pbi, :create_pbi,
                           :move_not_closed_pbis_to_last_sprint]
@@ -45,8 +44,13 @@ class ScrumController < ApplicationController
   helper :timelog
 
   accept_api_auth :change_story_points, :change_remaining_story_points,
-                  :change_pending_effort, :change_assigned_to,
-                  :create_pbi, :create_task, :pbi_tasks
+                  :change_pending_effort, :change_pending_efforts,
+                  :change_assigned_to,
+                  :create_pbi, :create_task, :pbi_tasks,
+                  :update_pbi, :update_task,
+                  :move_pbi, :move_to_last_sprint, :move_to_product_backlog,
+                  :create_time_entry, :stats,
+                  :poker_vote, :poker_reveal, :poker_commit
 
   def global_board
     @sprints = Sprint.joins(:project)
@@ -54,6 +58,38 @@ class ScrumController < ApplicationController
                      .where(is_product_backlog: false, status: 'open')
                      .select { |s| User.current.allowed_to?(:view_sprint_board, s.project) }
     @task_statuses = IssueStatus.task_statuses
+  end
+
+  def poker_vote
+    return render_poker_not_estimable unless estimable_pbi?
+
+    vote = ScrumPokerVote.find_or_initialize_by(:issue_id => @issue.id, :user_id => User.current.id)
+    vote.story_points = params[:story_points].to_f
+    vote.revealed = false
+    vote.save!
+    render :json => { :ok => true, :issue_id => @issue.id, :story_points => vote.story_points }
+  end
+
+  def poker_reveal
+    return render_poker_not_estimable unless estimable_pbi?
+
+    votes = ScrumPokerVote.where(:issue_id => @issue.id)
+    votes.update_all(:revealed => true)
+    render :json => {
+      :ok => true,
+      :votes => votes.includes(:user).map { |v| { :user => v.user&.name, :story_points => v.story_points } }
+    }
+  end
+
+  def poker_commit
+    return render_poker_not_estimable unless estimable_pbi?
+    return render_403 unless @issue.editable?(User.current)
+
+    @issue.init_journal(User.current)
+    @issue.story_points = params[:story_points]
+    @issue.save!
+    ScrumPokerVote.where(:issue_id => @issue.id).delete_all
+    render :json => { :ok => true, :story_points => @issue.story_points }
   end
 
   def change_story_points
@@ -134,7 +170,17 @@ class ScrumController < ApplicationController
         pending_effort.save!
       end
     end
-    redirect_to issue_path(@issue)
+    respond_to do |format|
+      format.html { redirect_to issue_path(@issue) }
+      format.api {
+        render :json => {
+          :issue_id => @issue.id,
+          :pending_efforts => @issue.pending_efforts.order(:date).map do |effort|
+            { :id => effort.id, :date => effort.date, :effort => effort.effort.to_f }
+          end
+        }
+      }
+    end
   end
 
   def change_assigned_to
@@ -184,6 +230,24 @@ class ScrumController < ApplicationController
     end
     respond_to do |format|
       format.js
+      format.api {
+        if @exception.nil? && @time_entry && @time_entry.persisted?
+          render :json => {
+            :time_entry => {
+              :id => @time_entry.id,
+              :project_id => @time_entry.project_id,
+              :issue_id => @time_entry.issue_id,
+              :user_id => @time_entry.user_id,
+              :hours => @time_entry.hours.to_f,
+              :spent_on => @time_entry.spent_on,
+              :activity_id => @time_entry.activity_id,
+              :comments => @time_entry.comments
+            }
+          }, :status => :created
+        else
+          render_api_errors(@exception ? @exception.message : @time_entry.errors.full_messages)
+        end
+      }
     end
   end
 
@@ -291,6 +355,16 @@ class ScrumController < ApplicationController
     rescue StandardError => @exception
       logger.error("Exception: #{@exception.inspect}")
     end
+    respond_to do |format|
+      format.js
+      format.api {
+        if @exception.nil?
+          render :json => { :success => true, :pbi_id => @pbi.id, :position => @pbi.position }
+        else
+          render_api_errors(@exception.message)
+        end
+      }
+    end
   end
 
   def move_to_last_sprint
@@ -303,6 +377,13 @@ class ScrumController < ApplicationController
     end
     respond_to do |format|
       format.js
+      format.api {
+        if @exception.nil?
+          render :json => { :success => true, :pbi_id => @pbi.id, :sprint_id => @pbi.sprint_id }
+        else
+          render_api_errors(@exception.message)
+        end
+      }
     end
   end
 
@@ -341,6 +422,13 @@ class ScrumController < ApplicationController
     end
     respond_to do |format|
       format.js
+      format.api {
+        if @exception.nil?
+          render :json => { :success => true, :pbi_id => @pbi.id, :sprint_id => @pbi.sprint_id }
+        else
+          render_api_errors(@exception.message)
+        end
+      }
     end
   end
 
@@ -422,6 +510,24 @@ class ScrumController < ApplicationController
       format.js do
         render "scrum/update_issue"
       end
+      format.api {
+        if @exception.nil? && @issue.persisted?
+          render :json => {
+            :task => {
+              :id => @issue.id,
+              :subject => @issue.subject,
+              :tracker_id => @issue.tracker_id,
+              :status_id => @issue.status_id,
+              :parent_id => @issue.parent_issue_id,
+              :assigned_to_id => @issue.assigned_to_id,
+              :estimated_hours => @issue.estimated_hours,
+              :pending_effort => @issue.pending_effort.to_f
+            }
+          }, :status => :ok
+        else
+          render_api_errors(@exception ? @exception.message : @issue.errors.full_messages)
+        end
+      }
     end
   end
 
@@ -440,8 +546,25 @@ class ScrumController < ApplicationController
     @sps_by_pbi_category, @sps_by_pbi_category_total = @project.sps_by_category
     @sps_by_pbi_type, @sps_by_pbi_type_total = @project.sps_by_pbi_type
     @effort_by_activity, @effort_by_activity_total = @project.effort_by_activity
-  end
 
+    respond_to do |format|
+      format.html
+      format.api {
+        render :json => {
+          :project => { :id => @project.id, :name => @project.name },
+          :total_hours => (@total_hours || 0).to_f,
+          :hours_per_story_point => @hours_per_story_point.as_json,
+          :closed_story_points_per_sprint => @closed_story_points_per_sprint.as_json,
+          :sps_by_pbi_category => @sps_by_pbi_category.as_json,
+          :sps_by_pbi_category_total => @sps_by_pbi_category_total.to_f,
+          :sps_by_pbi_type => @sps_by_pbi_type.as_json,
+          :sps_by_pbi_type_total => @sps_by_pbi_type_total.to_f,
+          :effort_by_activity => @effort_by_activity.as_json,
+          :effort_by_activity_total => @effort_by_activity_total.to_f
+        }
+      }
+    end
+  end
 
   def pbi_tasks
     # Check if the issue is a PBI
@@ -534,6 +657,14 @@ private
   rescue
     logger.error("PBI #{params[:pbi_id]} not found")
     render_404
+  end
+
+  def estimable_pbi?
+    @issue.respond_to?(:is_pbi?) && @issue.is_pbi?
+  end
+
+  def render_poker_not_estimable
+    render :json => { :ok => false, :error => l(:error_poker_not_pbi) }, :status => :unprocessable_entity
   end
 
   def authorize_action_on_current_project(action)

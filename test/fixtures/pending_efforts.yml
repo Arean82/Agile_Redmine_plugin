@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+
 --- 
 scrum_pending_effort_today:
   issue_id: <%= ActiveRecord::FixtureSet.identify(:issues_001) %>

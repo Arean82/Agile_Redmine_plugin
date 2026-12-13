@@ -12,6 +12,15 @@
 <%= render :partial => 'post_its/sprint_board/head',
            :locals => {:project => @project, :sprint => @sprint, :path => method(:sprint_path)} %>
 
+<div class="scrum-swimlane-bar" style="margin: 8px 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+  <% cap = @sprint.capacity_summary %>
+  <% if cap[:capacity_hours] > 0 %>
+    <span class="scrum-capacity-badge" style="padding: 2px 8px; border-radius: 4px; background: <%= cap[:overloaded] ? '#fee2e2; color: #991b1b;' : '#dcfce7; color: #166534;' %>">
+      <%= l(:label_sprint_capacity) %>: <%= cap[:committed_hours] %>h / <%= cap[:capacity_hours] %>h (<%= cap[:utilization_pct] %>%)
+    </span>
+  <% end %>
+</div>
+
 <%- sprint_board_id = 'sprint_board' -%>
 <%= render :layout => 'common/fullscreen_content' do %>
   <table class="sprint-board" role="grid" aria-label="<%= l(:label_sprint_board) %>">
@@ -42,7 +51,9 @@
         <th></th>
         <th class="sprint-board pbi-column" scope="col"><%= l(:label_pbi_plural) %></th>
         <%- task_statuses.each_with_index do |status, col_idx| -%>
-          <th class="sprint-board" scope="col" style="cursor: pointer;" title="<%= l(:label_toggle_column) %>" data-scrum-column-index="<%= col_idx + 3 %>">
+          <th class="sprint-board" scope="col" style="cursor: pointer;" title="<%= l(:label_toggle_column) %>"
+              data-scrum-column-index="<%= col_idx + 3 %>"
+              data-wip-limit="<%= Scrum::Setting.wip_limit_for(status.id) %>">
             <%= status.name.include?(':') ? status.name.split(':', 2).last.strip : status.name %>
           </th>
         <%- end -%>

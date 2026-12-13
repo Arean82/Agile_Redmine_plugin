@@ -1,14 +1,14 @@
 openapi: 3.0.3
 info:
   title: Redmine Scrum plugin API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     REST surface of the Scrum plugin. Every path accepts the `.json` suffix and
     authenticates with `X-Redmine-API-Key` or HTTP Basic; the API must be enabled
     in Administration → Settings → API. Actions are authorized against the Redmine
     permissions listed in README.md.
   license:
-    name: MIT
+    name: GPL-2.0-or-later
     url: https://github.com/Arean82/scrum/blob/main/license.txt
 servers:
   - url: /
@@ -337,3 +337,238 @@ paths:
                   items: {type: integer}
       responses:
         '200': {description: Array of dependency warnings, empty on success}
+  /projects/{project_id}/wbs/reparent:
+    post:
+      summary: Reparent a WBS issue
+      responses:
+        '200': {description: JSON result}
+  /projects/{project_id}/wbs/create_child:
+    post:
+      summary: Create a child issue in WBS
+      responses:
+        '200': {description: Created child issue JSON}
+  /projects/{project_id}/agile_gantt/data:
+    get:
+      summary: Get Agile Gantt issues, sprints, and EVM metrics
+      responses:
+        '200': {description: Gantt and EVM JSON payload}
+  /projects/{project_id}/agile_gantt/reschedule:
+    post:
+      summary: Reschedule an issue on Agile Gantt
+      responses:
+        '200': {description: Updated dates JSON}
+  /projects/{project_id}/agile_gantt/create_baseline:
+    post:
+      summary: Create a Gantt baseline snapshot
+      responses:
+        '200': {description: Created baseline JSON}
+  /projects/{project_id}/agile_gantt/baselines/{baseline_id}:
+    delete:
+      summary: Delete a Gantt baseline snapshot
+      responses:
+        '200': {description: Baseline deleted JSON}
+  /projects/{project_id}/kanban/move:
+    post:
+      summary: Move a Kanban card to another status
+      responses:
+        '200': {description: Status changed JSON, with an optional WIP warning}
+  /issues/{id}/poker_vote:
+    post:
+      summary: Submit an async Planning Poker vote
+      responses:
+        '200': {description: Vote recorded JSON}
+  /issues/{id}/poker_reveal:
+    post:
+      summary: Reveal Planning Poker votes for an issue
+      responses:
+        '200': {description: Revealed votes JSON}
+  /issues/{id}/poker_commit:
+    post:
+      summary: Commit Planning Poker story points to an issue
+      responses:
+        '200': {description: Committed story points JSON}
+  /agile/portfolio/update_status:
+    post:
+      summary: Update project status on Portfolio Kanban
+      responses:
+        '200': {description: Status updated JSON}
+  /sprints/{id}/retrospective:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Read a sprint retrospective
+      responses:
+        '200': {description: Sprint id and retrospective fields}
+  /sprints/{id}/save_retrospective:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Save a sprint retrospective
+      responses:
+        '200': {description: Saved retrospective}
+  /sprints/{id}/roadmap:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Sprints and target versions for the roadmap
+      responses:
+        '200': {description: Sprints and versions JSON}
+  /sprints/{id}/epics:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: PBIs of the sprint grouped for the epics rollup
+      responses:
+        '200': {description: Paginated PBI JSON}
+  /sprints/{id}/stats:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Sprint statistics
+      responses:
+        '200': {description: Sprint statistics JSON}
+  /sprints/{id}/wbs:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Work breakdown tree for a sprint or product backlog
+      responses:
+        '200': {description: Nested WBS nodes with rollups}
+  /sprints/{id}/wbs_reparent:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Re-parent an issue in the sprint WBS
+      responses:
+        '200': {description: Updated parent JSON}
+  /sprints/{id}/wbs_create_child:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Create a child issue in the sprint WBS
+      responses:
+        '200': {description: Created child JSON}
+  /issues/{id}/pending_efforts:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Update several pending-effort rows for an issue
+      responses:
+        '200': {description: Updated pending efforts JSON}
+  /issues/{id}/time_entry:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Log time on an issue
+      responses:
+        '201': {description: Created time entry JSON}
+  /scrum/{pbi_id}/update_pbi:
+    post:
+      summary: Update a PBI
+      responses:
+        '200': {description: Updated PBI JSON}
+  /scrum/{id}/update_task:
+    post:
+      summary: Update a task
+      responses:
+        '200': {description: Updated task JSON}
+  /scrum/{pbi_id}/move/{position}:
+    get:
+      summary: Move a PBI to top, bottom, before or after another PBI
+      responses:
+        '200': {description: New position JSON}
+  /scrum/{pbi_id}/move_to_last_sprint:
+    post:
+      summary: Move a PBI to the last sprint
+      responses:
+        '200': {description: Updated sprint id JSON}
+  /scrum/{pbi_id}/move_to_product_backlog:
+    post:
+      summary: Move a PBI to the product backlog
+      responses:
+        '200': {description: Updated sprint id JSON}
+  /scrum/stats:
+    get:
+      summary: Project-level Scrum statistics
+      responses:
+        '200': {description: Project statistics JSON}
+  /product_backlog/{id}/check_dependencies:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: List invalid PBI dependencies in a backlog
+      responses:
+        '200': {description: Dependency report JSON}
+  /product_backlog/{id}/create_pbi:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Add a PBI directly to a product backlog
+      responses:
+        '201': {description: Created PBI JSON}
+  /product_backlog/{id}/burndown:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Product burndown series
+      responses:
+        '200': {description: Series JSON}
+  /product_backlog/{id}/release_plan:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Release plan projection
+      responses:
+        '200': {description: Projected sprints JSON}
+  /product_backlog/{id}/wbs:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Work breakdown tree for a product backlog
+      responses:
+        '200': {description: Nested WBS nodes with rollups}
+  /product_backlog/{id}/wbs_reparent:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Re-parent an issue in the backlog WBS
+      responses:
+        '200': {description: Updated parent JSON}
+  /product_backlog/{id}/wbs_create_child:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Create a child issue in the backlog WBS
+      responses:
+        '200': {description: Created child JSON}
+  /projects/{project_id}/wbs:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Project work breakdown tree
+      responses:
+        '200': {description: Nested WBS nodes with rollups}
+  /projects/{project_id}/agile_gantt:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Agile Gantt data with EVM and baselines
+      responses:
+        '200': {description: Gantt JSON}
+  /projects/{project_id}/kanban:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Kanban columns with their issues
+      responses:
+        '200': {description: Board JSON}
+  /agile:
+    get:
+      summary: Agile hub listing the boards available to the user
+      responses:
+        '200': {description: Boards JSON}
+  /agile/portfolio:
+    get:
+      summary: Portfolio board grouped by project status
+      responses:
+        '200': {description: Portfolio JSON}

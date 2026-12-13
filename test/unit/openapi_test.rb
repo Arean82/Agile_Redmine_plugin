@@ -1,11 +1,8 @@
-# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
-
 require File.expand_path('../../test_helper', __FILE__)
 
-# The OpenAPI document is the contract for the API; pin it against the real
-# router so it cannot describe an endpoint that no longer exists.
+# The OpenAPI document is the contract for the API: pin it against the real
+# router, and pin every documented operation to an action that accepts an API
+# key, so the document cannot advertise an endpoint a client cannot call.
 class OpenapiTest < ActiveSupport::TestCase
 
   METHODS = %w(get post put delete patch).freeze
@@ -20,6 +17,16 @@ class OpenapiTest < ActiveSupport::TestCase
     end
   end
 
+  def resolve(template)
+    template.gsub('{project_id}', '1').gsub('{sprint_id}', '1')
+            .gsub('{pbi_id}', '1').gsub('{baseline_id}', '1')
+            .gsub('{position}', 'top').gsub('{id}', '1')
+  end
+
+  def route_for(template, verb)
+    Rails.application.routes.recognize_path(resolve(template), :method => verb.upcase.to_sym)
+  end
+
   def test_document_is_well_formed
     assert_equal '3.0.3', document['openapi']
     assert operations.any?
@@ -27,10 +34,8 @@ class OpenapiTest < ActiveSupport::TestCase
 
   def test_every_documented_operation_matches_a_route
     operations.each do |verb, template|
-      path = template.gsub('{project_id}', '1').gsub('{sprint_id}', '1')
-                     .gsub('{pbi_id}', '1').gsub('{id}', '1')
       begin
-        route = Rails.application.routes.recognize_path(path, :method => verb.upcase.to_sym)
+        route = route_for(template, verb)
         assert route[:controller].present?, "#{verb.upcase} #{template} resolves to no controller"
       rescue ActionController::RoutingError
         flunk "no route for #{verb.upcase} #{template}"
@@ -38,11 +43,29 @@ class OpenapiTest < ActiveSupport::TestCase
     end
   end
 
+  def test_every_documented_operation_accepts_an_api_key
+    rejected = []
+    operations.each do |verb, template|
+      begin
+        route = route_for(template, verb)
+        klass = "#{route[:controller].to_s.camelize}Controller".constantize
+        unless klass.accept_api_auth.include?(route[:action].to_sym)
+          rejected << "#{verb.upcase} #{template} -> #{route[:controller]}##{route[:action]}"
+        end
+      rescue ActionController::RoutingError, NameError
+        next
+      end
+    end
+    assert_equal [], rejected.sort, 'Documented operations that would reject an API key'
+  end
+
   def test_documents_the_actions_registered_for_api_auth
     documented = operations.map { |verb, path| [verb, path].join(' ') }.join("\n")
     assert_includes documented, '/sprints/{id}'
     assert_includes documented, '/sprints/quick_note'
     assert_includes documented, '/product_backlog/{id}'
+    assert_includes documented, '/issues/{id}/poker_vote'
+    assert_includes documented, '/projects/{project_id}/kanban'
   end
 
 end

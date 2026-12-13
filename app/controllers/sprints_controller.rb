@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 require 'csv'
 
@@ -15,11 +13,11 @@ class SprintsController < ApplicationController
   before_action :find_model_object,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
                           :stats, :sort, :spillover, :retrospective, :save_retrospective, :roadmap, :epics,
-                          :user_stats, :burndown_data]
+                          :user_stats, :burndown_data, :wbs, :wbs_reparent, :wbs_create_child]
   before_action :find_project_from_association,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
                           :stats, :sort, :spillover, :retrospective, :save_retrospective, :roadmap, :epics,
-                          :user_stats, :burndown_data]
+                          :user_stats, :burndown_data, :wbs, :wbs_reparent, :wbs_create_child]
   before_action :find_quick_note_issue, :only => [:quick_note]
   before_action :find_project_by_project_id,
                 :only => [:index, :new, :create, :change_issue_status, :burndown_index,
@@ -33,7 +31,9 @@ class SprintsController < ApplicationController
   before_action :authorize
 
   accept_api_auth :index, :show, :create, :update, :destroy, :spillover, :change_issue_status,
-                  :user_stats, :burndown_data, :quick_note
+                  :user_stats, :burndown_data, :quick_note,
+                  :retrospective, :save_retrospective, :roadmap, :epics, :stats,
+                  :wbs, :wbs_reparent, :wbs_create_child
 
   helper :custom_fields
   helper :scrum
@@ -43,6 +43,7 @@ class SprintsController < ApplicationController
 
   include Scrum::SprintBoardActions
   include Scrum::SprintEffortPlanning
+  include Scrum::WbsActions
   include Scrum::SprintBurndown
   include Scrum::SprintStatistics
 
@@ -313,13 +314,24 @@ class SprintsController < ApplicationController
       format.pdf { send_data retrospective_pdf, :type => 'application/pdf',
                                                :filename => "retrospective-#{@sprint.id}.pdf",
                                                :disposition => 'inline' }
+      format.api { render :json => { :sprint_id => @sprint.id, :retrospective => @retro_data } }
     end
   end
 
   def save_retrospective
     SprintRetrospective.record!(@sprint.id, params, User.current)
-    flash[:notice] = l(:notice_successful_update)
-    redirect_to retrospective_sprint_path(@sprint)
+    respond_to do |format|
+      format.html {
+        flash[:notice] = l(:notice_successful_update)
+        redirect_to retrospective_sprint_path(@sprint)
+      }
+      format.api {
+        render :json => {
+          :sprint_id => @sprint.id,
+          :retrospective => @sprint.retrospective ? @sprint.retrospective.to_h : {}
+        }
+      }
+    end
   end
 
   def epics
@@ -331,11 +343,60 @@ class SprintsController < ApplicationController
     children = Issue.where(:parent_id => @pbis.map(&:id)).visible.includes(:status, :assigned_to)
     @tasks_by_parent = children.group_by(&:parent_id)
     @epics = @pbis.group_by(&:fixed_version)
+    respond_to do |format|
+      format.html
+      format.api {
+        render :json => {
+          :sprint_id => @sprint.id,
+          :total_count => @epic_pbi_count,
+          :pbis => @pbis.map do |pbi|
+            {
+              :id => pbi.id,
+              :subject => pbi.subject,
+              :status_id => pbi.status_id,
+              :status_name => pbi.status ? pbi.status.name : nil,
+              :assigned_to_id => pbi.assigned_to_id,
+              :version_id => pbi.fixed_version_id,
+              :version_name => pbi.fixed_version ? pbi.fixed_version.name : nil,
+              :story_points => pbi.story_points.to_f,
+              :task_ids => (@tasks_by_parent[pbi.id] || []).map(&:id)
+            }
+          end
+        }
+      }
+    end
   end
 
   def roadmap
     @sprints = @project.sprints.order(:sprint_start_date => :asc)
     @versions = @project.versions.order(:effective_date => :asc)
+    respond_to do |format|
+      format.html
+      format.api {
+        render :json => {
+          :project => { :id => @project.id, :name => @project.name },
+          :sprints => @sprints.map do |sprint|
+            {
+              :id => sprint.id,
+              :name => sprint.name,
+              :status => sprint.status,
+              :is_product_backlog => sprint.is_product_backlog,
+              :start_date => sprint.sprint_start_date,
+              :end_date => sprint.sprint_end_date,
+              :story_points => sprint.story_points.to_f,
+              :closed_story_points => sprint.closed_story_points.to_f
+            }
+          end,
+          :versions => @versions.map do |version|
+            {
+              :id => version.id,
+              :name => version.name,
+              :effective_date => version.effective_date
+            }
+          end
+        }
+      }
+    end
   end
 
   def spillover

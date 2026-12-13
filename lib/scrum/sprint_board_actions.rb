@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 module Scrum
   module SprintBoardActions
@@ -11,7 +9,15 @@ module Scrum
     def change_issue_status
       result = params[:task].to_s.match(/^(task|pbi)_(\d+)$/)
       issue_id = result ? result[2].to_i : (params[:issue_id] || params[:task_id]).to_i
-      @issue = Issue.find(issue_id)
+      @issue = Issue.visible.find_by(:id => issue_id)
+      @issue = nil unless @issue && board_issue_editable?(@issue)
+      unless @issue
+        respond_to do |format|
+          format.js { render :json => { :error => l(:error_issue_not_found) }, :status => :not_found }
+          format.api { render :json => { :error => l(:error_issue_not_found) }, :status => :not_found }
+        end
+        return
+      end
       @old_status = @issue.status
 
       # Do not change issue status if not necessary
@@ -22,6 +28,13 @@ module Scrum
         if new_status.is_closed? && Scrum::Setting.dod_enforce && @issue.children.any? { |c| !c.closed? }
           @error_message = 'Definition of Done: All child tasks must be closed first.'
         else
+          if @issue.sprint && (wip_limit = Scrum::Setting.wip_limit_for(new_status.id))
+            current_count = Issue.where(:sprint_id => @issue.sprint_id, :status_id => new_status.id)
+                                 .where.not(:id => @issue.id).count
+            if current_count >= wip_limit
+              @wip_warning = l(:warning_wip_limit_exceeded, :status => new_status.name, :limit => wip_limit)
+            end
+          end
           @issue.init_journal(User.current)
           @issue.status = new_status
           @issue.save!
@@ -96,6 +109,15 @@ module Scrum
       end
     end
     private
+
+    # A shared sprint can contain issues from another project, so a plain
+    # project_id check is wrong; each issue's own project must grant the edit
+    # rights the board is about to use.
+    def board_issue_editable?(issue)
+      in_scope = issue.project == @project ||
+                 (issue.sprint && issue.sprint.project == @project)
+      in_scope && User.current.allowed_to?(:edit_issues, issue.project)
+    end
 
     def find_pbis
       @pbis = @sprint.pbis

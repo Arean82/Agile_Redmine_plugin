@@ -18,4 +18,50 @@
     <%- end -%>
   <%- end -%>
   </ul>
+  <table class="list" style="margin-top: 12px;">
+    <thead>
+      <tr>
+        <th><%= l(:label_pbi) %></th>
+        <th>&rarr;</th>
+        <th><%= l(:label_depends_on) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @pbis_dependencies.each do |pbi_dependencies| -%>
+        <%- pbi_dependencies[:dependencies].each do |dependency| -%>
+          <tr class="<%= cycle('odd', 'even') %>">
+            <td><%= link_to_issue(pbi_dependencies[:pbi]) %></td>
+            <td>&rarr;</td>
+            <td><%= link_to_issue(dependency) %></td>
+          </tr>
+        <%- end -%>
+      <%- end -%>
+    </tbody>
+  </table>
+
+  <%- matrix_pbis = (@pbis_dependencies.map { |entry| entry[:pbi] } +
+                     @pbis_dependencies.flat_map { |entry| entry[:dependencies] }).uniq -%>
+  <h4 style="margin-top: 18px;"><%= l(:label_dependency_matrix) %></h4>
+  <div class="autoscroll">
+    <table class="list" id="dependency-matrix">
+      <thead>
+        <tr>
+          <th><%= l(:label_depends_on) %> &darr; / <%= l(:label_pbi) %> &rarr;</th>
+          <%- matrix_pbis.each do |pbi| -%>
+            <th><%= link_to_issue(pbi) %></th>
+          <%- end -%>
+        </tr>
+      </thead>
+      <tbody>
+        <%- @pbis_dependencies.each do |entry| -%>
+          <tr>
+            <th><%= link_to_issue(entry[:pbi]) %></th>
+            <%- matrix_pbis.each do |target| -%>
+              <td style="text-align:center;"><%= entry[:dependencies].include?(target) ? '&#10003;'.html_safe : '' %></td>
+            <%- end -%>
+          </tr>
+        <%- end -%>
+      </tbody>
+    </table>
+  </div>
 <%- end -%>

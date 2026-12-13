@@ -587,11 +587,6 @@ table.sprint-pbi input, table.sprint-task input {
 	font-size: 0.9em;
 }
 
-#licenseIframe {
-	width: 820px;
-	height: 580px;
-}
-
 table.scrum-stats-table {
 	width: 90%;
 	margin-left: 5%;
@@ -834,7 +829,7 @@ table.scrum-stats-chart-table {
   border: 1px solid var(--oc-gray-3, #cbd5e1);
 }
 
-/* Fix Redmine 7 / Additionals SVG & Contextual Menu Overlap */
+/* Keep the plugin's contextual menu aligned with Redmine 7 icon markup */
 .contextual.scrum-menu {
   display: flex;
   align-items: center;
@@ -1009,3 +1004,19 @@ table.sprint-board.scrum-compact-mode table.post-it {
   outline: 3px solid #2563eb;
   outline-offset: 2px;
 }
+
+/* Chart legend swatches and chart text. The chart drawing itself is plugin-owned
+   (assets/javascripts/charts.js); no third-party chart CSS is bundled. */
+.xchart .line { stroke-width: 10px; fill: none; }
+.xchart .axis text { font-size: 12px; fill: #334155; }
+.xchart .color0 .line { stroke: #3880aa; }
+.xchart .color1 .line { stroke: #4da944; }
+.xchart .color2 .line { stroke: #f26522; }
+.xchart .color3 .line { stroke: #c6080d; }
+.xchart .color4 .line { stroke: #672d8b; }
+.xchart .color5 .line { stroke: #ce1797; }
+.xchart .color6 .line { stroke: #d9ce00; }
+.xchart .color7 .line { stroke: #754c24; }
+.xchart .color8 .line { stroke: #2eb9b4; }
+.xchart .color9 .line { stroke: #0e2e42; }
+.scrum-chart-canvas { display: block; max-width: 100%; }

@@ -1,6 +1,4 @@
 # Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
-# Portions copyright (c) Emilio González Montaña (original redmine-plugin-scrum).
-# Licence: MIT - see license.txt at the plugin root for the full text.
 
 class Sprint < ActiveRecord::Base
 
@@ -330,6 +328,45 @@ class Sprint < ActiveRecord::Base
     sps > 0 ? (total_time / sps).round(2) : 0.0
   end
 
+  def capacity_summary
+    cap = sprint_efforts.sum(:effort).to_f
+    comm = committed_hours.to_f
+    pct = cap > 0 ? ((comm / cap) * 100.0).round(1) : 0.0
+    {
+      :capacity_hours => cap.round(2),
+      :committed_hours => comm.round(2),
+      :utilization_pct => pct,
+      :overloaded => (cap > 0 && comm > cap)
+    }
+  end
+
+  # Declared effort and committed estimates per member. A simple PBI is counted
+  # itself, a complex PBI through its leaf tasks, matching committed_hours.
+  def capacity_by_member
+    capacity = Hash.new(0.0)
+    sprint_efforts.includes(:user).each do |effort|
+      capacity[effort.user_id] += effort.effort.to_f if effort.user
+    end
+    committed = Hash.new(0.0)
+    pbis.each do |pbi|
+      units = (pbi.is_simple_pbi? || pbi.children.none?) ? [pbi] : pbi.children.to_a
+      units.each do |unit|
+        committed[unit.assigned_to_id] += unit.estimated_hours.to_f if unit.assigned_to_id
+      end
+    end
+    users = User.where(:id => (capacity.keys | committed.keys)).index_by(&:id)
+    (capacity.keys | committed.keys).map do |user_id|
+      cap = capacity[user_id].round(2)
+      comm = committed[user_id].round(2)
+      {
+        :user => users[user_id],
+        :capacity_hours => cap,
+        :committed_hours => comm,
+        :overloaded => (cap > 0 && comm > cap)
+      }
+    end.sort_by { |row| row[:user]&.name.to_s }
+  end
+
   def closed?
     status == 'closed'
   end
@@ -512,7 +549,6 @@ private
     end
     nil
   end
-
 
   def sps_by_pbi_field(field_id, subfield_id, field, subfield, field_min, label_min)
     results = {}

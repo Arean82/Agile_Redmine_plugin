@@ -1,5 +1,9 @@
 ## Scrum Plugin API Documentation
 
+> The canonical machine-readable contract is [`openapi/scrum.yml`](openapi/scrum.yml),
+> which `test/unit/openapi_test.rb` pins against the router. This page is a
+> narrative guide with response examples.
+
 ### Base URL
 ```
 https://your-redmine.com
@@ -356,6 +360,60 @@ GET /issues/:id/tasks.json
   ]
 }
 ```
+
+### 7. Sprint extras
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/sprints/:id/retrospective.json` | Retrospective fields |
+| `POST` | `/sprints/:id/save_retrospective.json` | Save the retrospective |
+| `GET` | `/sprints/:id/roadmap.json` | Sprints and versions |
+| `GET` | `/sprints/:id/epics.json` | PBIs with task ids |
+| `GET` | `/sprints/:id/stats.json` | Sprint statistics |
+| `GET` | `/sprints/:id/wbs.json` | WBS tree with rollups |
+| `POST` | `/sprints/:id/wbs_reparent.json` | Re-parent a WBS issue |
+| `POST` | `/sprints/:id/wbs_create_child.json` | Create a WBS child |
+
+### 8. PBI and task operations
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `PUT` | `/scrum/:pbi_id/update_pbi.json` | Update a PBI |
+| `PUT` | `/scrum/:id/update_task.json` | Update a task |
+| `GET` | `/scrum/:pbi_id/move/:position.json` | Move a PBI |
+| `POST` | `/scrum/:pbi_id/move_to_last_sprint.json` | Move to the last sprint |
+| `POST` | `/scrum/:pbi_id/move_to_product_backlog.json` | Move to the backlog |
+| `POST` | `/issues/:id/pending_efforts.json` | Bulk pending-effort update |
+| `POST` | `/issues/:id/time_entry.json` | Log time |
+| `GET` | `/scrum/stats.json` | Project statistics |
+
+### 9. Product backlog extras
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/product_backlog/:id/check_dependencies.json` | Invalid dependencies |
+| `POST` | `/product_backlog/:id/create_pbi.json` | Add a PBI |
+| `GET` | `/product_backlog/:id/burndown.json` | Burndown series |
+| `GET` | `/product_backlog/:id/release_plan.json` | Release projection |
+| `GET` | `/product_backlog/:id/wbs.json` | WBS tree |
+| `POST` | `/product_backlog/:id/wbs_reparent.json` | Re-parent a WBS issue |
+| `POST` | `/product_backlog/:id/wbs_create_child.json` | Create a WBS child |
+
+### 10. Agile modules
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/projects/:project_id/wbs/reparent.json` | Re-parent a WBS issue (`issue_id`, optional `parent_id`) |
+| `POST` | `/projects/:project_id/wbs/create_child.json` | Create a child issue (`parent_id`, `subject`) |
+| `GET` | `/projects/:project_id/agile_gantt/data.json` | Gantt issues, sprints and EVM |
+| `POST` | `/projects/:project_id/agile_gantt/reschedule.json` | Shift an issue (`issue_id`, `shift_days`) or set dates |
+| `POST` | `/projects/:project_id/agile_gantt/create_baseline.json` | Snapshot the schedule (`name`) |
+| `DELETE` | `/projects/:project_id/agile_gantt/baselines/:baseline_id` | Delete a baseline |
+| `POST` | `/projects/:project_id/kanban/move.json` | Move a Kanban card (`issue_id`, `status_id`) |
+| `POST` | `/issues/:id/poker_vote.json` | Submit a Planning Poker vote (`story_points`) |
+| `POST` | `/issues/:id/poker_reveal.json` | Reveal votes for a PBI |
+| `POST` | `/issues/:id/poker_commit.json` | Commit story points (`story_points`) |
+| `POST` | `/agile/portfolio/update_status.json` | Move a project between portfolio columns (`project_id`, `status`) |
 
 ---
 
