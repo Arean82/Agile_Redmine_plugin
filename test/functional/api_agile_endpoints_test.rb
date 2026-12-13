@@ -106,7 +106,7 @@ class AgileOverviewApiTest < Redmine::ControllerTest
     assert_response :success
     payload = JSON.parse(response.body)
     assert_kind_of Array, payload['projects']
-    assert payload['projects'].any? { |project| project['id'] == @project.id }
+    assert(payload['projects'].any? { |project| project['id'] == @project.id })
   end
 end
 
