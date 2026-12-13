@@ -385,7 +385,7 @@ GET /issues/:id/tasks.json
 | `POST` | `/scrum/:pbi_id/move_to_product_backlog.json` | Move to the backlog |
 | `POST` | `/issues/:id/pending_efforts.json` | Bulk pending-effort update |
 | `POST` | `/issues/:id/time_entry.json` | Log time |
-| `GET` | `/scrum/stats.json` | Project statistics |
+| `GET` | `/projects/:project_id/scrum/stats.json` | Project statistics |
 
 ### 9. Product backlog extras
 

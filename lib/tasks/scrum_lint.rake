@@ -23,14 +23,15 @@ namespace :redmine do
           end
         end
 
-        require 'rexml/document'
+        # Structural check only: REXML is a bundled gem that Redmine's bundle does
+        # not include, so requiring it aborts the task on a clean CI install.
         svg_files = Dir[File.join(plugin_root, 'assets', '**', '*.svg')]
         svg_files.each do |file|
-          begin
-            REXML::Document.new(File.read(file))
-          rescue StandardError => e
-            failures << "svg: #{file} (#{e.class}: #{e.message})"
-          end
+          content = File.read(file).strip
+          well_formed = (content.start_with?('<?xml') || content.start_with?('<svg')) &&
+                        content.end_with?('</svg>') &&
+                        content.include?('<svg')
+          failures << "svg: #{file} (truncated or missing root element)" unless well_formed
         end
 
         locale_files = Dir[File.join(plugin_root, 'config', 'locales', '*.yml')]

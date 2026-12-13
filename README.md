@@ -121,7 +121,7 @@ built from journal history, not estimates:
 - **Lead time and cycle time** measured from real timestamps.
 - Cross-project **global board** at `/scrum/board` with named, saved filter
   presets.
-- Global statistics page at `/scrum/stats`.
+- Project statistics page at `/projects/:project_id/scrum/stats`.
 
 ### Agile modules (WBS, Gantt, Kanban, Portfolio)
 
@@ -453,7 +453,7 @@ it, so the document cannot advertise an endpoint a client cannot call.
 | `POST` | `/scrum/:pbi_id/move_to_product_backlog.json` | Move a PBI to the product backlog |
 | `POST` | `/issues/:id/pending_efforts.json` | Update several pending-effort rows (`pending_efforts[id]`) |
 | `POST` | `/issues/:id/time_entry.json` | Log time (`time_entry[hours]`, `spent_on`, `activity_id`, `comments`) |
-| `GET` | `/scrum/stats.json` | Project-level Scrum statistics |
+| `GET` | `/projects/:project_id/scrum/stats.json` | Project-level Scrum statistics |
 
 ### Product backlog
 

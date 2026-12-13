@@ -487,7 +487,9 @@ paths:
       summary: Move a PBI to the product backlog
       responses:
         '200': {description: Updated sprint id JSON}
-  /scrum/stats:
+  /projects/{project_id}/scrum/stats:
+    parameters:
+      - $ref: '#/components/parameters/Id'
     get:
       summary: Project-level Scrum statistics
       responses:
