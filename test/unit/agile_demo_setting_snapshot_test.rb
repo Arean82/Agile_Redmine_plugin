@@ -41,7 +41,7 @@ class AgileDemoSettingSnapshotTest < ActiveSupport::TestCase
 
     assert_equal [9], restored['pbi_tracker_ids']
     assert_equal [8], restored['pbi_status_ids']
-    assert_equal %w[pbi_tracker_ids pbi_status_ids], kept.sort
+    assert_equal %w[pbi_tracker_ids pbi_status_ids], kept
   end
 
   def test_string_ids_from_the_settings_store_compare_equal

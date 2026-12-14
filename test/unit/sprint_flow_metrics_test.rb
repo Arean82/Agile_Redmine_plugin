@@ -14,25 +14,41 @@ class SprintFlowMetricsTest < ActiveSupport::TestCase
     @project = Project.find(1)
     @project.enable_module!(:scrum)
     @project.reload
-    # Sprint#pbis selects the configured PBI trackers and statuses; without this
-    # the metrics see no PBIs at all and every number is legitimately zero.
-    Scrum::Setting.stubs(:pbi_tracker_ids).returns([1])
-    Scrum::Setting.stubs(:pbi_status_ids).returns(IssueStatus.pluck(:id))
+    # Sprint#pbis selects the configured PBI trackers and statuses, and it also
+    # runs the issue visibility scope, so the settings have to be written for
+    # real instead of stubbed: a stub leaves Setting.plugin_* empty, every
+    # condition matches nothing and the metrics are legitimately zero.
+    @previous_settings = Setting.plugin_Agile_Redmine_plugin
+    Setting.plugin_Agile_Redmine_plugin = @previous_settings.merge(
+      'pbi_tracker_ids' => [1],
+      'pbi_status_ids' => IssueStatus.pluck(:id),
+      'task_tracker_ids' => [1],
+      'task_status_ids' => IssueStatus.pluck(:id)
+    )
     @sprint = Sprint.create!(:name => 'Flow Sprint', :project => @project, :status => 'open',
                              :user_id => User.find(1).id,
                              :sprint_start_date => Date.new(2026, 1, 5),
                              :sprint_end_date => Date.new(2026, 1, 16))
   end
 
-  # sprint_id is a guarded safe attribute (it requires edit_issues on the
-  # project), and a unit test has no signed-in user, so the sprint is assigned
-  # directly rather than through mass assignment.
+  def teardown
+    Setting.plugin_Agile_Redmine_plugin = @previous_settings
+  end
+
+  # sprint_id is a guarded safe attribute (it requires edit_issues, and a unit
+  # test has no signed-in user), and closing an issue makes Redmine stamp
+  # closed_on itself, so the row is written at database level: every column the
+  # metrics read then carries exactly the value the assertions describe.
   def closed_pbi(subject, created_on, closed_on)
     issue = Issue.create!(:project => @project, :author_id => 1, :tracker_id => 1,
                           :subject => subject)
-    issue.update_columns(:sprint_id => @sprint.id,
-                         :created_on => created_on, :closed_on => closed_on,
-                         :status_id => IssueStatus.where(:is_closed => true).first.id)
+    Issue.where(:id => issue.id).update_all(
+      :sprint_id => @sprint.id,
+      :created_on => created_on,
+      :closed_on => closed_on,
+      :status_id => IssueStatus.where(:is_closed => true).first.id
+    )
+    issue.reload
     @sprint.reload
     issue
   end
@@ -46,7 +62,7 @@ class SprintFlowMetricsTest < ActiveSupport::TestCase
 
     assert_equal 2, counts[Date.new(2026, 1, 7)]
     assert_equal 0, counts[Date.new(2026, 1, 8)]
-    assert_equal @sprint.sprint_working_days.size, days.size
+    assert_equal @sprint.send(:sprint_working_days).size, days.size
   end
 
   def test_control_chart_orders_items_by_close_date_and_reports_the_mean

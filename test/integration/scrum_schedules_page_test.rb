@@ -21,7 +21,7 @@ class ScrumSchedulesPageTest < Redmine::IntegrationTest
 
   def test_settings_tab_links_to_the_schedule_page
     log_user('admin', 'admin')
-    get '/settings/plugin/scrum'
+    get '/settings/plugin/Agile_Redmine_plugin'
     assert_response :success
     assert_select 'a[href=?]', '/scrum_schedules', :text => I18n.t(:label_scrum_report_schedules)
   end

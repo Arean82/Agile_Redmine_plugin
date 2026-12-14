@@ -33,12 +33,25 @@ class AgileProgramTest < Redmine::ControllerTest
     @child.subject = 'Epic child'
     @child.parent_issue_id = @epic.id
     @child.save!
-    @child.update_columns(:sprint_id => @sprint.id)
-    # The controller groups issues by root_id, so refresh the epic after the
-    # child exists.
-    @epic.update_columns(:project_id => @project.id, :due_date => Date.today + 30,
-                         :parent_id => nil)
+    @child.reload
+    @child.sprint_id = @sprint.id
+    @child.save!(:validate => false)
+
+    # Saving the child recalculates its parent, so the epic's dates are written
+    # after the child exists instead of before it.
     @epic.reload
+    @epic.project_id = @project.id
+    @epic.parent_id = nil
+    @epic.due_date = Date.today + 30
+    @epic.save!(:validate => false)
+    @epic.reload
+
+    # The board selects visible root issues that carry a due date, so pin those
+    # three facts here: when one of them is lost the grid is simply empty and the
+    # assertion below would report a missing row instead of the real reason.
+    assert_nil @epic.parent_id, 'the epic must stay a root issue'
+    assert_equal Date.today + 30, @epic.due_date, 'the epic must keep its due date'
+    assert_equal @project.id, @epic.project_id, 'the epic must stay in the project'
   end
 
   def test_requires_login
