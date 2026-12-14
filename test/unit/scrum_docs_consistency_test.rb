@@ -22,23 +22,29 @@ class ScrumDocsConsistencyTest < ActiveSupport::TestCase
     @readme ||= read('README.md')
   end
 
-  # Every symbol key declared inside the plugin's settings defaults block.
+  # Every symbol key declared inside the plugin's settings defaults block. The
+  # block is brace-matched, because its first key sits on the same line as
+  # `:default => {` and a line-based scan would silently skip it.
   def settings_keys
     init = read('init.rb')
     start = init.index(':default => {')
     assert_not_nil start, 'init.rb no longer declares the settings block'
-    keys = []
-    init[start..].split("\n").drop(1).each do |line|
-      break if line.strip == '}' || line.include?(':partial =>')
 
-      stripped = line.strip
-      next unless stripped.start_with?(':')
+    depth = 0
+    finish = nil
+    init[start..].each_char.with_index do |ch, offset|
+      next unless depth.positive? || ch == '{'
 
-      keys << stripped[1..].each_char.take_while { |ch|
-        ch.between?('a', 'z') || ch.between?('0', '9') || ch == '_'
-      }.join
+      depth += 1 if ch == '{'
+      depth -= 1 if ch == '}'
+      if depth.zero?
+        finish = start + offset
+        break
+      end
     end
-    keys.reject(&:empty?)
+    assert_not_nil finish, 'the settings block in init.rb is not closed'
+
+    init[start..finish].scan(/:([a-z_0-9]+) =>/).flatten.uniq.reject { |key| key == 'default' }
   end
 
   # GitHub-style anchor: lower case, punctuation dropped, spaces to hyphens.
@@ -87,6 +93,19 @@ class ScrumDocsConsistencyTest < ActiveSupport::TestCase
 
     assert_not_empty tasks
     assert_equal [], missing, 'These rake tasks are not documented in README'
+  end
+
+  # Help dialogs must not carry prose of their own: a hardcoded sentence cannot be
+  # translated and forks the text away from config/locales.
+  def test_help_partials_contain_no_hardcoded_prose
+    offenders = Dir.glob(File.join(PLUGIN_ROOT, 'app', 'views', 'help', '**', '*.html.erb')).select do |path|
+      text = File.read(path, encoding: 'utf-8')
+      stripped = text.gsub(/<%.*?%>/m, '').gsub(/<[^>]+>/, '').gsub(/&[a-z]+;/, '')
+      stripped.match?(/[A-Za-z\u00C0-\u00FF]{2,}/)
+    end
+
+    assert_equal [], offenders.map { |path| path.sub(PLUGIN_ROOT + '/', '') },
+                 'These help partials still contain hardcoded text; move it to config/locales'
   end
 
   def test_settings_page_labels_are_translated_in_every_locale

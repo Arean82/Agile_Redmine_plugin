@@ -35,7 +35,7 @@ Scrum::SidekiqTicker.install!
 Redmine::Plugin.register :Agile_Redmine_plugin do
   name              'Agile Redmine plugin'
   author            'Arean Narrayan'
-  description       'Enterprise Scrum methodology plugin for Redmine (Sprints, Product Backlog, Burndown & Velocity)'
+  description       'Agile delivery for Redmine: Scrum sprints and product backlog, Kanban boards with WIP limits and classes of service, WBS, Agile Gantt with critical path, program and portfolio boards, lean flow metrics, retrospectives, planning poker, reports and webhooks'
   version           '1.3.0'
   url               'https://github.com/Arean82/Agile_Redmine_plugin'
   author_url        'https://github.com/Arean82'

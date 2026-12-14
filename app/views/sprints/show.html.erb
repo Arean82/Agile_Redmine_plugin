@@ -6,6 +6,10 @@
 
 <%= render :partial => 'sprints/modern_header' %>
 
+<%- if @board_pbi_count.to_i.zero? -%>
+  <p class="nodata"><%= l(:text_board_no_pbis) %></p>
+<%- end -%>
+
 <div id="messages"></div>
 <div id="scrum-announcer" class="scrum-sr-only" aria-live="polite" role="status"></div>
 

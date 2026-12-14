@@ -818,7 +818,7 @@ sudo -u postgres psql -d template1 -c 'CREATE EXTENSION IF NOT EXISTS pgroonga;'
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Scrum tab missing in project settings | Module not enabled | **Project → Settings → Modules → Scrum** |
-| Board loads empty | No trackers or statuses mapped as PBI/task, so the board filters on empty lists | Set `pbi_tracker_ids`, `task_tracker_ids` and `task_status_ids`, or run `redmine:plugins:Agile_Redmine_plugin:demo:configure` on a demo install |
+| Board loads empty | No trackers or statuses mapped as PBI/task, so the board filters on empty lists — the board now says so under the heading | Set `pbi_tracker_ids`, `task_tracker_ids` and `task_status_ids`, or run `redmine:plugins:Agile_Redmine_plugin:demo:configure` on a demo install |
 | Columns missing on the board | No statuses mapped | Set `task_status_ids` |
 | `403` on an action for non-admins | Role lacks the permission | Grant it in **Administration → Roles and permissions** |
 | API returns `403` for a valid key | REST web service disabled, or the key's user lacks the permission | Enable the API, check the role |

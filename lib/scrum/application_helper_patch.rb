@@ -279,8 +279,8 @@ module Scrum
           when :settings
             case params[:action].to_sym
             when :plugin
-              case params[:id].to_sym
-              when :scrum
+              case params[:id].to_s
+              when 'Agile_Redmine_plugin'
                 template = 'scrum/settings'
               end
             end

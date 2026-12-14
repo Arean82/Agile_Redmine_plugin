@@ -26,6 +26,17 @@ class ScrumSchedulesPageTest < Redmine::IntegrationTest
     assert_select 'a[href=?]', '/scrum_schedules', :text => I18n.t(:label_scrum_report_schedules)
   end
 
+  def test_plugin_settings_page_offers_the_settings_help
+    log_user('admin', 'admin')
+    get '/settings/plugin/Agile_Redmine_plugin'
+
+    assert_response :success
+    # The help lookup compares params[:id] with the registered plugin id, so a
+    # rename that misses it removes the Help link without any error.
+    assert_select 'a.icon-help', :minimum => 1
+    assert_select 'div#helpDialog_', :text => /#{Regexp.escape(I18n.t(:help_settings_title))}/
+  end
+
   def test_schedule_page_is_reachable_by_an_admin
     log_user('admin', 'admin')
     get '/scrum_schedules'

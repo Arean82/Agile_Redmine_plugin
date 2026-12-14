@@ -4,6 +4,10 @@
 # single sprint. Global page, login only, every column filtered to what the user
 # may see.
 class AgileProgramController < ApplicationController
+  # One page of epics is enough to plan against; the size is surfaced in the view
+  # so a truncated board never looks like a complete one.
+  EPIC_LIMIT = 100
+
   before_action :require_login
   accept_api_auth :index
 
@@ -13,12 +17,15 @@ class AgileProgramController < ApplicationController
                      .where.not(:status => 'closed')
                      .order(:sprint_start_date)
                      .select { |sprint| User.current.allowed_to?(:view_sprint_board, sprint.project) }
-    @epics = Issue.visible.where(:project_id => @projects.map(&:id), :parent_id => nil)
-                  .where.not(:due_date => nil)
-                  .includes(:project, :tracker)
-                  .order(:due_date)
-                  .limit(100)
-                  .to_a
+    epics = Issue.visible.where(:project_id => @projects.map(&:id), :parent_id => nil)
+                 .where.not(:due_date => nil)
+                 .includes(:project, :tracker)
+                 .order(:due_date)
+                 .limit(EPIC_LIMIT + 1)
+                 .to_a
+    @epics_truncated = epics.size > EPIC_LIMIT
+    @epic_limit = EPIC_LIMIT
+    @epics = @epics_truncated ? epics.first(EPIC_LIMIT) : epics
     @cells = program_cells
 
     respond_to do |format|

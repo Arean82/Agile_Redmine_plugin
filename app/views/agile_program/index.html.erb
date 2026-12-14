@@ -4,6 +4,10 @@
 
 <p class="info"><%= l(:text_program_board_help) %></p>
 
+<%- if @epics_truncated -%>
+  <p class="warning"><%= l(:text_program_board_truncated, :count => @epic_limit) %></p>
+<%- end -%>
+
 <%- if @epics.empty? || @sprints.empty? -%>
   <p class="nodata"><%= l(:label_no_data) %></p>
 <%- else -%>

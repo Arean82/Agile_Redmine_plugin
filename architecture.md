@@ -20,6 +20,7 @@ Redmine classes: everything is added through Redmine's own extension points.
 | Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb` | Scheduling, dependency layout and parsing with no Rails state, so they are unit-testable in isolation |
 | Controllers | `app/controllers/` | Thirteen controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban, Portfolio, the single Agile hub, the program board and the per-user saved board views |
 | Views | `app/views/` | Board, backlog, roadmap, epics, stats, retrospectives, reports, settings, help |
+| Help text | `app/views/help/`, `config/locales/` | Markup only in the partials; every sentence is a `help_*` locale key, so a dialog is translated by editing the locale files and a test fails if prose is hardcoded again |
 | Assets | `assets/` | One plugin stylesheet, the board script, and plugin-owned SVG charts (`charts.js`); no build step and no third-party libraries |
 | Background work | `lib/scrum/*job.rb`, `lib/scrum/sidekiq_ticker.rb` | Report delivery, webhook delivery, the schedule tick |
 | Rake tasks | `lib/tasks/` | `lint` (syntax, ERB, locale and API contract checks), `monthly_report`, `run_schedules`, and the five `demo:*` tasks that configure the settings a demo needs, build the demo project, report it and undo both |

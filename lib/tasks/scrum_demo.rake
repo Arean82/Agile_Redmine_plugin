@@ -115,147 +115,158 @@ namespace :redmine do
           previous_user = User.current
           User.current = author
 
-          project = Project.new(:name => demo_name, :identifier => demo_identifier,
-                                :description => 'Demo data from redmine:plugins:Agile_Redmine_plugin:demo:create',
-                                :is_public => false)
-          project.enabled_module_names = %w(scrum wbs agile_gantt kanban)
-          project.save!
-          Tracker.sorted.limit(2).each do |tracker|
-            project.trackers << tracker unless project.trackers.include?(tracker)
-          end
-          project.reload
+          # Everything below runs in one transaction: a partial demo is worse than
+          # none, because the project row would block the next run.
+          begin
+            ActiveRecord::Base.transaction do
+              project = Project.new(:name => demo_name, :identifier => demo_identifier,
+                                    :description => 'Demo data from redmine:plugins:Agile_Redmine_plugin:demo:create',
+                                    :is_public => false)
+              project.enabled_module_names = %w(scrum wbs agile_gantt kanban)
+              project.save!
+              Tracker.sorted.limit(2).each do |tracker|
+                project.trackers << tracker unless project.trackers.include?(tracker)
+              end
+              project.reload
 
-          pbi_tracker = demo_pbi_tracker(project)
-          task_tracker = demo_task_tracker(project, pbi_tracker)
-          open_status = demo_status(false)
-          closed_status = demo_status(true)
-          priority = demo_priority
-          assignee = project.members.first&.user
-          today = Date.today
+              pbi_tracker = demo_pbi_tracker(project)
+              task_tracker = demo_task_tracker(project, pbi_tracker)
+              open_status = demo_status(false)
+              closed_status = demo_status(true)
+              priority = demo_priority
+              assignee = project.members.first&.user
+              today = Date.today
 
-          backlog = Sprint.create!(:name => 'Product backlog', :project => project, :user => author,
-                                   :is_product_backlog => true, :status => 'open')
+              backlog = Sprint.create!(:name => 'Product backlog', :project => project, :user => author,
+                                       :is_product_backlog => true, :status => 'open')
 
-          sprints = []
-          [6, 4].each_with_index do |weeks_ago, index|
-            start_date = today - (weeks_ago * 7)
-            sprints << Sprint.create!(:name => "Demo sprint #{index + 1}", :project => project,
-                                      :user => author, :status => 'closed',
-                                      :sprint_start_date => start_date,
-                                      :sprint_end_date => start_date + 9,
-                                      :description => 'Completed sprint with history')
-          end
-          current_start = today - 2
-          sprints << Sprint.create!(:name => "Demo sprint #{sprints.size + 1}", :project => project,
-                                    :user => author, :status => 'open',
-                                    :sprint_start_date => current_start,
-                                    :sprint_end_date => current_start + 12,
-                                    :description => 'Sprint in flight')
+              sprints = []
+              [6, 4].each_with_index do |weeks_ago, index|
+                start_date = today - (weeks_ago * 7)
+                sprints << Sprint.create!(:name => "Demo sprint #{index + 1}", :project => project,
+                                          :user => author, :status => 'closed',
+                                          :sprint_start_date => start_date,
+                                          :sprint_end_date => start_date + 9,
+                                          :description => 'Completed sprint with history')
+              end
+              current_start = today - 2
+              sprints << Sprint.create!(:name => "Demo sprint #{sprints.size + 1}", :project => project,
+                                        :user => author, :status => 'open',
+                                        :sprint_start_date => current_start,
+                                        :sprint_end_date => current_start + 12,
+                                        :description => 'Sprint in flight')
 
-          project.members.each do |member|
-            sprints.each do |sprint|
-              SprintEffort.create!(:sprint => sprint, :user_id => member.user_id, :effort => 6)
-            end
-          end
-
-          pbi_count = 0
-          task_count = 0
-
-          sprints.each_with_index do |sprint, sprint_index|
-            closed_sprint = sprint.status == 'closed'
-            3.times do |pbi_index|
-              pbi = Issue.new(:project => project)
-              pbi.tracker = pbi_tracker
-              pbi.author = author
-              pbi.subject = "Demo PBI #{sprint_index + 1}.#{pbi_index + 1}"
-              pbi.description = 'Seeded by the Scrum demo task'
-              pbi.status = open_status
-              pbi.priority = priority
-              pbi.assigned_to = assignee
-              pbi.start_date = sprint.sprint_start_date
-              pbi.due_date = sprint.sprint_end_date
-              pbi.estimated_hours = 16
-              pbi.sprint_id = sprint.id
-              pbi.save!
-              assign_story_points(pbi, [3, 5, 8][pbi_index])
-              pbi_count += 1
-
-              2.times do |task_index|
-                task = Issue.new(:project => project)
-                task.tracker = task_tracker
-                task.author = author
-                task.subject = "Task #{sprint_index + 1}.#{pbi_index + 1}.#{task_index + 1}"
-                task.status = open_status
-                task.priority = priority
-                task.assigned_to = assignee
-                task.estimated_hours = 6
-                task.parent_issue_id = pbi.id
-                task.sprint_id = sprint.id
-                task.save!
-                task_count += 1
-
-                if closed_sprint
-                  close_with_history(task, closed_status,
-                                     sprint.sprint_start_date + 4 + task_index,
-                                     author)
-                else
-                  2.times do |day|
-                    PendingEffort.create!(:issue_id => task.id,
-                                          :date => sprint.sprint_start_date + day,
-                                          :effort => 6 - day)
-                  end
+              project.members.each do |member|
+                sprints.each do |sprint|
+                  SprintEffort.create!(:sprint => sprint, :user_id => member.user_id, :effort => 6)
                 end
               end
 
-              close_with_history(pbi, closed_status, sprint.sprint_end_date, author) if closed_sprint
+              pbi_count = 0
+              task_count = 0
+
+              sprints.each_with_index do |sprint, sprint_index|
+                closed_sprint = sprint.status == 'closed'
+                3.times do |pbi_index|
+                  pbi = Issue.new(:project => project)
+                  pbi.tracker = pbi_tracker
+                  pbi.author = author
+                  pbi.subject = "Demo PBI #{sprint_index + 1}.#{pbi_index + 1}"
+                  pbi.description = 'Seeded by the Scrum demo task'
+                  pbi.status = open_status
+                  pbi.priority = priority
+                  pbi.assigned_to = assignee
+                  pbi.start_date = sprint.sprint_start_date
+                  pbi.due_date = sprint.sprint_end_date
+                  pbi.estimated_hours = 16
+                  pbi.sprint_id = sprint.id
+                  pbi.save!
+                  assign_story_points(pbi, [3, 5, 8][pbi_index])
+                  pbi_count += 1
+
+                  2.times do |task_index|
+                    task = Issue.new(:project => project)
+                    task.tracker = task_tracker
+                    task.author = author
+                    task.subject = "Task #{sprint_index + 1}.#{pbi_index + 1}.#{task_index + 1}"
+                    task.status = open_status
+                    task.priority = priority
+                    task.assigned_to = assignee
+                    task.estimated_hours = 6
+                    task.parent_issue_id = pbi.id
+                    task.sprint_id = sprint.id
+                    task.save!
+                    task_count += 1
+
+                    if closed_sprint
+                      close_with_history(task, closed_status,
+                                         sprint.sprint_start_date + 4 + task_index,
+                                         author)
+                    else
+                      2.times do |day|
+                        PendingEffort.create!(:issue_id => task.id,
+                                              :date => sprint.sprint_start_date + day,
+                                              :effort => 6 - day)
+                      end
+                    end
+                  end
+
+                  close_with_history(pbi, closed_status, sprint.sprint_end_date, author) if closed_sprint
+                end
+
+                next unless closed_sprint
+
+                SprintRetrospective.record!(sprint.id,
+                                            { :went_well => 'Demo: the board stayed inside its WIP limit.',
+                                              :didnt_go_well => 'Demo: one task was carried over.',
+                                              :action_items => 'Demo: split the carry-over task next time.' },
+                                            author)
+              end
+
+              8.times do |index|
+                pbi = Issue.new(:project => project)
+                pbi.tracker = pbi_tracker
+                pbi.author = author
+                pbi.subject = "Backlog PBI #{index + 1}"
+                pbi.status = open_status
+                pbi.priority = priority
+                pbi.estimated_hours = 8
+                pbi.sprint_id = backlog.id
+                pbi.save!
+                assign_story_points(pbi, [2, 3, 5, 8][index % 4])
+                pbi_count += 1
+              end
+
+              open_sprint = sprints.last
+              chain = open_sprint.issues.select { |issue| issue.tracker_id == pbi_tracker.id }.sort_by(&:id)
+              if chain.size >= 2
+                IssueRelation.create!(:issue_from => chain[0], :issue_to => chain[1],
+                                      :relation_type => 'precedes')
+                if chain.size >= 3
+                  IssueRelation.create!(:issue_from => chain[1], :issue_to => chain[2],
+                                        :relation_type => 'precedes')
+                end
+              end
+
+              board = ScrumBoard.create!(:project => project, :name => 'Demo delivery board', :position => 1)
+              IssueStatus.sorted.first(4).each_with_index do |status, index|
+                ScrumBoardColumn.create!(:scrum_board => board, :status_id => status.id, :position => index,
+                                         :wip_limit => index.zero? ? nil : 3,
+                                         :policy => index == 1 ? 'Pull only when the previous column is clear' : nil)
+              end
+
+              view = ScrumBoardQuery.new(:user => author, :name => demo_view_name)
+              view.filters = { 'swimlane' => 'assignee' }
+              view.color_rules = [{ 'field' => 'class_of_service', 'value' => 'expedite',
+                                    'color' => '#ef4444' }]
+              view.save!
             end
-
-            next unless closed_sprint
-
-            SprintRetrospective.record!(sprint.id,
-                                        { :went_well => 'Demo: the board stayed inside its WIP limit.',
-                                          :didnt_go_well => 'Demo: one task was carried over.',
-                                          :action_items => 'Demo: split the carry-over task next time.' },
-                                        author)
+          rescue StandardError => e
+            User.current = previous_user
+            say "demo:create failed and was rolled back: #{e.class}: #{e.message}"
+            say 'nothing was created; fix the cause and run the task again'
+            next
           end
-
-          8.times do |index|
-            pbi = Issue.new(:project => project)
-            pbi.tracker = pbi_tracker
-            pbi.author = author
-            pbi.subject = "Backlog PBI #{index + 1}"
-            pbi.status = open_status
-            pbi.priority = priority
-            pbi.estimated_hours = 8
-            pbi.sprint_id = backlog.id
-            pbi.save!
-            assign_story_points(pbi, [2, 3, 5, 8][index % 4])
-            pbi_count += 1
-          end
-
-          open_sprint = sprints.last
-          chain = open_sprint.issues.select { |issue| issue.tracker_id == pbi_tracker.id }.sort_by(&:id)
-          if chain.size >= 2
-            IssueRelation.create!(:issue_from => chain[0], :issue_to => chain[1],
-                                  :relation_type => 'precedes')
-            if chain.size >= 3
-              IssueRelation.create!(:issue_from => chain[1], :issue_to => chain[2],
-                                    :relation_type => 'precedes')
-            end
-          end
-
-          board = ScrumBoard.create!(:project => project, :name => 'Demo delivery board', :position => 1)
-          IssueStatus.sorted.first(4).each_with_index do |status, index|
-            ScrumBoardColumn.create!(:scrum_board => board, :status_id => status.id, :position => index,
-                                     :wip_limit => index.zero? ? nil : 3,
-                                     :policy => index == 1 ? 'Pull only when the previous column is clear' : nil)
-          end
-
-          view = ScrumBoardQuery.new(:user => author, :name => demo_view_name)
-          view.filters = { 'swimlane' => 'assignee' }
-          view.color_rules = [{ 'field' => 'class_of_service', 'value' => 'expedite',
-                                'color' => '#ef4444' }]
-          view.save!
 
           User.current = previous_user
 
@@ -301,7 +312,9 @@ namespace :redmine do
                      :boards => ScrumBoard.where(:project_id => project.id).count }
 
           ScrumPortfolioOrder.where(:project_id => project.id).delete_all
-          ScrumBoardQuery.where(:name => demo_view_name).delete_all
+          # Saved views belong to a user, so remove only the one the demo created.
+          demo_author = User.where(:admin => true).order(:id).first
+          ScrumBoardQuery.where(:name => demo_view_name, :user_id => demo_author&.id).delete_all
           project.destroy
 
           say "removed  : #{counts.inspect}"
