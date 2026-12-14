@@ -93,7 +93,11 @@ class AgileKanbanBoardsTest < Redmine::ControllerTest
   end
 
   def test_api_lists_boards
-    get :index, :params => { :project_id => @project.identifier, :format => 'json' }
+    Setting.rest_api_enabled = '1'
+    token = Token.create!(:user => User.find(1), :action => 'api')
+
+    get :index, :params => { :project_id => @project.identifier, :format => 'json',
+                             :key => token.value }
 
     assert_response :success
     payload = JSON.parse(response.body)

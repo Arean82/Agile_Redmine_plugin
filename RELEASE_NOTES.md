@@ -1,8 +1,66 @@
+Release notes
+=============
+
+## 1.3.0 - 2026-12-14
+
+Agile delivery over one installation: a working global board, lean flow metrics,
+classes of service, server-side saved views with colour rules, multi-board Kanban,
+a program board, and Gantt scheduling on a working-day calendar with a critical path.
 
 ### Changed
-- **REST API completed**: 58 documented operations, every one accepting `X-Redmine-API-Key`. The WBS, Gantt, Kanban, Portfolio and Agile-hub controllers are API-capable, Poker is exposed, and new endpoints cover retrospectives, roadmap, epics, sprint statistics, PBI/task updates, backlog moves, bulk pending effort, time entries and release planning. `test/unit/openapi_test.rb` now fails if a documented operation does not accept an API key.
+- **CI reports every failing test file**: the Ruby job previously ran the test files in a `for` loop under `set -e`, so it stopped at the first red file and the rest of the suite was never exercised — one push could only ever reveal one problem. It now runs every file, annotates each failure and fails the job once at the end; the JavaScript job also syntax-checks `assets/javascripts/*.js` with `node --check` before the tests.
+
+### Added
+- **Demo data tasks**: `redmine:plugins:scrum:demo:create` builds a self-contained demo project (`agile-demo`) with every Agile module enabled, a product backlog, two closed sprints with real journal history and one open sprint, PBIs with child tasks, story points, efforts, a retrospective, `precedes` dependencies, a named Kanban board with WIP limits and policies, and a saved board view; `demo:status` reports what exists and `demo:remove` deletes exactly that project. The identifier is configurable with `DEMO_PROJECT`. README documents all three and the rollback caveat that `plugins:migrate VERSION=0` drops tables without touching plugin settings.
+- **Settings help made accurate**: the help dialog is titled *Agile plugin settings help* and now describes the four tabs as they are laid out - trackers, custom fields, WIP limits, column policies and Gantt holidays are on *General & Spillover*, while statuses, post-its, speed thresholds and project totals are on *Sprint Board & Trackers*. Two false statements were removed: that a WIP limit of zero disables a status warning (it falls back to the plugin-wide limit), and that the story-points field lives on the charts tab. README and USER_MANUAL regroup the same settings to match.
+- **Portfolio ordering**: a dropped card also records its position, stored in `scrum_portfolio_orders` (plugin table, no change to Redmine's `projects`), and the board sorts by it with alphabetical fallback (`ScrumPortfolioOrder.record!`, `.sort_projects`). The update endpoint accepts an optional `position`.
+- **Documentation and contract tests**: `openapi/scrum.yml` grew from 58 to 67 operations (multi-board, program board, saved views, Gantt preview/undo), the README counts and testing section match the code again, the settings help title and body corrected in all seven locales, and a new test fails when an action registered with `accept_api_auth` is missing from the document.
+- **Gantt preview and undo**: `reschedule_preview` returns the changes a shift would make without writing anything; every applied shift records its previous dates in `scrum_gantt_reschedules` so `undo_reschedule` can restore them (dates only, no issue deletion).
+- **Dependency graph**: `Scrum::DependencyGraph` lays the issues out in layers by longest dependency path and the dependency-check page draws it as SVG with arrows, alongside the existing matrix; the JSON payload carries `graph`. Cycles are laid out without hanging.
+- **Program board** at `/agile/program`: epics across the open sprints with per-sprint `closed/total`, login-only and filtered to visible projects, with JSON.
+- **Multiple Kanban boards per project**: `scrum_boards` and `scrum_board_columns` (migrations + `ScrumBoard` / `ScrumBoardColumn`), `AgileKanbanBoardsController` with board and column CRUD scoped to the project, per-column WIP limit and policy with fallbacks to the plugin-wide settings, a board that falls back to task statuses until columns are defined, drag-and-drop through the existing move endpoint, JSON for `index`/`show`, and tests for the model and every action.
+- **Server-side saved board views with colour rules**: `scrum_board_queries` (migration + `ScrumBoardQuery`) stores a user's filters and colour rules, `ScrumBoardQueriesController` exposes index/create/update/destroy scoped to the record owner (404 for anyone else), and the global board's browser-local presets were replaced by them. Colour rules match class of service, priority, tracker or assignee, with the rule editor and matcher (`scrumColorFor`) tested.
+- **Gantt scheduling**: `Scrum::WorkingCalendar` counts working days (Redmine's non-working weekdays plus the new `gantt_holiday_dates` setting, invalid entries ignored); `Scrum::GanttCriticalPath` runs a forward/backward pass over `precedes` and `blocks` relations and reports slack per issue, refusing to invent a path when the graph has a cycle; `Scrum::GanttRescheduler` pushes successors when an issue is moved so a dependency is never violated. Critical rows are drawn in orange with a legend, and the Gantt JSON exposes `critical_path` and `critical_path_cycle`.
+- **Classes of service and column policies (Kanban canon)**: a configurable list custom field supplies the class of service; `expedite` gets a badge, sorts first on the sprint board and is exempt from WIP limits on the sprint board, Kanban and global board. Per-status column policies print on each column header. New settings `class_of_service_custom_field_id` and `column_policies` (`Sprint#scrum_class_of_service`, `#scrum_expedite?`, `#scrum_counts_towards_wip?`).
+- **Lean flow metrics on the sprint stats page**: throughput per working day, a control chart of per-PBI cycle time with its mean, and flow efficiency (cycle ÷ lead time). `Sprint#throughput_by_day`, `#cycle_time_series` and `#flow_efficiency` are also in the stats JSON.
+- **WBS filters and tree controls**: the standalone WBS page filters by Sprint and Tracker (combinable), keeps the descendants of a matching root, and its collapse/expand markers now work — they were inert spans before. The JSON endpoint reports the active filters.
+- **Global board is a working board**: cards are draggable with workflow checks (allowed columns highlight, blocked columns stripe and refuse), cards move by keyboard (`←`/`→`), every column carries the per-status WIP limit with a red exceeded state, and assignee/priority swimlanes regroup the cards. The page was a read-only roll-up before.
+- **Agile (global) settings tab**: the master switch, the global board toggle, the menu location, caption and icon now sit on their own fourth settings tab instead of the bottom of another tab, and the settings page no longer renders them below the plugin footer.
+- **Settings help rewritten and translated**: the help dialog documents the four tabs, the Agile master switch and its consequences, per-status WIP limits and the Sidekiq requirement for schedules, and every string now goes through i18n in all seven locales.
+
+## 1.2.0 - 2026-12-13
+
+Corrective release on top of 1.1.0: the defects found in production use are fixed
+here, together with the settings page and help corrections that came with them.
+
+### Fixed
+- **Sprint capacity**: `Sprint#capacity_summary` and `#capacity_by_member` called a non-existent `sprint_efforts` association instead of the model's `efforts`, raising `NameError` on every sprint page with capacity data.
+- **Planning Poker authorization**: `poker_vote`, `poker_reveal` and `poker_commit` now resolve the issue through the project and check visibility; `poker_commit` also requires the issue to be editable and every poker action rejects non-PBI issues. Previously the actions had no project context and were denied to every user.
+- **Cross-project issue writes**: board status changes and WBS re-parent/create-child actions are now scoped to the project's visible issues, so an issue from another project cannot be moved or re-parented.
+- **Portfolio drag and drop**: the status endpoint accepts the project identifier used by the page links, so moving a project card works.
+- **Kanban test**: the page test asserted on text the template never rendered.
+- **Blocker email visibility**: escalation emails are sent only to project members who can see the blocked issue, so private issues are not disclosed.
+- **Duplicate board controls**: the sprint board rendered two `scrum-swimlane-select` elements and two change handlers; one select and one handler remain.
+
+## 1.1.0 - 2026-12-13
+
+The single Agile entry and hub, the completed REST API, plugin-owned charts, the
+GPLv2 licence, and the WBS, Gantt, Kanban and Portfolio modules.
+
+### Changed
+- **REST API completed**: documented operations, every one accepting `X-Redmine-API-Key`. The WBS, Gantt, Kanban, Portfolio and Agile-hub controllers are API-capable, Poker is exposed, and new endpoints cover retrospectives, roadmap, epics, sprint statistics, PBI/task updates, backlog moves, bulk pending effort, time entries and release planning. `test/unit/openapi_test.rb` now fails if a documented operation does not accept an API key.
 - **No third-party libraries**: the vendored chart bundles were replaced by plugin-owned SVG charts (`assets/javascripts/charts.js`); burndown, pie and bar charts render from that code, so the plugin bundles no third-party code.
 - **Licence**: the plugin is licensed under the **GNU General Public License v2 or later**, matching Redmine. The text lives in `license.txt`; the README badge, the manual and the OpenAPI metadata agree with it.
+- Tab switching reads `data-scrum-tab` instead of counting fieldsets by position; the old counter was thrown off by the nested fieldset on the first tab, which put the Sprint Board settings under *Charts & PBI Display*.
+- `README.md` and `USER_MANUAL.md` document the four tabs and the global Agile settings as their own section.
+- **Agile Gantt is its own module** (`agile_gantt`), no longer sharing Redmine's core `gantt` module. A migration enables *Agile Gantt* for projects that already had Gantt enabled; new projects enable it explicitly.
+- **WIP limits are configurable per status** in the plugin settings, falling back to the global limit when a status is blank.
+- **Blocker escalation is wired**: `blocker_escalated?` is now used by `Scrum::BlockerEscalator`, which posts a webhook and optionally emails project members once per issue per day (`blocker_escalation_days`, `blocker_escalation_email`).
+- **Gantt baselines are readable**: selecting a baseline overlays its dates, and baselines can be deleted.
+- **WBS re-parenting has a UI**: drag a row onto another row, or onto the top-level strip.
+- **Capacity table on the product backlog**, with a per-member breakdown.
+- **Dependency matrix** added next to the dependency list.
+- WBS rollup logic moved to the shared `Scrum::WbsRollup`; completion is weighted by estimate.
 
 ### Added
 - **Modular Project Modules (`scrum`, `wbs`, `agile_gantt`, `kanban`)**: each is an independent `project_module`, allowing a project to enable any combination standalone or coupled together.
@@ -15,6 +73,7 @@
 - **Blocker Aging**: `IssuePatch#blocked_days` tracking blocked duration from `JournalDetail` history.
 - **Single Agile hub**: One configurable `Agile` menu entry (top, account, administration or hidden, with caption and native icon) opens an Agile hub listing the global board, portfolio and every project's Scrum/WBS/Gantt/Kanban pages.
 - **Global Agile Settings**: Added the `Agile` settings section (`enable_global_agile`, `enable_global_board`, off by default) that controls the single configurable Agile menu and the global Board/Portfolio links.
+- `test/unit/scrum_settings_tabs_test.rb` and `test/javascript/scrum_settings_tabs.test.js` pin the tab structure, the fieldset-to-tab mapping and the locale key.
 
 ### Tests
 - `test/functional/api_agile_endpoints_test.rb` exercises the Kanban, WBS, Gantt, Agile-hub and Poker endpoints with a real API token.
@@ -22,21 +81,259 @@
 - `test/javascript/charts.test.js` covers the plugin-owned chart code (line, gaps, pie, bar, empty data).
 - `redmine:plugins:scrum:lint` now syntax-checks `.rake` files and parses `openapi/scrum.yml` as well as the locales.
 
-### Fixed
-- **Planning Poker authorization**: `poker_vote`, `poker_reveal` and `poker_commit` now resolve the issue through the project and check visibility; `poker_commit` also requires the issue to be editable and every poker action rejects non-PBI issues. Previously the actions had no project context and were denied to every user.
-- **Cross-project issue writes**: board status changes and WBS re-parent/create-child actions are now scoped to the project's visible issues, so an issue from another project cannot be moved or re-parented.
-- **Portfolio drag and drop**: the status endpoint accepts the project identifier used by the page links, so moving a project card works.
-- **Kanban test**: the page test asserted on text the template never rendered.
-- **Blocker email visibility**: escalation emails are sent only to project members who can see the blocked issue, so private issues are not disclosed.
-- **Duplicate board controls**: the sprint board rendered two `scrum-swimlane-select` elements and two change handlers; one select and one handler remain.
+## 1.0.0 - 2026-12-10
+
+First release of the plugin in its current shape: Scrum, Kanban, WBS, Gantt,
+reports, the API and the settings surface.
 
 ### Changed
-- **Agile Gantt is its own module** (`agile_gantt`), no longer sharing Redmine's core `gantt` module. A migration enables *Agile Gantt* for projects that already had Gantt enabled; new projects enable it explicitly.
-- **WIP limits are configurable per status** in the plugin settings, falling back to the global limit when a status is blank.
-- **Blocker escalation is wired**: `blocker_escalated?` is now used by `Scrum::BlockerEscalator`, which posts a webhook and optionally emails project members once per issue per day (`blocker_escalation_days`, `blocker_escalation_email`).
-- **Gantt baselines are readable**: selecting a baseline overlays its dates, and baselines can be deleted.
-- **WBS re-parenting has a UI**: drag a row onto another row, or onto the top-level strip.
-- **Capacity table on the product backlog**, with a per-member breakdown.
-- **Dependency matrix** added next to the dependency list.
-- WBS rollup logic moved to the shared `Scrum::WbsRollup`; completion is weighted by estimate.
+- **Requirement raised to Redmine 6.0, Ruby 3.3 and Rails 7.2.** Redmine 5 support
+  removed; every `Redmine::VERSION` branch for 3.x/5.x deleted.
+- Sprint analytics now compute real data instead of approximations: cumulative flow
+  is built per working day from journal history, burnup plots scope against
+  completion, and lead/cycle time are measured from timestamps.
+- Board client behaviour moved from inline `<script>` blocks into
+  `assets/javascripts/scrum.js`, bound through `data-*` attributes.
+- Settings are read through `Scrum::Setting`; `webhook_url`, `dod_enforce`,
+  `show_scope_creep` and `wip_limit` are now declared defaults.
+- Burndown series are built once in `Sprint` and shared by the page and the JSON
+  endpoint.
+- Board header, global board, retrospective, epics and the Mid-Sprint badge are
+  translated; 70 additional keys added to `es`, `fr` and `zh`.
+- German, Brazilian Portuguese and Japanese locales added, complete for every key;
+  seven locales are now at parity.
+- Plugin patches are applied through `Scrum::Patches.apply!`, guarded per class so
+  it is safe to re-run on every code reload.
 
+### Added
+- Board, product backlog and epics rollup are paginated instead of loading every
+  PBI at once, and the JSON sprint list accepts `limit` / `offset`.
+- Sprint statistics and retrospectives export CSV and PDF as well.
+- The sprint board PDF is board-shaped: status columns, with tasks nested under
+  their PBI, instead of a flat issue list.
+- `openapi/scrum.yml` describes the then-current 19 API operations; a test pins it against the
+  router so it cannot drift.
+- `redmine:plugins:scrum:lint` syntax-checks every Ruby file, compiles every ERB
+  template and parses every locale file; a CI job runs it on each push.
+- Rubocop runs in CI with a plugin-local `.rubocop.yml` over the `Lint` and
+  `Security` departments. Fixing the 37 offences it found changed real behaviour in
+  four places: nine `rescue Exception` clauses narrowed to `StandardError`, a
+  `private` marker that never applied to the class methods it preceded, a constant
+  declared after `private`, and `Integer(x) rescue nil` replaced by
+  `Integer(x, exception: false)`.
+- Administrators can create any number of report schedules in the browser:
+  scope, audience, cron, timezone and optional PDF, with **Send now**.
+  `redmine:plugins:scrum:run_schedules` is the single entry point for the OS
+  scheduler; deliveries run as ActiveJob jobs and are capped per run.
+- A runner heartbeat table backs a visible warning on the admin screen when the
+  scheduler has not ticked recently, and the page states whether the scheduler
+  daemon is running or stopped.
+- Scheduled mails attach the sprint PDF when the schedule asks for it.
+- Failed deliveries are retried with polynomial backoff (5 attempts) and the
+  outcome is written to `last_status`.
+- Users can stop scheduled reports from **My account**, and administrators can do
+  the same from the schedules page. The filter applies to every audience,
+  including addresses typed by hand.
+- The legacy `monthly_report` path refuses to run while schedules exist, so a site
+  cannot send the same report twice.
+- PDF export pads or truncates a ragged row to the header width instead of
+  silently dropping cells.
+- The admin list computes delivery counts in one pass instead of reloading members
+  per schedule, and no longer multiplies a project-scoped schedule by every
+  project on the site.
+- CSV export honours `issues_export_limit`, and its header row is translated.
+- The report mailer renders the summary it is given instead of querying sprints
+  again, and renders in the recipient's language.
+- Webhook delivery is queued as a job instead of an unmanaged thread.
+- `run_schedules` takes the scheduler lease, and `last_status_code` gives
+  monitoring a stable value.
+- Webhooks can be signed: `X-Scrum-Signature: sha256=<HMAC of the body>` from a
+  configurable secret.
+- Schedules run without any OS cron entry. A background thread inside the Sidekiq
+  server performs the tick (configurable interval, default 60 s), guarded by a
+  database lease so two processes cannot deliver the same report. Deployments
+  without Sidekiq fall back to an after-page-load tick. A **Run scheduler now**
+  button triggers a run immediately.
+- Sprint board and product backlog export CSV and PDF. The PDF is built on
+  Redmine's `ITCPDF` (`Redmine::Export::PDF`), the same class core uses, so no
+  gem is added; both formats honour `issues_export_limit`.
+- Cards are keyboard operable: `←` / `→` move a focused card to the adjacent
+  workflow-permitted status, columns and cards carry ARIA roles and labels, and
+  moves are announced through a live region.
+- The webhook connects to the address it validated, closing the DNS-rebinding
+  window.
+- `sprints#epics` preloads child tasks instead of querying per PBI.
+- `redmine:plugins:scrum:monthly_report` rake task: the monthly report mailer
+  existed but nothing invoked it. The task sends one mail per active project with
+  the Scrum module to the configured receivers.
+- Board, statistics, roadmap and settings strings are translatable. Titles,
+  column labels, prompts and the "note added" message come from the locale files
+  instead of being hardcoded English in the views and in `scrum.js`.
+- WIP limit per status column is configurable (`Administration > Plugins > Scrum`).
+- Named, multiple view presets on the global board (save, load, delete).
+- Retrospective content is stored in a dedicated `sprint_retrospectives` table
+  instead of the shared plugin settings blob.
+- REST contract tests for six documented endpoints, plus regression tests that pin
+  every bug fixed in this release.
+- Fixtures for sprints, sprint efforts and pending efforts.
+- Client-side unit tests (`node --test`) covering drop-target validation and WIP
+  thresholds.
+- GitHub Actions workflow running the Ruby suite on Redmine 6.0 and 7.0 plus the
+  JavaScript tests.
+- Report delivery history: every attempt is stored per schedule and project, and
+  the admin page shows the most recent three, so a failure stays visible after a
+  later success.
+- Webhook delivery log with a retry button, so a payload that failed while the
+  receiver was down can be resent from the admin page without waiting for the
+  next sprint event.
+- A user picker for the `users` audience; the audience form previously offered
+  only roles, which made that audience unconfigurable.
+- Pagination on the report schedules admin page.
+- Optimistic locking on report schedules, so two administrators editing the same
+  schedule no longer overwrite each other silently.
+- `architecture.md`: the plugin's layers, data model, invariants, scheduler
+  design, security boundaries and the procedure for adding a feature.
+
+### Fixed
+- The sprint board rendered **zero columns** when no board statuses were mapped,
+  which is the shipped default: `IssueStatus.task_statuses` was
+  `where(id: [])`. An empty mapping now falls back to every open status, and the
+  settings page says when the fallback is in use.
+- **Spillover moved only the PBIs.** Open tasks were left behind in the sprint
+  that had just closed. Tasks now follow their PBI; closed tasks stay where they
+  were finished. The API reports `moved_tasks_count` as well as `moved_count`.
+- The sprint list API passed `limit` and `offset` straight to SQL: `?limit=-1`
+  produced `LIMIT -1`, rejected by PostgreSQL, and a huge value loaded the whole
+  table. `limit` is clamped to 1–100 (default 25) and `offset` to ≥ 0.
+- The next sprint name was derived with a pattern match. It is now built from
+  string operations, with identical prefix/suffix behaviour.
+- `project_selector_tree` ran one query per child project on every PBI form
+  render; it now uses a single nested-set query.
+- An over-long opt-out reason reached the `varchar(255)` column and raised; it is
+  truncated on write.
+- The scheduler loaded the project list once per schedule per tick; it is now
+  loaded once per tick.
+- A `users`-audience schedule aborted the whole runner tick: `locale_for` looked
+  the recipient up with `User.find_by(:mail => …)`, but Redmine 7 keeps addresses
+  in `email_addresses` and the `users` table has no `mail` column, so the query
+  raised `PG::UndefinedColumn`. It now uses `User.find_by_mail`.
+- `?type=sps` on `sprints#burndown_data` raised `NoMethodError`: inside
+  `module Scrum`, a bare `Setting` resolves to `Scrum::Setting`, which has no
+  `non_working_week_days`. It is now `::Setting`.
+- Cron day-of-week `7` validated but never matched, because `Date#wday` only
+  returns 0..6. `0 9 * * 7` was accepted and then never fired; 7 is now folded
+  to 0 so it means Sunday.
+- The schedules admin page loaded every project's members once per row; members
+  are now preloaded once per project for the whole page.
+- `change_assigned_to` called `User.find` with an arbitrary id, so a deleted user
+  returned 500 instead of leaving the issue unassigned.
+- `change_pending_efforts` raised `RecordNotFound` before its own nil guard could
+  run, so a stale id returned 500 instead of a clear error.
+- The scheduler lease floored the tick interval at 60 seconds while the setting
+  and the Sidekiq daemon both allowed 15, so a configured 15-second interval
+  silently ran at a minute.
+- `sprints#epics` crashed with `AssociationNotFoundError` on `:children`:
+  `Issue#children` is a method on the nested set, not an association.
+- `Sprint#pbis` and `Sprint#tasks` filtered visibility with
+  `select { |issue| issue.visible? }`, running one query per issue; they now use
+  the `Issue.visible` scope.
+- Sprint-completion email failures were swallowed twice, leaving a broken mailer
+  silent; both the enqueue and the inline fallback now log the error.
+- The webhook ran inside the sprint-close request; delivery moved to a worker
+  thread that logs its own failures.
+- `product_backlog#sort` raised without the `pbi` order parameter and renumbered
+  PBIs that were not in the submitted order.
+- Duplicate `private` declaration in the sprint board actions module.
+- `fr` was missing four keys and `zh` fourteen; every locale now defines the same
+  key set, and a test enforces the parity.
+- `render_api_error` does not exist in Redmine 7, so every API error path returned
+  HTTP 500 instead of 422. All call sites use `render_api_errors`.
+- `GET /issues/:id/tasks.json` was nested under `resources :projects` and required a
+  `project_id`, so the documented URL never matched.
+- `authorize` ran before `find_issue` for `pbi_tasks`, leaving `@project` nil and
+  denying every user.
+- `user_stats` and `burndown_data` never loaded their sprint or project and were
+  denied to every user.
+- `quick_note` had no project loaded, so the global authorization check denied it.
+- `Sprint#spillover_target_destination` called `project.product_backlog`, an
+  association that no longer exists.
+- Eight actions had no permission mapping and returned 403 for every non-admin:
+  `retrospective`, `save_retrospective`, `roadmap`, `epics`, `user_stats`,
+  `burndown_data`, `pbi_tasks`, `quick_note`.
+- `quick_note` was declared after `private` and was unreachable.
+- Double render in `sprints#show` and `product_backlog#show` when the target was a
+  product backlog.
+- `project_settings_tabs` returned `nil` for users without `manage_sprints`,
+  breaking the project settings page.
+- `Sprint has_many :issues, dependent: :destroy` destroyed issues when a sprint was
+  deleted; it now nullifies. `pending_efforts` cleans up with its issue.
+- Time entries could be logged under any user id supplied in the form; the user is
+  now taken from the session unless the role may log time for others.
+- Product backlog PBI creation bypassed `safe_attributes` and journaling.
+- The sprint webhook ran in an unmonitored thread with no timeout; it now uses a
+  client with timeouts, scheme validation and private-address blocking.
+- Capacity warning double counted a PBI and its child tasks.
+- Dead CSS/JS hook targeted classes the board never emits; quick controls now
+  attach to the real cards.
+- `sort` parsed request keys with a pattern match; it now uses string operations.
+- Five missing translation keys produced "translation missing" in the UI.
+- Licence text was inconsistent between the file headers and `license.txt`. It is
+  now stated in one place: `license.txt`, referenced from the README.
+- GitHub Actions wrote its database configuration by patching Redmine's MySQL
+  `database.yml.example`, which left `encoding: utf8mb4` in the file and aborted
+  `db:migrate` on PostgreSQL. The workflow now writes a self-contained
+  PostgreSQL configuration, and the service health check names the database user.
+
+### Security
+- A report schedule with a `users` audience could mail project sprint data to a
+  user who is not a member of the project. Selected users are now filtered to
+  members of the targeted projects at delivery time, and the schedules page
+  states how many selected users were skipped.
+- A report schedule can only target a project with the Scrum module enabled;
+  any other project is rejected by validation instead of delivering an empty
+  report on every run.
+- The PBI and task create actions assigned the sprint directly, bypassing the
+  `safe_attributes :sprint_id` guard that requires `edit_issues`. The assignment
+  now requires `add_issues` on the sprint's project.
+- `ScrumController` assigned `issue[project_id]` straight from the request before
+  saving, so a member of one project could create an issue in any other project,
+  with an arbitrary status, priority and assignee. Attributes now go through
+  Redmine's `safe_attributes`, and `update_pbi` / `update_task` require
+  `editable?`.
+- An issue could be attached to another project's sprint by posting `sprint_id`.
+  A validation now requires the sprint to belong to the issue's project, or to a
+  parent project that shares it.
+- CSV exports wrote subject and name text verbatim, so a subject such as
+  `=cmd|calc` ran as a formula in Excel, Sheets or LibreOffice. Cells beginning
+  with `=`, `+`, `-`, `@`, a tab or a carriage return are now prefixed with an
+  apostrophe; numbers are left untouched.
+- The webhook address guard parsed only IP literals, so a hostname such as
+  `internal.example.com` passed the check and `0.0.0.0` was not covered at all.
+- The webhook address guard resolved nothing: it only parsed IP literals, so a
+  hostname such as `internal.example.com` passed the check, and `0.0.0.0` was
+  not covered. The host is now resolved before the request and refused if any
+  resolved address is loopback, link-local, private, carrier-grade NAT,
+  multicast or reserved, for IPv4 and IPv6.
+- `quick_note` renders JSON but was not registered for API authentication, so an
+  API key was rejected. It is now in `accept_api_auth`.
+
+### Documentation
+- `README.md` rewritten as a production reference: table of contents, feature
+  inventory, requirements matrix, installation and upgrade procedures, the full
+  50-key configuration reference, the 17-permission matrix, the complete REST
+  endpoint list and a troubleshooting table.
+- `USER_MANUAL.md` expanded into an end-user guide covering first steps,
+  concepts, product backlog, sprint board, global board, sprint lifecycle,
+  spillover, retrospectives, epics, roadmap, analytics, quick notes, keyboard
+  shortcuts, permissions and an FAQ.
+- `SECURITY.md` added: supported versions, private reporting channels and
+  response targets, the authorization and API authentication model, webhook
+  egress rules, time-entry attribution and a hardening checklist.
+
+### Removed
+- Eleven `.ori`/`.bak` scratch files, two unused `.api.rsb` templates and the
+  legacy `IssueQueryPatchLegacy` patch.
+
+## 0.24.0 and earlier
+
+See the repository history before this changelog was introduced.

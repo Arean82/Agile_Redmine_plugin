@@ -15,9 +15,10 @@ Redmine classes: everything is added through Redmine's own extension points.
 | --- | --- | --- |
 | Registration | `init.rb` | Plugin metadata, four project modules (`scrum`, `wbs`, `agile_gantt`, `kanban`), permissions, the configurable single Agile menu, settings defaults, `require`s |
 | Patch layer | `lib/scrum/*_patch.rb`, `lib/scrum/patches.rb` | Adds columns, associations, validations and helpers to core classes |
-| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective` and the report-scheduling models |
+| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective`, the report-scheduling models, `AgileGanttBaseline`, `ScrumBoard` / `ScrumBoardColumn`, `ScrumBoardQuery`, `ScrumGanttReschedule` and `ScrumPortfolioOrder` |
 | Behaviour mixins | `lib/scrum/sprint_*.rb`, `lib/scrum/sprint_board_actions.rb` | Board, burndown, statistics, effort planning and board actions, mixed into controllers |
-| Controllers | `app/controllers/` | Ten controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban and Portfolio screens, and the single Agile hub |
+| Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb` | Scheduling, dependency layout and parsing with no Rails state, so they are unit-testable in isolation |
+| Controllers | `app/controllers/` | Thirteen controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban, Portfolio, the single Agile hub, the program board and the per-user saved board views |
 | Views | `app/views/` | Board, backlog, roadmap, epics, stats, retrospectives, reports, settings, help |
 | Assets | `assets/` | One plugin stylesheet, the board script, and plugin-owned SVG charts (`charts.js`); no build step and no third-party libraries |
 | Background work | `lib/scrum/*job.rb`, `lib/scrum/sidekiq_ticker.rb` | Report delivery, webhook delivery, the schedule tick |
@@ -80,6 +81,11 @@ because they live on core tables.
 | `scrum_poker_votes` | Async Planning Poker votes, one per issue and user | `issue_id`, `user_id`, `story_points`, `revealed` |
 | `agile_gantt_baselines` | Gantt schedule snapshots | `project_id`, `name`, `snapshot_json`, `created_by_id` |
 | `scrum_blocker_alerts` | One escalation alert per issue per day | `issue_id`, `alerted_on` (unique together) |
+| `scrum_boards` | Named Kanban boards per project | `project_id`, `name` (unique together), `position` |
+| `scrum_board_columns` | Columns of a board with their own limit and policy | `scrum_board_id`, `status_id` (unique together), `wip_limit`, `policy` |
+| `scrum_board_queries` | Saved board views, per user | `user_id`, `name` (unique together), `filters_json`, `color_rules_json` |
+| `scrum_gantt_reschedules` | Dates a reschedule changed, for undo | `project_id`, `user_id`, `snapshot_json` |
+| `scrum_portfolio_orders` | Manual portfolio card order | `project_id` (unique), `position` |
 
 Columns added to Redmine tables:
 
@@ -105,6 +111,20 @@ Columns added to Redmine tables:
   `(issue_id, alerted_on)` index on `scrum_blocker_alerts`.
 - **WBS rollups have one implementation**, `Scrum::WbsRollup`, shared by the
   project-level and sprint/backlog WBS screens.
+- **A saved view belongs to one user.** `ScrumBoardQuery` is always read through
+  `where(user_id: User.current.id)`, so a foreign id answers 404 rather than
+  leaking another person's view.
+- **A board column is unique per board and status**, enforced by the composite
+  index; a board with no columns falls back to `IssueStatus.task_statuses` at
+  read time, so no migration is needed to make a new board usable.
+- **Portfolio order never touches `projects`.** It lives in
+  `scrum_portfolio_orders`; unstored projects sort after the stored ones by name.
+- **Scheduling is working-day arithmetic.** `Scrum::WorkingCalendar` is the only
+  place weekends and `gantt_holiday_dates` are interpreted, so the critical path,
+  the reschedule and the clock cannot disagree.
+- **Expedite work is exempt from WIP counting**, decided by
+  `Issue#scrum_counts_towards_wip?` and mirrored in JavaScript by
+  `scrumCountsTowardsWip`, so the server-rendered badge and the live one agree.
 
 ---
 
@@ -134,6 +154,27 @@ drives the warning on the settings page.
 `Sprint#spillover_incomplete_issues` resolves a target (next sprint, else the
 product backlog), moves each unfinished PBI together with its unfinished tasks,
 and journals every move. Closed tasks stay in the sprint that finished them.
+
+---
+
+## 4a. Analytics
+
+Sprint statistics are computed in `lib/scrum/sprint_statistics.rb` and read from
+issue timestamps and journals, never from estimated values.
+
+| Metric | Implementation | Source of truth |
+| --- | --- | --- |
+| Burndown / burnup | `Sprint#burnup_by_day`, `pending_effort_series` | `pending_efforts`, `closed_on_for_burndown` |
+| Velocity | `Sprint#story_points`, `closed_story_points` | PBIs and their story points |
+| Cumulative flow | `Sprint#status_counts_by_day` | `journals` / `journal_details` status transitions |
+| Cycle and lead time | `Sprint#cycle_time_stats` | created, first status change, `closed_on` |
+| Throughput | `Sprint#throughput_by_day` | `closed_on`, grouped by working day |
+| Control chart | `Sprint#cycle_time_series` | per-PBI cycle time in close order, with the mean |
+| Flow efficiency | `Sprint#flow_efficiency` | cycle time ÷ lead time |
+
+Working days come from `Sprint#sprint_working_days`, which honours Redmine's
+non-working weekdays. Every metric is exposed in the sprint stats JSON, so a
+client sees the same numbers the page renders.
 
 ---
 
@@ -217,6 +258,10 @@ Excel, Sheets and LibreOffice rather than a formula.
 | Webhook egress | Scheme restricted to http/https; host resolved and refused if any address is private, loopback, link-local, CGNAT, multicast or reserved; connection pinned to the checked address; 3 s / 5 s timeouts; HMAC body signature |
 | CSV | Formula prefixes neutralised |
 | Time entries | Logged against the signed-in user unless `edit_time_entries` allows otherwise |
+| Saved board views | Login required; every record scoped to `User.current`, so another user's view is a 404 on read, update and delete |
+| Board and column editing | Mapped onto the existing `view_kanban` / `edit_kanban` permissions; a board is only looked up through `project.scrum_boards`, so a cross-project id is a 404 |
+| Program board and Portfolio | Login only, and both filter every row through `Project.visible` and the user's project permissions |
+| Gantt reschedule | Requires `edit_agile_gantt`; every write goes through the issue's own save, so workflow and attribute guards still apply, and a refused save answers 422 instead of silently moving nothing |
 
 See [SECURITY.md](SECURITY.md) for the full policy.
 
@@ -226,10 +271,10 @@ See [SECURITY.md](SECURITY.md) for the full policy.
 
 | Suite | Covers |
 | --- | --- |
-| `test/unit/` | Models, WBS rollup, the cron parser, PDF and CSV helpers, permissions, locale parity, the OpenAPI contract (route + API-key coverage), regressions |
-| `test/functional/` | Controllers, JSON contracts, admin and self-service report screens, poker authorization, the Agile hub, and the Gantt and Portfolio screens |
+| `test/unit/` | Models, WBS rollup, the cron parser, scheduling (calendar, critical path, rescheduler), dependency-graph layout, flow metrics, class of service, portfolio ordering, saved views, PDF and CSV helpers, permissions, locale parity, the settings tab structure, the OpenAPI contract (route + API-key coverage, both directions), regressions |
+| `test/functional/` | Controllers, JSON contracts, admin and self-service report screens, poker authorization, the Agile hub, program board, global board, multi-board Kanban, saved views, WBS filters, and the Gantt and Portfolio screens |
 | `test/integration/` | Board round trips, the schedules page, and the Agile menu/hub rendering |
-| `test/javascript/` | Board logic with `node --test` |
+| `test/javascript/` | Board logic, chart helpers, settings-tab selection, global swimlanes, class-of-service WIP rule and colour-rule matching with `node --test` |
 | `redmine:plugins:scrum:lint` | `ruby -c` on every Ruby file, ERB compile on every template, YAML parse on every locale |
 
 ---

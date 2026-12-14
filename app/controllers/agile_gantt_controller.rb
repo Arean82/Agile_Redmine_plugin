@@ -96,7 +96,13 @@ class AgileGanttController < ApplicationController
     end
 
     plan = Scrum::GanttRescheduler.preview(issue, shift_days)
-    shifted = Scrum::GanttRescheduler.shift(issue, shift_days)
+    begin
+      shifted = Scrum::GanttRescheduler.shift(issue, shift_days)
+    rescue ActiveRecord::RecordInvalid => exception
+      return render(:json => { :ok => false,
+                               :error => exception.record.errors.full_messages.join(', ') },
+                    :status => :unprocessable_entity)
+    end
     undo = ScrumGanttReschedule.record!(@project, User.current, plan)
     issue.reload
     render :json => { :ok => true, :start_date => issue.start_date, :due_date => issue.due_date,

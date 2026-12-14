@@ -8,7 +8,7 @@ require File.expand_path('../../test_helper', __FILE__)
 # attribute is invisible on every tab, so this test is what catches that.
 class ScrumSettingsTabsTest < ActiveSupport::TestCase
 
-  PARTIAL = File.expand_path('../../app/views/settings/_scrum_settings.html.erb', __FILE__)
+  PARTIAL = File.expand_path('../../../app/views/settings/_scrum_settings.html.erb', __FILE__)
   TAB_GROUPS = %w(general board charts agile).freeze
 
   def source
@@ -66,7 +66,7 @@ class ScrumSettingsTabsTest < ActiveSupport::TestCase
   end
 
   def test_tab_label_exists_in_every_locale
-    files = Dir[File.expand_path('../../config/locales/*.yml', __FILE__)]
+    files = Dir[File.expand_path('../../../config/locales/*.yml', __FILE__)]
     assert_equal 7, files.size
     files.each do |file|
       keys = YAML.load_file(file).values.first

@@ -95,8 +95,11 @@ class AgileWbsTest < Redmine::ControllerTest
   end
 
   def test_api_response_reports_the_active_filters
+    Setting.rest_api_enabled = '1'
+    token = Token.create!(:user => User.find(1), :action => 'api')
+
     get :index, :params => { :project_id => @project.identifier, :format => 'json',
-                             :tracker_id => @tracker_b.id }
+                             :tracker_id => @tracker_b.id, :key => token.value }
 
     assert_response :success
     payload = JSON.parse(response.body)

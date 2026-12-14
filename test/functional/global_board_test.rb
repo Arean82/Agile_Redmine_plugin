@@ -83,8 +83,9 @@ class GlobalBoardTest < Redmine::ControllerTest
   end
 
   def test_read_only_role_gets_neither_draggable_cards_nor_allowed_statuses
-    role = Role.find(3) # Reporter: no edit_issues
-    role.add_permission!(:view_sprint_board)
+    # Redmine's Reporter role holds edit_issues, so build a read-only role.
+    role = Role.create!(:name => 'Scrum reader')
+    role.add_permission!(:view_issues, :view_sprint_board)
     Member.find_by(:project_id => @project.id, :user_id => 3).role_ids = [role.id]
     @request.session[:user_id] = 3
 

@@ -15,6 +15,7 @@ class SprintFlowMetricsTest < ActiveSupport::TestCase
     @project.enable_module!(:scrum)
     @project.reload
     @sprint = Sprint.create!(:name => 'Flow Sprint', :project => @project, :status => 'open',
+                             :user_id => User.find(1).id,
                              :sprint_start_date => Date.new(2026, 1, 5),
                              :sprint_end_date => Date.new(2026, 1, 16))
   end

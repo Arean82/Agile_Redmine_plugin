@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
-  title: Redmine Scrum & Agile plugin API
-  version: 1.1.0
+  title: Redmine Scrum plugin API
+  version: 1.3.0
   description: |
     REST surface of the Scrum plugin. Every path accepts the `.json` suffix and
     authenticates with `X-Redmine-API-Key` or HTTP Basic; the API must be enabled

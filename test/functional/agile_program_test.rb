@@ -11,6 +11,9 @@ class AgileProgramTest < Redmine::ControllerTest
            :issue_statuses, :trackers, :enabled_modules, :enumerations, :sprints
 
   def setup
+    # An API request authenticates with a key, never with the session.
+    Setting.rest_api_enabled = '1'
+    @token = Token.create!(:user => User.find(1), :action => 'api')
     @project = Project.find(1)
     @project.enable_module!(:scrum)
     @project.reload
@@ -42,7 +45,7 @@ class AgileProgramTest < Redmine::ControllerTest
 
   def test_api_lists_epics_with_their_sprint_progress
     @request.session[:user_id] = 1
-    get :index, :params => { :format => 'json' }
+    get :index, :params => { :format => 'json', :key => @token.value }
 
     assert_response :success
     payload = JSON.parse(response.body)

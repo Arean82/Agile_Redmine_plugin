@@ -1,6 +1,6 @@
 # Redmine Scrum Plugin
 
-[![Version](https://img.shields.io/badge/version-1.1.0-green.svg)](https://github.com/Arean82/scrum/releases)
+[![Version](https://img.shields.io/badge/version-1.3.0-green.svg)](https://github.com/Arean82/scrum/releases)
 [![Redmine](https://img.shields.io/badge/redmine->=6.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
 [![Ruby](https://img.shields.io/badge/ruby->=3.3-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
 [![License: GPLv2](https://img.shields.io/badge/License-GPLv2-blue.svg)](license.txt)
@@ -239,18 +239,66 @@ To roll the plugin migrations back:
 bundle exec rake redmine:plugins:migrate NAME=scrum VERSION=0 RAILS_ENV=production
 ```
 
+Rolling back drops the plugin's tables. It does **not** remove the plugin's rows
+from Redmine's `settings` table, nor any issue or project data you created while
+the plugin was enabled — delete or archive those yourself first.
+
+---
+
+## Demo data
+
+Two tasks create and remove a self-contained demo so the boards can be tried
+without touching real projects.
+
+```bash
+# create: one project, every Agile module enabled, ready to browse
+bundle exec rake redmine:plugins:scrum:demo:create RAILS_ENV=production
+
+# see what the demo contains
+bundle exec rake redmine:plugins:scrum:demo:status RAILS_ENV=production
+
+# remove: deletes exactly that project and the saved view the demo created
+bundle exec rake redmine:plugins:scrum:demo:remove RAILS_ENV=production
+```
+
+What `demo:create` builds, inside one project only:
+
+| Item | Detail |
+| --- | --- |
+| Project | `agile-demo` / *Agile Demo*, private, modules **Scrum, WBS, Agile Gantt, Kanban** enabled |
+| Sprints | one product backlog, two **closed** sprints with journal history, one **open** sprint |
+| PBIs and tasks | 3 PBIs per sprint with 2 child tasks each, plus 8 backlog PBIs; story points set when a story-points custom field is configured |
+| History | closed items are closed through a journal and backdated inside the sprint window, so burndown, CFD and cycle time have real data |
+| Efforts | one `SprintEffort` per project member per sprint, `PendingEffort` rows for open tasks |
+| Retrospective | filled in on the closed sprints |
+| Dependencies | `precedes` relations in the open sprint, so the Gantt critical path and the dependency graph have edges |
+| Kanban | a board named *Demo delivery board* with four columns, WIP limits and one column policy |
+| Saved view | a global-board view *Demo: expedite first* with a colour rule |
+
+Requirements and safety:
+
+- an **administrator** must exist, since the demo writes issues and journals;
+- running `demo:create` twice is refused while the project exists — run
+  `demo:remove` first, or pass a different identifier:
+  `DEMO_PROJECT=demo2 DEMO_PROJECT_NAME="Demo two"`;
+- `demo:remove` only ever deletes the project whose identifier matches
+  `DEMO_PROJECT` (default `agile-demo`) and the saved view named above. It never
+  touches another project.
+
 ---
 
 ## Configuration
 
 Settings live under **Administration → Plugins → Scrum → Configure**, split into
 four tabs: **General & Spillover**, **Sprint Board & Trackers**, **Charts & PBI
-Display** and **Agile (global)**. The first three apply to every project that
-enables the Scrum module; the last one holds the global Agile configuration,
-which is not project scoped. 64 defaults are declared in `init.rb`; every value
-below is read through `Scrum::Setting`.
+Display** and **Agile (global)**. All four are installation-wide: the values apply
+to every project that uses the plugin. 64 defaults are declared in `init.rb`; every
+value below is read through `Scrum::Setting`.
 
 ### General & Spillover
+
+Everything the plugin reads to decide *what work is what*, plus delivery and the
+new-sprint defaults.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
@@ -261,51 +309,49 @@ below is read through `Scrum::Setting`.
 | `monthly_report_enabled` | off | Enable the monthly report mailer |
 | `monthly_report_receivers` | empty | Recipient list for monthly reports |
 | `webhook_url` | empty | JSON endpoint notified on sprint events |
+| `webhook_secret` | empty | Shared secret sent with webhook calls |
 | `dod_enforce` | off | Require all child tasks closed before closing a PBI |
 | `show_scope_creep` | off | Flag PBIs created after the sprint start |
-| `wip_limit` | `6` | WIP limit per board column |
-| `default_sprint_name` | `Sprint 1` | Name pre-filled in the new-sprint form |
-| `default_sprint_days` | `10` | Default sprint length in days |
-| `default_sprint_shared` | on | New sprints shared by default |
-
-### Agile (global)
-
-Global, not project scoped: these settings control the single Agile entry and the
-global boards it reaches.
-
-| Setting | Default | Purpose |
-| --- | --- | --- |
-| `enable_global_agile` | off | Master switch. Off means no Agile entry in any menu and the Agile Portfolio returns 403 |
-| `enable_global_board` | off | Show the global board link inside the Agile hub (`/agile`) |
-| `agile_menu_location` | `top_menu` | Where the single Agile entry is shown: `top_menu`, `account_menu`, `admin_menu` (administrators only) or `none` |
-| `agile_menu_caption` | empty | Custom caption for the Agile entry; empty uses the translation |
-| `agile_menu_icon` | on | Show the plugin's Agile icon next to the entry |
-
-### Sprint Board & Trackers
-
-| Setting | Default | Purpose |
-| --- | --- | --- |
-| `pbi_tracker_ids` | empty | Trackers that behave as PBIs |
-| `task_tracker_ids` | empty | Trackers that behave as tasks |
-| `pbi_status_ids` | empty | Statuses that count as PBI statuses |
-| `task_status_ids` | empty | Statuses shown as board columns |
+| `max_report_deliveries` | `500` | Cap on deliveries kept per run |
+| `scheduler_interval_seconds` | `60` | How often the scheduler ticks |
+| `class_of_service_custom_field_id` | none | List custom field read as the class of service; `expedite` gets its own lane and skips WIP limits |
+| `wip_limit` | `6` | Default WIP limit used when a status has no override |
+| `wip_limits` | empty | Per-status WIP limits, keyed by status id |
+| `column_policies` | empty | Policy text printed on each board column header, keyed by status id |
+| `gantt_holiday_dates` | empty | Dates the Gantt skips on top of Redmine's non-working weekdays, as `YYYY-MM-DD` entries |
 | `story_points_custom_field_id` | none | Custom field holding story points |
 | `blocked_custom_field_id` | none | Custom field marking a blocked PBI |
 | `simple_pbi_custom_field_id` | none | Custom field switching a PBI to the simple view |
+| `blocker_escalation_days` | `3` | Blocked days before an escalation alert; `0` disables it |
+| `blocker_escalation_email` | off | Also email project members on escalation |
+| `pbi_tracker_ids` | empty | Trackers that behave as PBIs |
+| `task_tracker_ids` | empty | Trackers that behave as tasks |
 | `auto_update_pbi_status` | on | Propagate task status changes to the parent PBI |
 | `closed_pbi_status_id` | none | Status applied when a PBI auto-closes |
 | `pbi_is_closed_if_tasks_are_closed` | off | Close the PBI when its last task closes |
 | `use_remaining_story_points` | off | Track remaining story points explicitly |
+| `default_sprint_name` | `Sprint 1` | Name pre-filled in the new-sprint form |
+| `default_sprint_days` | `10` | Default sprint length in days |
+| `default_sprint_shared` | on | New sprints shared by default |
+
+### Sprint Board & Trackers
+
+The look of the board and everything it displays.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `task_status_ids` | empty | Statuses shown as board columns |
+| `pbi_status_ids` | empty | Statuses that count as PBI statuses |
+| `postit_size` | `medium` | Card size |
+| `random_posit_rotation` | off | Rotate cards slightly |
+| `doer_color` / `reviewer_color` | — | Card colours per role |
+| `doer_reviewer_postit_user_field_id` | none | User field naming the doer/reviewer |
 | `inherit_pbi_attributes` | on | New tasks inherit attributes from their PBI |
 | `clear_new_tasks_assignee` | on | Leave new tasks unassigned |
 | `verification_activity_ids` | empty | Time-entry activities treated as verification |
-| `wip_limit` | `6` | Default WIP limit used when a status has no override |
-| `wip_limits` | empty | Per-status WIP limits, keyed by status id |
-| `blocker_escalation_days` | `3` | Blocked days before an escalation alert; `0` disables it |
-| `column_policies` | empty | Policy text shown on each board column header, keyed by status id |
-| `class_of_service_custom_field_id` | none | List custom field read as the class of service; `expedite` gets its own lane and skips WIP limits |
-| `gantt_holiday_dates` | empty | Dates the Gantt skips on top of Redmine's non-working weekdays, as `YYYY-MM-DD` entries |
-| `blocker_escalation_email` | off | Also email project members on escalation |
+| `lowest_speed` / `low_speed` / `high_speed` | `70` / `80` / `140` | Velocity icon thresholds |
+| `render_pbis_speed` / `render_tasks_speed` | on | Show speed icons |
+| `show_project_totals_on_sprint` | off | Show project totals on the board |
 | per-tracker fields | — | Which core and custom fields appear on cards |
 
 Leaving `task_status_ids` or `pbi_status_ids` empty is a supported state: the
@@ -319,18 +365,28 @@ running on the fallback.
 | `sprint_burndown_day_zero` | on | Plot day zero on the burndown |
 | `product_burndown_sprints` | `4` | Sprints shown in the product burndown |
 | `product_burndown_extra_sprints` | `3` | Extra sprints projected |
-| `lowest_speed` / `low_speed` / `high_speed` | `70` / `80` / `140` | Velocity icon thresholds |
-| `render_pbis_speed` / `render_tasks_speed` | on | Show speed icons |
+| `create_journal_on_pbi_position_change` | off | Journal every reorder |
+| `check_dependencies_on_pbi_sorting` | off | Verify dependencies before reordering |
 | `render_position_on_pbi` | off | Show backlog position |
 | `render_category_on_pbi` | on | Show category |
 | `render_version_on_pbi` | on | Show target version |
 | `render_author_on_pbi` | on | Show author |
 | `render_assigned_to_on_pbi` | off | Show assignee |
 | `render_updated_on_pbi` | off | Show last update |
-| `check_dependencies_on_pbi_sorting` | off | Verify dependencies before reordering |
-| `create_journal_on_pbi_position_change` | off | Journal every reorder |
-| `show_project_totals_on_sprint` / `show_project_totals_on_backlog` | off | Show project totals |
-| `postit_size`, colours, rotation | — | Card visual style |
+| `show_project_totals_on_backlog` | off | Show project totals on the backlog |
+
+### Agile (global)
+
+Not project scoped: these settings control the single Agile entry and the global
+boards it reaches.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `enable_global_agile` | off | Master switch. Off means no Agile entry in any menu and the Agile Portfolio returns 403 |
+| `enable_global_board` | off | Show the global board link inside the Agile hub (`/agile`) |
+| `agile_menu_location` | `top_menu` | Where the single Agile entry is shown: `top_menu`, `account_menu`, `admin_menu` (administrators only) or `none` |
+| `agile_menu_caption` | empty | Custom caption for the Agile entry; empty uses the translation |
+| `agile_menu_icon` | on | Show the plugin's Agile icon next to the entry |
 
 ---
 
@@ -453,7 +509,7 @@ document cannot advertise an endpoint a client cannot call.
 | --- | --- | --- |
 | `GET` | `/agile.json` | Agile hub: global boards and projects with Agile modules |
 | `GET` | `/agile/portfolio.json` | Portfolio grouped by project status |
-| `POST` | `/agile/portfolio/update_status.json` | Move a project between portfolio columns (admin, global Agile on) |
+| `POST` | `/agile/portfolio/update_status.json` | Move a project between portfolio columns (admin, global Agile on); stores the drop `position` when sent |
 | `GET` | `/agile/program.json` | Program board: epics with per-sprint progress |
 | `GET` | `/projects/:project_id/kanban_boards.json` | List the project's Kanban boards |
 | `GET` | `/projects/:project_id/kanban_boards/:id.json` | One board with columns, WIP limits and policies |
@@ -496,8 +552,8 @@ document cannot advertise an endpoint a client cannot call.
 | `GET` | `/sprints/:id/wbs.json` | Work-breakdown tree with rollups |
 | `POST` | `/sprints/:id/wbs_reparent.json` | Re-parent an issue (`issue_id`, `parent_id`) |
 | `POST` | `/sprints/:id/wbs_create_child.json` | Create a child issue (`parent_id`, `subject`) |
-| `PUT` | `/scrum/:pbi_id/update_pbi.json` | Update a PBI (same `issue[...]` payload as the form) |
-| `PUT` | `/scrum/:id/update_task.json` | Update a task |
+| `POST` | `/scrum/:pbi_id/update_pbi.json` | Update a PBI (same `issue[...]` payload as the form) |
+| `POST` | `/scrum/:id/update_task.json` | Update a task |
 | `GET` | `/scrum/:pbi_id/move/:position.json` | Move a PBI (`top`, `bottom`, `before`, `after`) |
 | `POST` | `/scrum/:pbi_id/move_to_last_sprint.json` | Move a PBI to the last sprint |
 | `POST` | `/scrum/:pbi_id/move_to_product_backlog.json` | Move a PBI to the product backlog |
@@ -540,9 +596,6 @@ document cannot advertise an endpoint a client cannot call.
 | `POST` | `/issues/:id/poker_vote.json` | Submit a Planning Poker vote (`story_points`) |
 | `POST` | `/issues/:id/poker_reveal.json` | Reveal votes for a PBI |
 | `POST` | `/issues/:id/poker_commit.json` | Commit story points (`story_points`) |
-| `POST` | `/agile/portfolio/update_status.json` | Move a project between portfolio columns (`project_id`, `status`) |
-| `GET` | `/agile.json` | Agile hub: global boards and the projects with Agile modules |
-| `GET` | `/agile/portfolio.json` | Portfolio board grouped by project status |
 | `GET` | `/projects/:project_id/wbs.json` | Project work-breakdown tree |
 | `GET` | `/projects/:project_id/agile_gantt.json` | Gantt issues, sprints, EVM and baselines |
 | `GET` | `/projects/:project_id/kanban.json` | Kanban columns and their issues |

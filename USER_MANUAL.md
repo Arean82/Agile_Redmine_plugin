@@ -1,6 +1,6 @@
 # Redmine Scrum Plugin — User Manual
 
-Version 1.1.0 · Redmine 6.0+ · GPLv2 licence
+Version 1.3.0 · Redmine 6.0+ · GPLv2 licence
 
 This manual is for the people who use the plugin day to day: product owners
 running the backlog, scrum masters running the board, and team members moving
@@ -580,14 +580,15 @@ and only PBI trackers can be estimated.
 ## 21. Plugin settings
 
 Settings live under **Administration → Plugins → Scrum → Configure** and are split
-into four tabs.
+into four tabs. All four are installation-wide: the values apply to every project
+that uses the plugin.
 
 | Tab | What it holds |
 | --- | --- |
-| **General & Spillover** | Plugin-wide behaviour, post-it appearance, and how unfinished work is carried over at sprint close |
-| **Sprint Board & Trackers** | Which trackers act as PBIs and tasks, which statuses act as board columns, the fields shown on cards, WIP limits and blocker escalation |
-| **Charts & PBI Display** | Burndown ranges, backlog columns and the values shown on the product backlog |
-| **Agile (global)** | The single Agile entry and the global boards — not project scoped |
+| **General & Spillover** | Plugin-wide behaviour, spillover, report and webhook delivery, the PBI and task trackers, the story-points / blocked / simple-PBI / class-of-service custom fields, WIP limits, column policies, Gantt holidays and the new-sprint defaults |
+| **Sprint Board & Trackers** | Post-it appearance and the board itself: task and PBI statuses, card fields, speed thresholds and project totals |
+| **Charts & PBI Display** | Sprint burndown options, the columns and values shown on the product backlog, and the product burndown range |
+| **Agile (global)** | The single Agile entry and the global boards, not project scoped |
 
 ### The Agile entry
 
@@ -602,9 +603,10 @@ board link inside that page.
 
 ### WIP limits
 
-A limit can be set per status; an empty per-status limit falls back to the
-installation-wide limit and zero disables the warning for that status. The limit
-warns, it never blocks a move.
+A limit can be set per status on the **General & Spillover** tab; a blank
+per-status limit falls back to the installation-wide limit, and the warning
+cannot be switched off for a single status. The limit warns, it never blocks a
+move.
 
 ### Scheduled reports
 

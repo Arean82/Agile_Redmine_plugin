@@ -8,6 +8,8 @@ class AgileKanbanBoardsController < ApplicationController
 
   before_action :find_project_by_project_id
   before_action :authorize
+
+  helper :scrum
   before_action :find_board, :only => [:show, :update, :destroy,
                                        :create_column, :update_column, :destroy_column]
 

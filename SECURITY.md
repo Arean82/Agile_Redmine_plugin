@@ -146,3 +146,14 @@ user id submitted by the browser is not trusted.
 - Leave `Enable REST web service` off if you do not use the API.
 - Review the webhook URL whenever an administrator changes.
 - Run the bundled test suites after upgrading (see the README).
+
+## Newer surfaces (1.3.0)
+
+| Surface | Authentication and authorisation |
+| --- | --- |
+| `GET /projects/:id/kanban_boards(.json)`, `GET .../:id(.json)` | `view_kanban` permission; the board is looked up through `project.scrum_boards`, so a board of another project is a 404 |
+| Board and column writes (`create`, `update`, `destroy`, `create_column`, `update_column`, `destroy_column`) | `edit_kanban` permission, member-level |
+| `/scrum_board_queries` (index, create, update, destroy) | Login required; every row is read and written through `where(user_id: User.current.id)`, so a foreign id answers 404 on read, update and delete |
+| `/agile/program` | Login required; sprints, projects and epics are all filtered through `Project.visible` and the user's `view_sprint_board` |
+| Gantt `reschedule_preview` / `undo_reschedule` | `edit_agile_gantt`; undo only reverts dates recorded for this project and this user |
+| Colour rules stored with a saved view | Whitelisted fields only (`class_of_service`, `priority_id`, `tracker_id`, `assignee`) and `#rgb` / `#rrggbb` colours; anything else is dropped before it is stored |

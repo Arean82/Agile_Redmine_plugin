@@ -369,7 +369,7 @@ GET /issues/:id/tasks.json
 | `POST` | `/sprints/:id/save_retrospective.json` | Save the retrospective |
 | `GET` | `/sprints/:id/roadmap.json` | Sprints and versions |
 | `GET` | `/sprints/:id/epics.json` | PBIs with task ids |
-| `GET` | `/sprints/:id/stats.json` | Sprint statistics |
+| `GET` | `/sprints/:id/stats.json` | Sprint statistics: velocity, capacity, cycle time, burndown and burnup, cumulative flow, `throughput_by_day`, `cycle_time_series` with its mean, and `flow_efficiency` |
 | `GET` | `/sprints/:id/wbs.json` | WBS tree with rollups |
 | `POST` | `/sprints/:id/wbs_reparent.json` | Re-parent a WBS issue |
 | `POST` | `/sprints/:id/wbs_create_child.json` | Create a WBS child |
@@ -414,6 +414,20 @@ GET /issues/:id/tasks.json
 | `POST` | `/issues/:id/poker_reveal.json` | Reveal votes for a PBI |
 | `POST` | `/issues/:id/poker_commit.json` | Commit story points (`story_points`) |
 | `POST` | `/agile/portfolio/update_status.json` | Move a project between portfolio columns (`project_id`, `status`) |
+| `POST` | `/projects/:project_id/agile_gantt/reschedule_preview.json` | Dry-run a shift: returns the dates that would change, writes nothing |
+| `POST` | `/projects/:project_id/agile_gantt/undo_reschedule.json` | Restore the dates recorded by the last reschedule of this project by this user |
+| `GET` | `/projects/:project_id/kanban_boards.json` | List the project's Kanban boards |
+| `GET` | `/projects/:project_id/kanban_boards/:id.json` | One board with its columns, WIP limits and policies |
+| `GET` | `/agile/program.json` | Program board: epics with per-sprint progress |
+| `GET` | `/scrum_board_queries.json` | The current user's saved board views |
+| `POST` | `/scrum_board_queries.json` | Create a saved view (`name`, `filters`, `color_rules`) |
+| `PUT` | `/scrum_board_queries/:id.json` | Replace a saved view's filters or colour rules |
+| `DELETE` | `/scrum_board_queries/:id.json` | Delete a saved view |
+
+Saved views are personal: every request is scoped to the signed-in user, and an id
+belonging to someone else answers `404`, not `403`, so the existence of another
+user's view is not disclosed. The global board reads the same records to restore
+filters, swimlane and colour rules.
 
 ---
 

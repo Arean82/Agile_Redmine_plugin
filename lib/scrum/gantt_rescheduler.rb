@@ -30,7 +30,7 @@ module Scrum
         next if finish.nil?
 
         required_start = WorkingCalendar.next_working_day(finish)
-        current.relations_from.each do |relation|
+        downstream_relations(current).each do |relation|
           next unless SCHEDULING_RELATIONS.include?(relation.relation_type.to_s)
 
           successor = relation.issue_to
@@ -66,7 +66,7 @@ module Scrum
         next if finish.nil?
 
         required_start = WorkingCalendar.next_working_day(finish)
-        current.relations_from.each do |relation|
+        downstream_relations(current).each do |relation|
           next unless SCHEDULING_RELATIONS.include?(relation.relation_type.to_s)
 
           successor = relation.issue_to
@@ -79,18 +79,28 @@ module Scrum
       plan
     end
 
+    # Read the scheduling relations straight from the table: an in-memory
+    # association can be stale after the issue was just saved.
+    def self.downstream_relations(issue)
+      IssueRelation.where(:issue_from_id => issue.id,
+                          :relation_type => SCHEDULING_RELATIONS)
+    end
+
     # Push by exactly the working days needed to clear the predecessor.
     def self.working_days_to_push(from_date, required_start)
       [WorkingCalendar.working_days_between(from_date, required_start), 1].max
     end
 
+    # Raises when Redmine refuses the change: a reschedule that silently moved
+    # nothing would leave the caller believing the plan is consistent.
     def self.push_issue(issue, delta_working_days)
       start_date = issue.start_date || issue.due_date || Date.today
       due_date = issue.due_date || start_date
       issue.init_journal(User.current)
       issue.start_date = WorkingCalendar.add_working_days(start_date, delta_working_days)
       issue.due_date = WorkingCalendar.add_working_days(due_date, delta_working_days)
-      issue.save
+      issue.save!
+      issue
     end
   end
 end

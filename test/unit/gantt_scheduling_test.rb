@@ -92,6 +92,8 @@ class GanttSchedulingTest < ActiveSupport::TestCase
     predecessor.update_columns(:start_date => Date.new(2026, 1, 5), :due_date => Date.new(2026, 1, 6))
     successor.update_columns(:start_date => Date.new(2026, 1, 7), :due_date => Date.new(2026, 1, 8))
     IssueRelation.create!(:issue_from => predecessor, :issue_to => successor, :relation_type => 'precedes')
+    assert_equal 1, Scrum::GanttRescheduler.downstream_relations(predecessor).count,
+                 'the rescheduler must see the relation it is expected to follow'
     User.current = User.find(1)
 
     shifted = Scrum::GanttRescheduler.shift(predecessor, 3)

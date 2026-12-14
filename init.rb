@@ -36,7 +36,7 @@ Redmine::Plugin.register :scrum do
   name              'Scrum Redmine plugin'
   author            'Arean Narrayan'
   description       'Enterprise Scrum methodology plugin for Redmine (Sprints, Product Backlog, Burndown & Velocity)'
-  version           '1.1.0'
+  version           '1.3.0'
   url               'https://github.com/Arean82/scrum'
   author_url        'https://github.com/Arean82'
   requires_redmine  :version_or_higher => '6.0.0'
