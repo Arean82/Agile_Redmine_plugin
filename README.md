@@ -749,67 +749,20 @@ array; unauthenticated requests receive `401`, unauthorized ones `403`.
 Ruby suites, from the Redmine root, using the interpreter the application runs on:
 
 ```bash
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/locale_completeness_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/monthly_report_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/openapi_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_export_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_license_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_permissions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/cron_expression_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/locale_completeness_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/monthly_report_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/openapi_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_export_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_schedule_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/schedule_runner_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_license_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_permissions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/cron_expression_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/locale_completeness_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/monthly_report_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/openapi_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_export_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_schedule_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/schedule_runner_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scheduler_lease_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_license_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_permissions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/cron_expression_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/locale_completeness_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/monthly_report_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/openapi_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_export_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_delivery_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_schedule_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/schedule_runner_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scheduler_lease_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_license_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_permissions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/cron_expression_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/locale_completeness_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/monthly_report_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/openapi_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_export_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_row_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_delivery_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_schedule_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/schedule_runner_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scheduler_lease_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_license_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_permissions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_plugin_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_regressions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/sidekiq_ticker_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/sprint_analytics_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/sprint_fixtures_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/webhook_notifier_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/functional/api_contract_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/functional/scrum_pages_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/functional/scrum_reports_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/functional/scrum_schedules_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/functional/sprints_controller_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/integration/scrum_board_flow_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/integration/scrum_schedules_page_test.rb
+cd $REDMINE_HOME
+
+# every plugin suite, the same tasks CI uses
+bundle exec rake redmine:plugins:test:units        NAME=Agile_Redmine_plugin RAILS_ENV=test
+bundle exec rake redmine:plugins:test:functionals  NAME=Agile_Redmine_plugin RAILS_ENV=test
+bundle exec rake redmine:plugins:test:integration  NAME=Agile_Redmine_plugin RAILS_ENV=test
+
+# or one file at a time, from the Redmine root
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_docs_consistency_test.rb
+
+# or every file in a directory, reporting all failures instead of stopping at the first
+for file in plugins/Agile_Redmine_plugin/test/unit/*_test.rb; do
+  BUNDLE_WITH=test bundle exec ruby -Itest "$file" || false
+done
 ```
 
 `BUNDLE_WITH=test` is required when the installation's `.bundle/config` lists

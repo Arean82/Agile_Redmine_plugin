@@ -15,13 +15,14 @@ Redmine classes: everything is added through Redmine's own extension points.
 | --- | --- | --- |
 | Registration | `init.rb` | Plugin metadata, four project modules (`scrum`, `wbs`, `agile_gantt`, `kanban`), permissions, the configurable single Agile menu, settings defaults, `require`s |
 | Patch layer | `lib/scrum/*_patch.rb`, `lib/scrum/patches.rb` | Adds columns, associations, validations and helpers to core classes |
-| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective`, the report-scheduling models, `AgileGanttBaseline`, `ScrumBoard` / `ScrumBoardColumn`, `ScrumBoardQuery`, `ScrumGanttReschedule` and `ScrumPortfolioOrder` |
+| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective`, `ScrumReportSchedule` / `ScrumReportDelivery` / `ScrumReportOptout`, `ScrumRunnerHeartbeat`, `ScrumSchedulerLease`, `ScrumWebhookDelivery`, `ScrumPokerVote`, `ScrumBlockerAlert`, `AgileGanttBaseline`, `ScrumBoard` / `ScrumBoardColumn`, `ScrumBoardQuery`, `ScrumGanttReschedule`, `ScrumPortfolioOrder` and `AgileDemoSettingSnapshot` |
 | Behaviour mixins | `lib/scrum/sprint_*.rb`, `lib/scrum/sprint_board_actions.rb` | Board, burndown, statistics, effort planning and board actions, mixed into controllers |
 | Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb` | Scheduling, dependency layout and parsing with no Rails state, so they are unit-testable in isolation |
 | Controllers | `app/controllers/` | Thirteen controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban, Portfolio, the single Agile hub, the program board and the per-user saved board views |
 | Views | `app/views/` | Board, backlog, roadmap, epics, stats, retrospectives, reports, settings, help |
 | Assets | `assets/` | One plugin stylesheet, the board script, and plugin-owned SVG charts (`charts.js`); no build step and no third-party libraries |
 | Background work | `lib/scrum/*job.rb`, `lib/scrum/sidekiq_ticker.rb` | Report delivery, webhook delivery, the schedule tick |
+| Rake tasks | `lib/tasks/` | `lint` (syntax, ERB, locale and API contract checks), `monthly_report`, `run_schedules`, and the five `demo:*` tasks that configure the settings a demo needs, build the demo project, report it and undo both |
 | Exports | `lib/scrum/pdf_export.rb`, `lib/scrum/csv_sanitizer.rb` | Shared PDF table builder and CSV cell hardening |
 
 ---
@@ -272,7 +273,7 @@ See [SECURITY.md](SECURITY.md) for the full policy.
 
 | Suite | Covers |
 | --- | --- |
-| `test/unit/` | Models, WBS rollup, the cron parser, scheduling (calendar, critical path, rescheduler), dependency-graph layout, flow metrics, class of service, portfolio ordering, saved views, the demo settings snapshot/restore plan, PDF and CSV helpers, permissions, locale parity, the settings tab structure, the OpenAPI contract (route + API-key coverage, both directions), regressions |
+| `test/unit/` | Models, WBS rollup, the cron parser, scheduling (calendar, critical path, rescheduler), dependency-graph layout, flow metrics, class of service, portfolio ordering, saved views, the demo settings snapshot/restore plan, PDF and CSV helpers, permissions, locale parity, the settings tab structure, the OpenAPI contract (route + API-key coverage, both directions), document consistency (settings keys documented, manual TOC anchors, rake tasks documented, settings labels translated), regressions |
 | `test/functional/` | Controllers, JSON contracts, admin and self-service report screens, poker authorization, the Agile hub, program board, global board, multi-board Kanban, saved views, WBS filters, and the Gantt and Portfolio screens |
 | `test/integration/` | Board round trips, the schedules page, and the Agile menu/hub rendering |
 | `test/javascript/` | Board logic, chart helpers, settings-tab selection, global swimlanes, class-of-service WIP rule and colour-rule matching with `node --test` |

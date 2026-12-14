@@ -29,7 +29,7 @@ already set up.
 15. [Work Breakdown Structure](#15-work-breakdown-structure)
 16. [Agile Gantt](#16-agile-gantt)
 17. [Kanban](#17-kanban)
-18. [Portfolio](#18-portfolio)
+18. [Portfolio and the Agile hub](#18-portfolio-and-the-agile-hub)
 19. [Capacity and WIP limits](#19-capacity-and-wip-limits)
 20. [Planning Poker](#20-planning-poker)
 21. [Plugin settings](#21-plugin-settings)
