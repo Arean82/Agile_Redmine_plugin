@@ -14,6 +14,10 @@ class SprintFlowMetricsTest < ActiveSupport::TestCase
     @project = Project.find(1)
     @project.enable_module!(:scrum)
     @project.reload
+    # Sprint#pbis selects the configured PBI trackers and statuses; without this
+    # the metrics see no PBIs at all and every number is legitimately zero.
+    Scrum::Setting.stubs(:pbi_tracker_ids).returns([1])
+    Scrum::Setting.stubs(:pbi_status_ids).returns(IssueStatus.pluck(:id))
     @sprint = Sprint.create!(:name => 'Flow Sprint', :project => @project, :status => 'open',
                              :user_id => User.find(1).id,
                              :sprint_start_date => Date.new(2026, 1, 5),

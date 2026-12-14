@@ -96,10 +96,19 @@ class GanttSchedulingTest < ActiveSupport::TestCase
                  'the rescheduler must see the relation it is expected to follow'
     User.current = User.find(1)
 
+    # Pin the arithmetic the rescheduler depends on, so a failure names the real
+    # cause instead of only "expected [1] to include 2".
+    assert_equal Date.new(2026, 1, 9), Scrum::WorkingCalendar.add_working_days(Date.new(2026, 1, 6), 3)
+    assert_equal Date.new(2026, 1, 9), Scrum::WorkingCalendar.next_working_day(Date.new(2026, 1, 9))
+
     shifted = Scrum::GanttRescheduler.shift(predecessor, 3)
 
     assert_includes shifted, predecessor.id
-    assert_includes shifted, successor.id
-    assert successor.reload.start_date >= predecessor.reload.due_date
+    assert_equal Date.new(2026, 1, 9), predecessor.reload.due_date,
+                 'the predecessor must have moved three working days'
+    assert_includes shifted, successor.id,
+                    "successor not pushed: predecessor due #{predecessor.due_date}, " \
+                    "successor start #{successor.reload.start_date}"
+    assert successor.start_date >= predecessor.due_date
   end
 end

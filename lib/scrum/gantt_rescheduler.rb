@@ -26,6 +26,9 @@ module Scrum
         push_issue(current, delta) if delta != 0
         shifted << current.id
 
+        # Read the dates back: Redmine normalises them on save, so the in-memory
+        # values are not necessarily what the plan will actually use.
+        current.reload
         finish = current.due_date || current.start_date
         next if finish.nil?
 

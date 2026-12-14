@@ -8,6 +8,12 @@
 
 *Maintained and developed by **Arean Narrayan** (<arean@synorastudio.in>)*
 
+| | |
+| --- | --- |
+| **Compatibility** | Redmine 6.0 – 7.x · Ruby 3.3+ · Rails 7.2+ · MySQL, PostgreSQL, SQLite |
+| **Licence** | GNU General Public License v2 or later |
+| **Stability** | 1.3.0 — 67 documented API operations, 60 Ruby test files, 6 JavaScript test files |
+
 ---
 
 ## Table of contents
@@ -17,6 +23,7 @@
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Upgrading](#upgrading)
+- [Demo data](#demo-data)
 - [Configuration](#configuration)
 - [Permissions](#permissions)
 - [REST API](#rest-api)
@@ -25,6 +32,7 @@
 - [Security](#security)
 - [Documentation](#documentation)
 - [Support](#support)
+- [Authors & Maintainers](#authors--maintainers)
 - [License](#license)
 
 ---
@@ -247,43 +255,78 @@ the plugin was enabled — delete or archive those yourself first.
 
 ## Demo data
 
-Two tasks create and remove a self-contained demo so the boards can be tried
-without touching real projects.
+The plugin ships three rake tasks that create, inspect and remove a **self-contained
+demo project**, so the boards, charts and Gantt can be evaluated without touching a
+real project. Everything the demo creates lives inside one project; nothing is
+written to any other project, user or global setting.
+
+### Prerequisites
+
+- the plugin installed and its migrations applied (see [Installation](#installation));
+- at least one **administrator** account, because the demo writes issues, journals
+  and relations;
+- a working Redmine scheduler is *not* required — the demo never enqueues a job.
+
+### Commands
+
+| Task | Purpose | Safe to repeat |
+| --- | --- | --- |
+| `redmine:plugins:scrum:demo:create` | Build the demo project | No — refused while the demo project exists |
+| `redmine:plugins:scrum:demo:status` | Report what the demo currently contains | Yes — read-only |
+| `redmine:plugins:scrum:demo:remove` | Delete exactly the demo project and its saved view | Yes — reports “nothing to remove” when absent |
 
 ```bash
-# create: one project, every Agile module enabled, ready to browse
+# create
 bundle exec rake redmine:plugins:scrum:demo:create RAILS_ENV=production
 
-# see what the demo contains
+# verify what exists
 bundle exec rake redmine:plugins:scrum:demo:status RAILS_ENV=production
 
-# remove: deletes exactly that project and the saved view the demo created
+# remove
 bundle exec rake redmine:plugins:scrum:demo:remove RAILS_ENV=production
 ```
 
-What `demo:create` builds, inside one project only:
+### What `demo:create` builds
 
-| Item | Detail |
+| Area | Contents |
 | --- | --- |
-| Project | `agile-demo` / *Agile Demo*, private, modules **Scrum, WBS, Agile Gantt, Kanban** enabled |
-| Sprints | one product backlog, two **closed** sprints with journal history, one **open** sprint |
-| PBIs and tasks | 3 PBIs per sprint with 2 child tasks each, plus 8 backlog PBIs; story points set when a story-points custom field is configured |
-| History | closed items are closed through a journal and backdated inside the sprint window, so burndown, CFD and cycle time have real data |
-| Efforts | one `SprintEffort` per project member per sprint, `PendingEffort` rows for open tasks |
-| Retrospective | filled in on the closed sprints |
-| Dependencies | `precedes` relations in the open sprint, so the Gantt critical path and the dependency graph have edges |
-| Kanban | a board named *Demo delivery board* with four columns, WIP limits and one column policy |
-| Saved view | a global-board view *Demo: expedite first* with a colour rule |
+| **Project** | `agile-demo` (*Agile Demo*), private, with the modules **Scrum**, **WBS**, **Agile Gantt** and **Kanban** enabled |
+| **Sprints** | one product backlog, **two closed** sprints and **one open** sprint, all dated relative to today |
+| **Work items** | 3 PBIs per sprint with 2 child tasks each, plus 8 product-backlog PBIs |
+| **Story points** | written to the configured custom field when `story_points_custom_field_id` is set; skipped silently when it is not |
+| **History** | closed items are closed **through a journal** and backdated inside their sprint window, so burndown, cumulative flow and cycle time have real data rather than a status closed from birth |
+| **Efforts** | one `SprintEffort` per project member per sprint; `PendingEffort` rows for open tasks so capacity and effort charts render |
+| **Retrospectives** | filled in on both closed sprints |
+| **Dependencies** | a `precedes` chain in the open sprint, so the Gantt **critical path** and the dependency graph have edges to draw |
+| **Kanban** | a board named *Demo delivery board* with four columns, WIP limits and one column policy |
+| **Saved view** | a global-board view *Demo: expedite first* with a colour rule |
 
-Requirements and safety:
+Open `/projects/agile-demo` after the task completes: the backlog, board, WBS,
+Gantt, Kanban and portfolio all have content.
 
-- an **administrator** must exist, since the demo writes issues and journals;
-- running `demo:create` twice is refused while the project exists — run
-  `demo:remove` first, or pass a different identifier:
-  `DEMO_PROJECT=demo2 DEMO_PROJECT_NAME="Demo two"`;
-- `demo:remove` only ever deletes the project whose identifier matches
-  `DEMO_PROJECT` (default `agile-demo`) and the saved view named above. It never
-  touches another project.
+### Customising the demo
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `DEMO_PROJECT` | `agile-demo` | Project identifier the task creates and removes |
+| `DEMO_PROJECT_NAME` | `Agile Demo` | Project name shown in the UI |
+
+```bash
+DEMO_PROJECT=demo2 DEMO_PROJECT_NAME="Demo two" \
+  bundle exec rake redmine:plugins:scrum:demo:create RAILS_ENV=production
+```
+
+### Safety guarantees
+
+- `demo:remove` resolves the project by the identifier in `DEMO_PROJECT` and
+  deletes **only** that project, its issues, sprints, boards, efforts,
+  retrospectives and relations, plus the single saved view named above. It never
+  removes a project it did not create.
+- `demo:create` refuses to run while that identifier exists, so it cannot
+  duplicate data or overwrite a real project.
+- The demo writes no global settings and changes no existing user account.
+- Removal is permanent: it does not archive. Take a database backup first if the
+  instance is not disposable.
 
 ---
 
@@ -752,7 +795,10 @@ checklist. Report vulnerabilities privately — never in a public issue.
 
 ## Documentation
 
-- [CHANGELOG.md](CHANGELOG.md) — release notes, every release since 1.0.0.
+- [CHANGELOG.md](CHANGELOG.md) — release history for 1.3.0, 1.2.0, 1.1.0 and
+  1.0.0, plus the sections kept from earlier releases.
+- [RELEASE_NOTES.md](RELEASE_NOTES.md) — the same history as release bodies, so
+  `gh release create --notes-file` publishes the full record.
 - [architecture.md](architecture.md) — how the plugin is put together: patch
   layer, models, controllers, scheduler, exports and the plugin boundaries.
 - [USER_MANUAL.md](USER_MANUAL.md) — end-user guide to the board, backlog,
@@ -762,6 +808,10 @@ checklist. Report vulnerabilities privately — never in a public issue.
   operation, checked against the router by `test/unit/openapi_test.rb`.
 - [scrum.md](scrum.md) — narrative API guide with response examples (the OpenAPI
   document remains the canonical contract).
+- Rake tasks: `redmine:plugins:scrum:lint` (CI syntax and contract checks),
+  `redmine:plugins:scrum:monthly_report`, `redmine:plugins:scrum:run_schedules`,
+  and the three `redmine:plugins:scrum:demo:*` tasks documented in
+  [Demo data](#demo-data).
 - Scheduled report deliverability is monitored through the
   `scrum_runner_heartbeats` table, which the admin screen reads to warn when the
   OS cron entry is missing.

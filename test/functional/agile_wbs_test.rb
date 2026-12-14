@@ -104,6 +104,11 @@ class AgileWbsTest < Redmine::ControllerTest
     assert_response :success
     payload = JSON.parse(response.body)
     assert_equal @tracker_b.id.to_s, payload['filters']['tracker_id']
-    assert_equal [@root_b.id], (payload['nodes'].map { |node| node['id'] })
+    ids = payload['nodes'].map { |node| node['id'] }
+    assert_includes ids, @root_b.id
+    assert_not_includes ids, @root_a.id
+    # Every returned root must actually belong to the requested tracker, whatever
+    # else the fixtures put in the project.
+    payload['nodes'].each { |node| assert_equal @tracker_b.id, node['tracker_id'] }
   end
 end
