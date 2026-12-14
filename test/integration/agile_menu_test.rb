@@ -6,13 +6,13 @@ class AgileMenuTest < Redmine::IntegrationTest
   fixtures :projects, :users, :roles, :members, :member_roles, :enabled_modules
 
   def setup
-    @saved_settings = Setting.plugin_scrum
+    @saved_settings = Setting.plugin_Agile_Redmine_plugin
     set_agile_menu('top_menu', '1')
     log_user('admin', 'admin')
   end
 
   def teardown
-    Setting.plugin_scrum = @saved_settings
+    Setting.plugin_Agile_Redmine_plugin = @saved_settings
   end
 
   def test_top_menu_entry_renders_with_icon
@@ -56,7 +56,7 @@ class AgileMenuTest < Redmine::IntegrationTest
   private
 
   def set_agile_menu(location, icon)
-    Setting.plugin_scrum = {
+    Setting.plugin_Agile_Redmine_plugin = {
       'enable_global_agile' => '1',
       'enable_global_board' => '0',
       'agile_menu_location' => location,

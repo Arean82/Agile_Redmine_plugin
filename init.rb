@@ -32,12 +32,12 @@ Rails.application.config.to_prepare { Scrum::Patches.apply! }
 # deployment has no Sidekiq, in which case the page-load hook is the fallback.
 Scrum::SidekiqTicker.install!
 
-Redmine::Plugin.register :scrum do
-  name              'Scrum Redmine plugin'
+Redmine::Plugin.register :Agile_Redmine_plugin do
+  name              'Agile Redmine plugin'
   author            'Arean Narrayan'
   description       'Enterprise Scrum methodology plugin for Redmine (Sprints, Product Backlog, Burndown & Velocity)'
   version           '1.3.0'
-  url               'https://github.com/Arean82/scrum'
+  url               'https://github.com/Arean82/Agile_Redmine_plugin'
   author_url        'https://github.com/Arean82'
   requires_redmine  :version_or_higher => '6.0.0'
 
@@ -143,7 +143,7 @@ Redmine::Plugin.register :scrum do
       }
       if variant[:icon]
         options[:icon] = variant[:icon]
-        options[:plugin] = :scrum
+        options[:plugin] = :Agile_Redmine_plugin
       end
       options.merge!(position)
       menu menu_name,

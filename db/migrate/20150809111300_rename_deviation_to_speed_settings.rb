@@ -20,7 +20,7 @@ class RenameDeviationToSpeedSettings < ActiveRecord::Migration[4.2]
 private
 
   def self.change_speed_settings(settings)
-    if (plugin_settings = Setting.where(name: 'plugin_scrum').first)
+    if (plugin_settings = Setting.where(name: 'plugin_Agile_Redmine_plugin').first)
       if (values = plugin_settings.value)
         settings.each_pair { |key, value|
           change_speed_setting(values, key, value)

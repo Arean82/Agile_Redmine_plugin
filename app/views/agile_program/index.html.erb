@@ -22,7 +22,7 @@
       </thead>
       <tbody>
         <%- @epics.each do |epic| -%>
-          <tr>
+          <tr data-epic-id="<%= epic.id %>">
             <td><%= link_to_issue(epic) %> <span class="scrum-program-project"><%= h(epic.project.name) %></span></td>
             <%- @sprints.each do |sprint| -%>
               <%- cell = (@cells[epic.id] || {})[sprint.id] -%>

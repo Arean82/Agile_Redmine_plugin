@@ -117,7 +117,7 @@ module Scrum
        doer_reviewer_postit_user_field_id).each do |setting|
       src = <<-END_SRC
     def self.#{setting}
-        ::Setting.plugin_scrum[:#{setting}.to_s]
+        ::Setting.plugin_Agile_Redmine_plugin[:#{setting}.to_s]
       end
       END_SRC
       class_eval src, __FILE__, __LINE__
@@ -192,7 +192,7 @@ module Scrum
     end
 
   def self.setting_or_default(setting)
-      ::Setting.plugin_scrum[setting.to_s] || Redmine::Plugin::registered_plugins[:scrum].settings[:default][setting]
+      ::Setting.plugin_Agile_Redmine_plugin[setting.to_s] || Redmine::Plugin::registered_plugins[:Agile_Redmine_plugin].settings[:default][setting]
     end
 
   def self.setting_or_default_boolean(setting)
@@ -207,11 +207,11 @@ module Scrum
     end
 
   def self.collect_ids(setting)
-    (::Setting.plugin_scrum[setting.to_s] || []).collect{|value| value.to_i}
+    (::Setting.plugin_Agile_Redmine_plugin[setting.to_s] || []).collect{|value| value.to_i}
   end
 
   def self.collect(setting)
-    (::Setting.plugin_scrum[setting.to_s] || [])
+    (::Setting.plugin_Agile_Redmine_plugin[setting.to_s] || [])
   end
 
 end

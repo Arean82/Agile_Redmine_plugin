@@ -5,14 +5,14 @@
 # Kanban board, dependencies, efforts and a retrospective. Everything it creates
 # lives inside a single project, and removal deletes exactly that project.
 #
-#   bundle exec rake redmine:plugins:scrum:demo:create
-#   bundle exec rake redmine:plugins:scrum:demo:status
-#   bundle exec rake redmine:plugins:scrum:demo:remove
+#   bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:create
+#   bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:status
+#   bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:remove
 #
 # The identifier is configurable: DEMO_PROJECT=demo2 DEMO_PROJECT_NAME="Demo two".
 namespace :redmine do
   namespace :plugins do
-    namespace :scrum do
+    namespace :Agile_Redmine_plugin do
       namespace :demo do
         def demo_view_name
           'Demo: expedite first'
@@ -34,6 +34,18 @@ namespace :redmine do
 
         def say(message)
           puts "[scrum demo] #{message}"
+        end
+
+        # A rollback (NAME=<id> VERSION=0) drops the plugin tables. Answer with a
+        # clear instruction instead of a database error.
+        def plugin_tables_present?
+          required = %w[sprints sprint_efforts pending_efforts scrum_boards scrum_board_queries]
+          missing = required.reject { |table| ActiveRecord::Base.connection.table_exists?(table) }
+          return true if missing.empty?
+
+          say "plugin tables are missing (#{missing.join(', ')}): the plugin is not installed"
+          say 'run: bundle exec rake redmine:plugins:migrate RAILS_ENV=production'
+          false
         end
 
         def demo_pbi_tracker(project)
@@ -82,6 +94,8 @@ namespace :redmine do
 
         desc 'Create the demo project with sprints, PBIs, tasks, a Kanban board and dependencies'
         task :create => :environment do
+          next unless plugin_tables_present?
+
           if demo_project
             say "project '#{demo_identifier}' already exists - run demo:remove first, or set DEMO_PROJECT"
             next
@@ -97,7 +111,7 @@ namespace :redmine do
           User.current = author
 
           project = Project.new(:name => demo_name, :identifier => demo_identifier,
-                                :description => 'Demo data from redmine:plugins:scrum:demo:create',
+                                :description => 'Demo data from redmine:plugins:Agile_Redmine_plugin:demo:create',
                                 :is_public => false)
           project.enabled_module_names = %w(scrum wbs agile_gantt kanban)
           project.save!
@@ -245,11 +259,13 @@ namespace :redmine do
           say "PBIs / tasks : #{pbi_count} / #{task_count}"
           say 'boards       : 1 named Kanban board with 4 columns and WIP limits'
           say "open it at   : /projects/#{project.identifier}"
-          say 'remove with  : bundle exec rake redmine:plugins:scrum:demo:remove'
+          say 'remove with  : bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:remove'
         end
 
         desc 'Show what the demo task created'
         task :status => :environment do
+          next unless plugin_tables_present?
+
           project = demo_project
           if project.nil?
             say "no demo project '#{demo_identifier}' - nothing to report"
@@ -266,6 +282,8 @@ namespace :redmine do
 
         desc 'Remove the demo project and everything the demo created'
         task :remove => :environment do
+          next unless plugin_tables_present?
+
           project = demo_project
           if project.nil?
             say "no demo project '#{demo_identifier}' - nothing to remove"

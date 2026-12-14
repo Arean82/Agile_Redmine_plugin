@@ -36,6 +36,8 @@ class AgileProgramTest < Redmine::ControllerTest
     @child.update_columns(:sprint_id => @sprint.id)
     # The controller groups issues by root_id, so refresh the epic after the
     # child exists.
+    @epic.update_columns(:project_id => @project.id, :due_date => Date.today + 30,
+                         :parent_id => nil)
     @epic.reload
   end
 
@@ -52,7 +54,7 @@ class AgileProgramTest < Redmine::ControllerTest
     assert_response :success
     assert_select 'table.scrum-program-board'
     assert_select 'th', :text => /#{Regexp.escape(@sprint.name)}/
-    assert_select 'td', :text => /0\/1/
+    assert_select "tr[data-epic-id='#{@epic.id}'] td.scrum-program-cell", :text => /0\/1/
   end
 
   def test_api_lists_epics_with_their_sprint_progress

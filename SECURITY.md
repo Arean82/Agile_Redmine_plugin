@@ -17,7 +17,7 @@ problem.**
 
 Report privately through either channel:
 
-- GitHub private advisory — <https://github.com/Arean82/scrum/security/advisories/new>
+- GitHub private advisory — <https://github.com/Arean82/Agile_Redmine_plugin/security/advisories/new>
 - Email — [arean@synorastudio.in](mailto:arean@synorastudio.in)
 
 Please include:

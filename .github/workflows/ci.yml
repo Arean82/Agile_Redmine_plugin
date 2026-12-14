@@ -68,7 +68,7 @@ jobs:
       - name: Checkout plugin
         uses: actions/checkout@v6
         with:
-          path: redmine/plugins/scrum
+          path: redmine/plugins/Agile_Redmine_plugin
 
       - name: Install Ruby
         uses: ruby/setup-ruby@v1
@@ -119,7 +119,7 @@ jobs:
         working-directory: redmine
         run: |
           failed=0
-          for file in plugins/scrum/test/unit/*_test.rb plugins/scrum/test/functional/*_test.rb plugins/scrum/test/integration/*_test.rb; do
+          for file in plugins/Agile_Redmine_plugin/test/unit/*_test.rb plugins/Agile_Redmine_plugin/test/functional/*_test.rb plugins/Agile_Redmine_plugin/test/integration/*_test.rb; do
             echo "== $file"
             if ! bundle exec ruby -Itest "$file"; then
               echo "::error file=$file::test file failed"
@@ -146,7 +146,7 @@ jobs:
       - name: Checkout plugin
         uses: actions/checkout@v6
         with:
-          path: redmine/plugins/scrum
+          path: redmine/plugins/Agile_Redmine_plugin
 
       - name: Install Ruby
         uses: ruby/setup-ruby@v1
@@ -157,7 +157,7 @@ jobs:
 
       - name: Syntax-check Ruby/Rake, compile ERB, parse SVG, locales and OpenAPI
         working-directory: redmine
-        run: bundle exec rake redmine:plugins:scrum:lint
+        run: bundle exec rake redmine:plugins:Agile_Redmine_plugin:lint
 
       # Rubocop runs outside the app bundle: the gem is in Redmine's development
       # group, which the CI install skips, and the plugin must not add a runtime
@@ -166,7 +166,7 @@ jobs:
         run: gem install rubocop --no-document --version '~> 1.88'
 
       - name: Rubocop correctness cops (Lint, Security)
-        working-directory: redmine/plugins/scrum
+        working-directory: redmine/plugins/Agile_Redmine_plugin
         run: rubocop -c .rubocop.yml --only Lint,Security app lib test db
 
   javascript-tests:

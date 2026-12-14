@@ -1,10 +1,10 @@
-# Redmine Scrum Plugin
+# Agile Redmine plugin
 
-[![Version](https://img.shields.io/badge/version-1.3.0-green.svg)](https://github.com/Arean82/scrum/releases)
+[![Version](https://img.shields.io/badge/version-1.3.0-green.svg)](https://github.com/Arean82/Agile_Redmine_plugin/releases)
 [![Redmine](https://img.shields.io/badge/redmine->=6.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
 [![Ruby](https://img.shields.io/badge/ruby->=3.3-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
 [![License: GPLv2](https://img.shields.io/badge/License-GPLv2-blue.svg)](license.txt)
-[![CI](https://github.com/Arean82/scrum/actions/workflows/ci.yml/badge.svg)](https://github.com/Arean82/scrum/actions/workflows/ci.yml)
+[![CI](https://github.com/Arean82/Agile_Redmine_plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/Arean82/Agile_Redmine_plugin/actions/workflows/ci.yml)
 
 *Maintained and developed by **Arean Narrayan** (<arean@synorastudio.in>)*
 
@@ -39,7 +39,7 @@
 
 ## Overview
 
-The **Redmine Scrum Plugin** turns a Redmine project into a working Agile
+The **Agile Redmine plugin** turns a Redmine project into a working Agile
 workspace. Product backlog, sprint planning, a live sprint board, spillover,
 retrospectives, roadmaps and executive analytics all run on top of native
 Redmine issues — no parallel data store, no separate user directory, no
@@ -170,7 +170,7 @@ modules, so a project can enable any combination without enabling Sprints.
 
 - Sprint-completion email reports (`notify_on_sprint_completed`).
 - **Monthly report** delivered by the plugin's own rake task
-  (`redmine:plugins:scrum:monthly_report`).
+  (`redmine:plugins:Agile_Redmine_plugin:monthly_report`).
 - JSON **webhook** on sprint events with timeouts, scheme validation and
   private-address blocking.
 
@@ -205,7 +205,7 @@ Developed and tested against **Redmine 7.0.3 / Rails 8.1.4 / Ruby 4.0.9**.
 
    ```bash
    cd $REDMINE_HOME     # your Redmine home directory (or cd /path/to/redmine )
-   git clone https://github.com/Arean82/scrum.git plugins/scrum
+   git clone https://github.com/Arean82/Agile_Redmine_plugin.git plugins/Agile_Redmine_plugin
    ```
 
 2. Run the plugin migrations:
@@ -222,7 +222,8 @@ Developed and tested against **Redmine 7.0.3 / Rails 8.1.4 / Ruby 4.0.9**.
    Modules**: **Scrum**, **WBS**, **Agile Gantt**, **Kanban**. The portfolio
    board is global and is switched on under the plugin's **Agile** setting.
 
-5. Configure the plugin: **Administration → Plugins → Scrum → Configure**.
+5. Configure the plugin: **Administration → Plugins → Agile Redmine plugin →
+   Configure**.
 
 No assets need precompiling — the plugin ships its CSS and JavaScript as
 standard Redmine plugin assets.
@@ -232,7 +233,7 @@ standard Redmine plugin assets.
 ## Upgrading
 
 ```bash
-cd $REDMINE_HOME/plugins/scrum
+cd $REDMINE_HOME/plugins/Agile_Redmine_plugin
 git pull
 cd $REDMINE_HOME     # your Redmine home directory (or cd /path/to/redmine )
 bundle exec rake redmine:plugins:migrate RAILS_ENV=production
@@ -241,10 +242,32 @@ bundle exec rake redmine:plugins:migrate RAILS_ENV=production
 Then restart Redmine. Read [CHANGELOG.md](CHANGELOG.md) first: breaking changes
 and required configuration steps are listed per release.
 
+### Upgrading from the `scrum` plugin id
+
+The plugin id, its directory and its rake namespace are now
+`Agile_Redmine_plugin` (the display name is *Agile Redmine plugin*). Redmine
+keys plugin settings by id, so a plugin previously installed as `scrum` must be
+moved and reconfigured:
+
+```bash
+cd $REDMINE_HOME/plugins
+mv scrum Agile_Redmine_plugin
+rm -rf $REDMINE_HOME/public/plugin_assets/scrum   # stale asset copy
+cd $REDMINE_HOME
+bundle exec rake redmine:plugins:migrate NAME=Agile_Redmine_plugin RAILS_ENV=production
+```
+
+The plugin's tables are unchanged, so no data migration is needed. Two things
+do not carry over: the settings store (re-enter them on the **Agile Redmine
+plugin** configuration page), and every rake invocation
+(`NAME=scrum` → `NAME=Agile_Redmine_plugin`, `redmine:plugins:scrum:*` →
+`redmine:plugins:Agile_Redmine_plugin:*`). Project modules, permissions and
+routes keep their existing names.
+
 To roll the plugin migrations back:
 
 ```bash
-bundle exec rake redmine:plugins:migrate NAME=scrum VERSION=0 RAILS_ENV=production
+bundle exec rake redmine:plugins:migrate NAME=Agile_Redmine_plugin VERSION=0 RAILS_ENV=production
 ```
 
 Rolling back drops the plugin's tables. It does **not** remove the plugin's rows
@@ -267,23 +290,27 @@ written to any other project, user or global setting.
   and relations;
 - a working Redmine scheduler is *not* required — the demo never enqueues a job.
 
+All three demo tasks check this themselves: if the plugin's tables are missing —
+for example after a `VERSION=0` rollback — they print which tables are absent and
+tell you to run the migration task, instead of failing with a database error.
+
 ### Commands
 
 | Task | Purpose | Safe to repeat |
 | --- | --- | --- |
-| `redmine:plugins:scrum:demo:create` | Build the demo project | No — refused while the demo project exists |
-| `redmine:plugins:scrum:demo:status` | Report what the demo currently contains | Yes — read-only |
-| `redmine:plugins:scrum:demo:remove` | Delete exactly the demo project and its saved view | Yes — reports “nothing to remove” when absent |
+| `redmine:plugins:Agile_Redmine_plugin:demo:create` | Build the demo project | No — refused while the demo project exists |
+| `redmine:plugins:Agile_Redmine_plugin:demo:status` | Report what the demo currently contains | Yes — read-only |
+| `redmine:plugins:Agile_Redmine_plugin:demo:remove` | Delete exactly the demo project and its saved view | Yes — reports “nothing to remove” when absent |
 
 ```bash
 # create
-bundle exec rake redmine:plugins:scrum:demo:create RAILS_ENV=production
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:create RAILS_ENV=production
 
 # verify what exists
-bundle exec rake redmine:plugins:scrum:demo:status RAILS_ENV=production
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:status RAILS_ENV=production
 
 # remove
-bundle exec rake redmine:plugins:scrum:demo:remove RAILS_ENV=production
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:remove RAILS_ENV=production
 ```
 
 ### What `demo:create` builds
@@ -304,6 +331,25 @@ bundle exec rake redmine:plugins:scrum:demo:remove RAILS_ENV=production
 Open `/projects/agile-demo` after the task completes: the backlog, board, WBS,
 Gantt, Kanban and portfolio all have content.
 
+### Reinstalling after an uninstall
+
+A rollback with `VERSION=0` drops the plugin's tables **and everything in them, the
+demo project included**. To get back to a working demo:
+
+```bash
+cd $REDMINE_HOME
+# 1. recreate the plugin tables
+bundle exec rake redmine:plugins:migrate RAILS_ENV=production
+# 2. re-enter the plugin settings (setting rows survive, but every value that
+#    pointed at a dropped table is stale) - Administration -> Plugins -> Agile
+#    Redmine plugin -> Configure
+# 3. rebuild the demo
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:create RAILS_ENV=production
+```
+
+Removing the demo project on its own does **not** drop tables; use
+`demo:remove` for that and keep the plugin installed.
+
 ### Customising the demo
 
 | Variable | Default | Effect |
@@ -313,7 +359,7 @@ Gantt, Kanban and portfolio all have content.
 
 ```bash
 DEMO_PROJECT=demo2 DEMO_PROJECT_NAME="Demo two" \
-  bundle exec rake redmine:plugins:scrum:demo:create RAILS_ENV=production
+  bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:create RAILS_ENV=production
 ```
 
 ### Safety guarantees
@@ -486,7 +532,7 @@ An OS scheduler remains available for sites that prefer it, and is the right
 answer on a host with no Sidekiq:
 
 ```bash
-*/5 * * * * cd /path/to/redmine && RAILS_ENV=production bundle exec rake redmine:plugins:scrum:run_schedules
+*/5 * * * * cd /path/to/redmine && RAILS_ENV=production bundle exec rake redmine:plugins:Agile_Redmine_plugin:run_schedules
 ```
 
 ### Monthly report
@@ -494,7 +540,7 @@ answer on a host with no Sidekiq:
 The report is generated by a rake task, so nothing runs unless you schedule it:
 
 ```bash
-bundle exec rake redmine:plugins:scrum:monthly_report RAILS_ENV=production
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:monthly_report RAILS_ENV=production
 ```
 
 It sends one mail per active project with the Scrum module, to the addresses in
@@ -655,67 +701,67 @@ array; unauthenticated requests receive `401`, unauthorized ones `403`.
 Ruby suites, from the Redmine root, using the interpreter the application runs on:
 
 ```bash
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/locale_completeness_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/monthly_report_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/openapi_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/pdf_export_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_license_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_permissions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/cron_expression_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/locale_completeness_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/monthly_report_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/openapi_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/pdf_export_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/report_schedule_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/schedule_runner_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_license_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_permissions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/cron_expression_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/locale_completeness_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/monthly_report_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/openapi_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/pdf_export_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/report_schedule_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/schedule_runner_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scheduler_lease_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_license_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_permissions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/cron_expression_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/locale_completeness_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/monthly_report_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/openapi_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/pdf_export_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/report_delivery_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/report_schedule_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/schedule_runner_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scheduler_lease_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_license_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_permissions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/cron_expression_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/locale_completeness_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/monthly_report_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/openapi_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/pdf_export_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/pdf_row_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/report_delivery_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/report_schedule_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/schedule_runner_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scheduler_lease_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_license_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_permissions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_plugin_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/scrum_regressions_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/sidekiq_ticker_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/sprint_analytics_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/sprint_fixtures_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/unit/webhook_notifier_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/functional/api_contract_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/functional/scrum_pages_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/functional/scrum_reports_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/functional/scrum_schedules_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/functional/sprints_controller_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/integration/scrum_board_flow_test.rb
-BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/integration/scrum_schedules_page_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/locale_completeness_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/monthly_report_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/openapi_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_export_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_license_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_permissions_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/cron_expression_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/locale_completeness_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/monthly_report_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/openapi_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_export_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_schedule_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/schedule_runner_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_license_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_permissions_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/cron_expression_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/locale_completeness_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/monthly_report_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/openapi_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_export_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_schedule_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/schedule_runner_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scheduler_lease_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_license_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_permissions_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/cron_expression_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/locale_completeness_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/monthly_report_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/openapi_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_export_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_delivery_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_schedule_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/schedule_runner_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scheduler_lease_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_license_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_permissions_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/cron_expression_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/locale_completeness_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/monthly_report_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/openapi_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_export_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/pdf_row_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_delivery_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/report_schedule_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/schedule_runner_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scheduler_lease_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_license_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_permissions_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_plugin_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/scrum_regressions_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/sidekiq_ticker_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/sprint_analytics_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/sprint_fixtures_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/unit/webhook_notifier_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/functional/api_contract_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/functional/scrum_pages_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/functional/scrum_reports_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/functional/scrum_schedules_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/functional/sprints_controller_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/integration/scrum_board_flow_test.rb
+BUNDLE_WITH=test bundle exec ruby -Itest plugins/Agile_Redmine_plugin/test/integration/scrum_schedules_page_test.rb
 ```
 
 `BUNDLE_WITH=test` is required when the installation's `.bundle/config` lists
@@ -724,14 +770,14 @@ BUNDLE_WITH=test bundle exec ruby -Itest plugins/scrum/test/integration/scrum_sc
 Client-side tests (Node.js 18+, no dependencies):
 
 ```bash
-cd plugins/scrum && node --test test/javascript/*.test.js
+cd plugins/Agile_Redmine_plugin && node --test test/javascript/*.test.js
 ```
 
 A lint job checks every Ruby file, ERB template and locale file without needing
 additional gems:
 
 ```bash
-bundle exec rake redmine:plugins:scrum:lint
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:lint
 ```
 
 The same job runs Rubocop with the plugin's own `.rubocop.yml`, restricted to the
@@ -808,9 +854,9 @@ checklist. Report vulnerabilities privately — never in a public issue.
   operation, checked against the router by `test/unit/openapi_test.rb`.
 - [scrum.md](scrum.md) — narrative API guide with response examples (the OpenAPI
   document remains the canonical contract).
-- Rake tasks: `redmine:plugins:scrum:lint` (CI syntax and contract checks),
-  `redmine:plugins:scrum:monthly_report`, `redmine:plugins:scrum:run_schedules`,
-  and the three `redmine:plugins:scrum:demo:*` tasks documented in
+- Rake tasks: `redmine:plugins:Agile_Redmine_plugin:lint` (CI syntax and contract checks),
+  `redmine:plugins:Agile_Redmine_plugin:monthly_report`, `redmine:plugins:Agile_Redmine_plugin:run_schedules`,
+  and the three `redmine:plugins:Agile_Redmine_plugin:demo:*` tasks documented in
   [Demo data](#demo-data).
 - Scheduled report deliverability is monitored through the
   `scrum_runner_heartbeats` table, which the admin screen reads to warn when the
@@ -823,8 +869,8 @@ checklist. Report vulnerabilities privately — never in a public issue.
 
 | Channel | Use for |
 | --- | --- |
-| [GitHub Issues](https://github.com/Arean82/scrum/issues) | Bug reports and feature requests |
-| [Security advisory](https://github.com/Arean82/scrum/security/advisories/new) | Vulnerabilities — private |
+| [GitHub Issues](https://github.com/Arean82/Agile_Redmine_plugin/issues) | Bug reports and feature requests |
+| [Security advisory](https://github.com/Arean82/Agile_Redmine_plugin/security/advisories/new) | Vulnerabilities — private |
 | [arean@synorastudio.in](mailto:arean@synorastudio.in) | Direct contact and commercial support |
 
 When filing a bug report, include the plugin version, Redmine version, Ruby
@@ -838,7 +884,7 @@ version, the full error from the log, and the steps that reproduce it.
 
 - Email: [arean@synorastudio.in](mailto:arean@synorastudio.in)
 - GitHub: [@Arean82](https://github.com/Arean82)
-- Repository: [https://github.com/Arean82/scrum](https://github.com/Arean82/scrum)
+- Repository: [https://github.com/Arean82/Agile_Redmine_plugin](https://github.com/Arean82/Agile_Redmine_plugin)
 
 ---
 

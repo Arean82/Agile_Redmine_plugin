@@ -1,6 +1,6 @@
 # Architecture
 
-How the Redmine Scrum plugin is put together: what it adds to Redmine, where the
+How the Agile Redmine plugin is put together: what it adds to Redmine, where the
 code lives, and the invariants it maintains. Written for maintainers; end-user
 behaviour is in [USER_MANUAL.md](USER_MANUAL.md), setup in [README.md](README.md).
 
@@ -216,7 +216,7 @@ Sidekiq server process
   (`Rails.cache` gate); `Scrum::BlockerEscalator` posts the webhook and,
   optionally, emails project members once per issue per day.
 
-`redmine:plugins:scrum:run_schedules` remains available for an OS scheduler and
+`redmine:plugins:Agile_Redmine_plugin:run_schedules` remains available for an OS scheduler and
 routes through the same lease and claim logic.
 
 ---
@@ -275,7 +275,7 @@ See [SECURITY.md](SECURITY.md) for the full policy.
 | `test/functional/` | Controllers, JSON contracts, admin and self-service report screens, poker authorization, the Agile hub, program board, global board, multi-board Kanban, saved views, WBS filters, and the Gantt and Portfolio screens |
 | `test/integration/` | Board round trips, the schedules page, and the Agile menu/hub rendering |
 | `test/javascript/` | Board logic, chart helpers, settings-tab selection, global swimlanes, class-of-service WIP rule and colour-rule matching with `node --test` |
-| `redmine:plugins:scrum:lint` | `ruby -c` on every Ruby file, ERB compile on every template, YAML parse on every locale |
+| `redmine:plugins:Agile_Redmine_plugin:lint` | `ruby -c` on every Ruby file, ERB compile on every template, YAML parse on every locale |
 
 ---
 

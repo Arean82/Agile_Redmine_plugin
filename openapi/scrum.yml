@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Redmine Scrum plugin API
+  title: Agile Redmine plugin API
   version: 1.3.0
   description: |
     REST surface of the Scrum plugin. Every path accepts the `.json` suffix and
@@ -9,7 +9,7 @@ info:
     permissions listed in README.md.
   license:
     name: GPL-2.0-or-later
-    url: https://github.com/Arean82/scrum/blob/main/license.txt
+    url: https://github.com/Arean82/Agile_Redmine_plugin/blob/main/license.txt
 servers:
   - url: /
 security:

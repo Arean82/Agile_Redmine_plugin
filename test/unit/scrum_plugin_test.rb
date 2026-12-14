@@ -4,7 +4,7 @@ require File.expand_path('../../test_helper', __FILE__)
 
 class ScrumPluginTest < ActiveSupport::TestCase
   def test_plugin_registered
-    plugin = Redmine::Plugin.find(:scrum)
+    plugin = Redmine::Plugin.find(:Agile_Redmine_plugin)
     assert_not_nil plugin
     assert_equal 'Arean Narrayan', plugin.author
   end

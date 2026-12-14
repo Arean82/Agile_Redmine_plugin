@@ -8,7 +8,7 @@ class ScrumWipLimitTest < ActiveSupport::TestCase
   end
 
   def test_wip_limit_for_configured_status
-    with_settings :plugin_scrum => { 'wip_limits' => { '2' => '3' } } do
+    with_settings :plugin_Agile_Redmine_plugin => { 'wip_limits' => { '2' => '3' } } do
       assert_equal 3, Scrum::Setting.wip_limit_for(2)
       assert_equal 3, Scrum::Setting.wip_limit_for('2')
       assert_equal Scrum::Setting.wip_limit, Scrum::Setting.wip_limit_for(5)

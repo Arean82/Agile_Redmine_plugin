@@ -1,4 +1,4 @@
-# Redmine Scrum Plugin — User Manual
+# Agile Redmine plugin — User Manual
 
 Version 1.3.0 · Redmine 6.0+ · GPLv2 licence
 

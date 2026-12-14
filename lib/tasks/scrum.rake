@@ -2,7 +2,7 @@
 
 namespace :redmine do
   namespace :plugins do
-    namespace :scrum do
+    namespace :Agile_Redmine_plugin do
       desc 'Send the monthly sprint report to the configured receivers'
       task :monthly_report => :environment do
         required = ['lib/scrum/setting', 'lib/scrum/monthly_report']

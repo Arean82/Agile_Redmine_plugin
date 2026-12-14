@@ -2,7 +2,7 @@
 
 namespace :redmine do
   namespace :plugins do
-    namespace :scrum do
+    namespace :Agile_Redmine_plugin do
       desc 'Syntax-check Ruby and Rake files, compile ERB, and parse SVG, locale and API files'
       task :lint do
         plugin_root = File.expand_path('../..', __dir__)

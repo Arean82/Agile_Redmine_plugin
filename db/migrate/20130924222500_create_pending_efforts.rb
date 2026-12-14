@@ -18,7 +18,7 @@ class CreatePendingEfforts < ActiveRecord::Migration[4.2]
     add_index :pending_efforts, [:issue_id], :name => "pending_efforts_issue"
     add_index :pending_efforts, [:date], :name => "pending_efforts_date"
 
-    if !((custom_field_id = Setting.plugin_scrum[:pending_effort_custom_field]).nil?)
+    if !((custom_field_id = (Setting.plugin_Agile_Redmine_plugin || {})[:pending_effort_custom_field]).nil?)
       Issue.all.each do |issue|
         values = CustomValue.where(:customized_type => "Issue",
                                    :customized_id => issue.id,

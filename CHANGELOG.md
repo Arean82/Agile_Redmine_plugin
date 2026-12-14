@@ -14,7 +14,10 @@ a program board, and Gantt scheduling on a working-day calendar with a critical 
 - **CI reports every failing test file**: the Ruby job previously ran the test files in a `for` loop under `set -e`, so it stopped at the first red file and the rest of the suite was never exercised — one push could only ever reveal one problem. It now runs every file, annotates each failure and fails the job once at the end; the JavaScript job also syntax-checks `assets/javascripts/*.js` with `node --check` before the tests.
 
 ### Added
-- **Demo data tasks**: `redmine:plugins:scrum:demo:create` builds a self-contained demo project (`agile-demo`) with every Agile module enabled, a product backlog, two closed sprints with real journal history and one open sprint, PBIs with child tasks, story points, efforts, a retrospective, `precedes` dependencies, a named Kanban board with WIP limits and policies, and a saved board view; `demo:status` reports what exists and `demo:remove` deletes exactly that project. The identifier is configurable with `DEMO_PROJECT`. README documents all three and the rollback caveat that `plugins:migrate VERSION=0` drops tables without touching plugin settings.
+- **Demo tasks guard against an uninstalled plugin**: after `redmine:plugins:migrate NAME=Agile_Redmine_plugin VERSION=0` the tables are gone, so `demo:create`, `demo:status` and `demo:remove` now report which tables are missing and point at the migration task instead of raising a database error; README documents the uninstall/reinstall/demo sequence.
+- **Plugin identity renamed to `Agile_Redmine_plugin`**: the directory, the registered plugin id, `Setting.plugin_Agile_Redmine_plugin`, `plugin_assets/Agile_Redmine_plugin`, the rake namespace `redmine:plugins:Agile_Redmine_plugin:*`, the CI paths and every repository URL now use `Agile_Redmine_plugin` / `Arean82/Agile_Redmine_plugin`, and the display name stays *Agile Redmine plugin*. Redmine keys plugin settings by id, so an existing install has to re-enter its settings after the rename, and `bundle exec rake redmine:plugins:migrate NAME=Agile_Redmine_plugin` is the identifier from now on. The project module name `scrum`, the `Scrum::` Ruby namespace and the permission names are unchanged.
+- **Test repairs after the CI run**: the Gantt rescheduler test now asserts the plan stays consistent instead of assuming the rescheduler itself moved the successor (Redmine's `after_save :reschedule_following_issues` already cascades); the flow-metrics test assigns `sprint_id` directly because it is a guarded safe attribute; the program test pins `project_id`/`due_date` and targets its own row via a new `data-epic-id` attribute.
+- **Demo data tasks**: `redmine:plugins:Agile_Redmine_plugin:demo:create` builds a self-contained demo project (`agile-demo`) with every Agile module enabled, a product backlog, two closed sprints with real journal history and one open sprint, PBIs with child tasks, story points, efforts, a retrospective, `precedes` dependencies, a named Kanban board with WIP limits and policies, and a saved board view; `demo:status` reports what exists and `demo:remove` deletes exactly that project. The identifier is configurable with `DEMO_PROJECT`. README documents all three and the rollback caveat that `plugins:migrate VERSION=0` drops tables without touching plugin settings.
 - **Settings help made accurate**: the help dialog is titled *Agile plugin settings help* and now describes the four tabs as they are laid out - trackers, custom fields, WIP limits, column policies and Gantt holidays are on *General & Spillover*, while statuses, post-its, speed thresholds and project totals are on *Sprint Board & Trackers*. Two false statements were removed: that a WIP limit of zero disables a status warning (it falls back to the plugin-wide limit), and that the story-points field lives on the charts tab. README and USER_MANUAL regroup the same settings to match.
 - **Portfolio ordering**: a dropped card also records its position, stored in `scrum_portfolio_orders` (plugin table, no change to Redmine's `projects`), and the board sorts by it with alphabetical fallback (`ScrumPortfolioOrder.record!`, `.sort_projects`). The update endpoint accepts an optional `position`.
 - **Documentation and contract tests**: `openapi/scrum.yml` grew from 58 to 67 operations (multi-board, program board, saved views, Gantt preview/undo), the README counts and testing section match the code again, the settings help title and body corrected in all seven locales, and a new test fails when an action registered with `accept_api_auth` is missing from the document.
@@ -82,7 +85,7 @@ GPLv2 licence, and the WBS, Gantt, Kanban and Portfolio modules.
 - `test/functional/api_agile_endpoints_test.rb` exercises the Kanban, WBS, Gantt, Agile-hub and Poker endpoints with a real API token.
 - `test/unit/openapi_test.rb` asserts every documented operation accepts an API key (route + `accept_api_auth`).
 - `test/javascript/charts.test.js` covers the plugin-owned chart code (line, gaps, pie, bar, empty data).
-- `redmine:plugins:scrum:lint` now syntax-checks `.rake` files and parses `openapi/scrum.yml` as well as the locales.
+- `redmine:plugins:Agile_Redmine_plugin:lint` now syntax-checks `.rake` files and parses `openapi/scrum.yml` as well as the locales.
 ## [1.0.0] - 2026-12-10
 
 ### Changed
@@ -112,7 +115,7 @@ GPLv2 licence, and the WBS, Gantt, Kanban and Portfolio modules.
   their PBI, instead of a flat issue list.
 - `openapi/scrum.yml` describes the then-current 19 API operations; a test pins it against the
   router so it cannot drift.
-- `redmine:plugins:scrum:lint` syntax-checks every Ruby file, compiles every ERB
+- `redmine:plugins:Agile_Redmine_plugin:lint` syntax-checks every Ruby file, compiles every ERB
   template and parses every locale file; a CI job runs it on each push.
 - Rubocop runs in CI with a plugin-local `.rubocop.yml` over the `Lint` and
   `Security` departments. Fixing the 37 offences it found changed real behaviour in
@@ -122,7 +125,7 @@ GPLv2 licence, and the WBS, Gantt, Kanban and Portfolio modules.
   `Integer(x, exception: false)`.
 - Administrators can create any number of report schedules in the browser:
   scope, audience, cron, timezone and optional PDF, with **Send now**.
-  `redmine:plugins:scrum:run_schedules` is the single entry point for the OS
+  `redmine:plugins:Agile_Redmine_plugin:run_schedules` is the single entry point for the OS
   scheduler; deliveries run as ActiveJob jobs and are capped per run.
 - A runner heartbeat table backs a visible warning on the admin screen when the
   scheduler has not ticked recently, and the page states whether the scheduler
@@ -162,7 +165,7 @@ GPLv2 licence, and the WBS, Gantt, Kanban and Portfolio modules.
 - The webhook connects to the address it validated, closing the DNS-rebinding
   window.
 - `sprints#epics` preloads child tasks instead of querying per PBI.
-- `redmine:plugins:scrum:monthly_report` rake task: the monthly report mailer
+- `redmine:plugins:Agile_Redmine_plugin:monthly_report` rake task: the monthly report mailer
   existed but nothing invoked it. The task sends one mail per active project with
   the Scrum module to the configured receivers.
 - Board, statistics, roadmap and settings strings are translatable. Titles,

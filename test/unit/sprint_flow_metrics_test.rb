@@ -24,11 +24,16 @@ class SprintFlowMetricsTest < ActiveSupport::TestCase
                              :sprint_end_date => Date.new(2026, 1, 16))
   end
 
+  # sprint_id is a guarded safe attribute (it requires edit_issues on the
+  # project), and a unit test has no signed-in user, so the sprint is assigned
+  # directly rather than through mass assignment.
   def closed_pbi(subject, created_on, closed_on)
     issue = Issue.create!(:project => @project, :author_id => 1, :tracker_id => 1,
-                          :subject => subject, :sprint_id => @sprint.id)
-    issue.update_columns(:created_on => created_on, :closed_on => closed_on,
+                          :subject => subject)
+    issue.update_columns(:sprint_id => @sprint.id,
+                         :created_on => created_on, :closed_on => closed_on,
                          :status_id => IssueStatus.where(:is_closed => true).first.id)
+    @sprint.reload
     issue
   end
 
