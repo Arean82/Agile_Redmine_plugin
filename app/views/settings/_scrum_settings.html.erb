@@ -64,6 +64,11 @@
     <em><%= l(:text_webhook_secret_help) %></em>
   </p>
   <p>
+    <label><%= l(:label_setting_ci_token) %>:</label>
+    <%= text_field_tag('settings[ci_token]', Scrum::Setting.ci_token, :size => 60, :autocomplete => 'off') %>
+    <em><%= l(:text_ci_token_help) %></em>
+  </p>
+  <p>
     <label><%= l(:label_setting_dod_enforce) %>:</label>
     <%= hidden_field_tag('settings[dod_enforce]', 0) %>
     <%= check_box_tag('settings[dod_enforce]', 1, Scrum::Setting.dod_enforce) %>
@@ -183,6 +188,16 @@
     <label><%= l(:label_task_plural) %>:</label>
     <%- options = options_for_select(trackers, Scrum::Setting.task_tracker_ids) -%>
     <%= select_tag 'settings[task_tracker_ids]', options, :multiple => true %>
+  </p>
+  <p>
+    <label><%= l(:label_spike_tracker_plural) %>:</label>
+    <%- options = options_for_select(trackers, Scrum::Setting.spike_tracker_ids) -%>
+    <%= select_tag 'settings[spike_tracker_ids]', options, :multiple => true %>
+  </p>
+  <p>
+    <label><%= l(:label_refactor_tracker_plural) %>:</label>
+    <%- options = options_for_select(trackers, Scrum::Setting.refactor_tracker_ids) -%>
+    <%= select_tag 'settings[refactor_tracker_ids]', options, :multiple => true %>
   </p>
   <%- Tracker.all.each do |tracker| -%>
     <%- included = (Scrum::Setting.pbi_tracker_ids.include?(tracker.id) or

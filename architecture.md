@@ -8,17 +8,20 @@ behaviour is in [USER_MANUAL.md](USER_MANUAL.md), setup in [README.md](README.md
 
 ## 1. Shape of the plugin
 
-The plugin adds Scrum to Redmine **without forking it**. It contains no copied
-Redmine classes: everything is added through Redmine's own extension points.
+The plugin adds methodology-neutral agile delivery to Redmine **without forking
+it**: a project runs Scrum, Kanban, Scrumban, Lean or XP (`AgileMethodologyProfile`)
+and the plugin offers the artefacts that methodology enables, while a project
+without a profile keeps every artefact. It contains no copied Redmine classes:
+everything is added through Redmine's own extension points.
 
 | Layer | Where | Responsibility |
 | --- | --- | --- |
 | Registration | `init.rb` | Plugin metadata, four project modules (`scrum`, `wbs`, `agile_gantt`, `kanban`), permissions, the configurable single Agile menu, settings defaults, `require`s |
 | Patch layer | `lib/scrum/*_patch.rb`, `lib/scrum/patches.rb` | Adds columns, associations, validations and helpers to core classes |
-| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective`, `ScrumReportSchedule` / `ScrumReportDelivery` / `ScrumReportOptout`, `ScrumRunnerHeartbeat`, `ScrumSchedulerLease`, `ScrumWebhookDelivery`, `ScrumPokerVote`, `ScrumBlockerAlert`, `AgileGanttBaseline`, `ScrumBoard` / `ScrumBoardColumn`, `ScrumBoardQuery`, `ScrumGanttReschedule`, `ScrumPortfolioOrder` and `AgileDemoSettingSnapshot` |
+| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective`, `ScrumReportSchedule` / `ScrumReportDelivery` / `ScrumReportOptout`, `ScrumRunnerHeartbeat`, `ScrumSchedulerLease`, `ScrumWebhookDelivery`, `ScrumPokerVote`, `ScrumBlockerAlert`, `AgileGanttBaseline`, `ScrumBoard` / `ScrumBoardColumn`, `ScrumBoardQuery`, `ScrumGanttReschedule`, `ScrumPortfolioOrder`, `AgileDemoSettingSnapshot`, `AgileMethodologyProfile`, `AgilePairSession`, `AgileCiStatus`, `AgileDodItem` and `AgileDodCheck` |
 | Behaviour mixins | `lib/scrum/sprint_*.rb`, `lib/scrum/sprint_board_actions.rb` | Board, burndown, statistics, effort planning and board actions, mixed into controllers |
-| Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb` | Scheduling, dependency layout and parsing with no Rails state, so they are unit-testable in isolation |
-| Controllers | `app/controllers/` | Thirteen controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban, Portfolio, the single Agile hub, the program board and the per-user saved board views |
+| Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb`, `board_flow_metrics.rb` | Scheduling, dependency layout, flow metrics and parsing with no Rails state, so they are unit-testable in isolation |
+| Controllers | `app/controllers/` | Eighteen controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban (with the board flow page), Portfolio, the single Agile hub, the program board, the per-user saved board views, the methodology profile, the Definition of Done lines, the Definition of Done ticks, pairing sessions and the inbound build status |
 | Views | `app/views/` | Board, backlog, roadmap, epics, stats, retrospectives, reports, settings, help |
 | Help text | `app/views/help/`, `config/locales/` | Markup only in the partials; every sentence is a `help_*` locale key, so a dialog is translated by editing the locale files and a test fails if prose is hardcoded again |
 | Assets | `assets/` | One plugin stylesheet, the board script, and plugin-owned SVG charts (`charts.js`); no build step and no third-party libraries |
@@ -89,6 +92,11 @@ because they live on core tables.
 | `scrum_gantt_reschedules` | Dates a reschedule changed, for undo | `project_id`, `user_id`, `snapshot_json` |
 | `scrum_portfolio_orders` | Manual portfolio card order | `project_id` (unique), `position` |
 | `agile_demo_setting_snapshots` | Settings `demo:configure` overwrote, so `demo:unconfigure` can restore them | `previous_values`, `applied_values`, `created_custom_field_ids` (JSON text) |
+| `agile_methodology_profiles` | Which methodology a project runs, and therefore which artefacts it shows | `project_id` (unique), `methodology` |
+| `agile_pair_sessions` | XP pairing: driver, navigator, start and end | `issue_id`, `started_at`, `ended_at` |
+| `agile_ci_statuses` | Newest build states reported for an issue (50 kept) | `issue_id`, `state`, `ref`, `reported_at` |
+| `agile_dod_items` | Definition of Done lines of a project | `project_id`, `position`, `label`, `required` |
+| `agile_dod_checks` | One tick per issue and line | `issue_id`, `agile_dod_item_id` (unique together), `checked_by_id` |
 
 Columns added to Redmine tables:
 
@@ -239,14 +247,14 @@ Excel, Sheets and LibreOffice rather than a formula.
 
 ## 7. Internationalisation
 
-- Seven locales in `config/locales/`, at exact key parity (462 keys each).
+- Seven locales in `config/locales/`, at exact key parity (691 keys each).
   `test/unit/locale_completeness_test.rb` fails if any locale drifts.
 - No user-facing string is hardcoded in views or scripts; text reaches the browser
   through `data-*` attributes and `l()` / `I18n.t`.
-- Help pages are a separate body of prose: `_page.html.erb` plus
-  `_page.es.html.erb`. Rails' view resolution prefers the locale-specific
-  partial, so other locales show the English help text. This is documented
-  rather than hidden.
+- Help dialogs are markup only (`app/views/help/**`), every sentence a `help_*`
+  locale key. The 123 help keys (all of them referenced by a view) are translated in all seven languages; there are
+  no locale-specific help partials, and `scrum_docs_consistency_test.rb` fails if
+  prose is hardcoded into a partial again.
 
 ---
 
@@ -264,6 +272,9 @@ Excel, Sheets and LibreOffice rather than a formula.
 | Saved board views | Login required; every record scoped to `User.current`, so another user's view is a 404 on read, update and delete |
 | Board and column editing | Mapped onto the existing `view_kanban` / `edit_kanban` permissions; a board is only looked up through `project.scrum_boards`, so a cross-project id is a 404 |
 | Program board and Portfolio | Login only, and both filter every row through `Project.visible` and the user's project permissions |
+| CI status inbound | `POST /agile/ci_status.json` skips the login check and the CSRF token and authenticates with the `ci_token` setting, compared byte by byte; an empty token rejects every call |
+| Pairing sessions | Listing, starting and stopping need `log_pair_session`; the issue is loaded through `Issue.visible`, so another project's issue is a 404 |
+| Methodology profile | Reading follows the project module; writing needs `manage_agile_methodology`. A profile only hides artefacts — it never hides data and never changes permissions, and a project without a profile keeps every artefact |
 | Gantt reschedule | Requires `edit_agile_gantt`; every write goes through the issue's own save, so workflow and attribute guards still apply, and a refused save answers 422 instead of silently moving nothing |
 
 See [SECURITY.md](SECURITY.md) for the full policy.

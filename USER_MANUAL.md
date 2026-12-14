@@ -3,10 +3,13 @@
 Version 1.3.0 · Redmine 6.0+ · GPLv2 licence
 
 This manual is for the people who use the plugin day to day: product owners
-running the backlog, scrum masters running the board, and team members moving
-cards. Administrator configuration is covered in
-[README.md](README.md#configuration); this document starts from a project that is
-already set up.
+running the backlog, scrum masters running the board, Kanban teams working a
+flow, XP teams pairing, and team members moving cards. The plugin is
+methodology-neutral — a project runs Scrum, Kanban, Scrumban, Lean or XP, and
+shows the screens that methodology needs (see
+[22. Methodology profile](#22-methodology-profile)). Administrator configuration
+is covered in [README.md](README.md#configuration); this document starts from a
+project that is already set up.
 
 ---
 
@@ -33,7 +36,10 @@ already set up.
 19. [Capacity and WIP limits](#19-capacity-and-wip-limits)
 20. [Planning Poker](#20-planning-poker)
 21. [Plugin settings](#21-plugin-settings)
-22. [FAQ](#22-faq)
+22. [Methodology profile](#22-methodology-profile)
+23. [XP practices](#23-xp-practices)
+24. [Definition of Done](#24-definition-of-done)
+25. [FAQ](#25-faq)
 
 ---
 
@@ -508,6 +514,26 @@ status, and a board with no columns yet shows every task status so it works
 immediately. Drag a card between columns to change its status; the move goes
 through the same workflow checks as every other board.
 
+### Board flow metrics
+
+Every board has a **Flow metrics** page, linked from the boards list and from the
+board itself, with a date range to apply. It measures the board's issues without
+needing sprints:
+
+- **Throughput** — issues closed per day.
+- **WIP** — issues still open at the end of each day.
+- **Cumulative flow diagram** — how many issues sat in each status at the end of
+  each day, built from the status change history, with a colour legend per status.
+- **Control chart** — cycle time of each issue closed in the range, the mean, and
+  the p50–p85 band.
+- Two tables repeat the daily counts and the cycle-time numbers, and the same
+  figures are available as JSON at
+  `GET /projects/:project_id/kanban_boards/:id/flow.json`.
+
+When the project profile enables build status, a **Build state** select sits above
+the board and narrows the cards to the ones whose newest build result is passed,
+failed, running or canceled.
+
 ### Classes of service and column policies
 
 An administrator can pick a **list** custom field as the *class of service* on the
@@ -587,7 +613,7 @@ that uses the plugin.
 
 | Tab | What it holds |
 | --- | --- |
-| **General & Spillover** | Plugin-wide behaviour, spillover, report and webhook delivery, the PBI and task trackers, the story-points / blocked / simple-PBI / class-of-service custom fields, WIP limits, column policies, Gantt holidays and the new-sprint defaults |
+| **General & Spillover** | Plugin-wide behaviour, spillover, report and webhook delivery, the CI token, the PBI, task, spike and refactor trackers, the story-points / blocked / simple-PBI / class-of-service custom fields, WIP limits, column policies, Gantt holidays and the new-sprint defaults |
 | **Sprint Board & Trackers** | Post-it appearance and the board itself: task and PBI statuses, card fields, speed thresholds and project totals |
 | **Charts & PBI Display** | Sprint burndown options, the columns and values shown on the product backlog, and the product burndown range |
 | **Agile (global)** | The single Agile entry and the global boards, not project scoped |
@@ -618,7 +644,115 @@ fire from the background worker, not from a page view. That screen also shows th
 worker heartbeat, recent deliveries, failed webhook deliveries and the users who
 opted out. A stale heartbeat means nothing is being delivered.
 
-## 22. FAQ
+## 22. Methodology profile
+
+**Project → Settings → Methodology** tells the plugin which methodology the project
+runs: Scrum, Kanban, Scrumban, Lean or XP. The plugin then shows only the artefacts
+that methodology needs — for example a Kanban project has no Sprint or Product
+backlog entry in the project menu, and a Scrum project shows no pairing panel or
+build-state filter. The tab's help dialog lists the same matrix, and the line under
+the matrix names the artefacts active for this project now.
+
+Leave the field empty to keep every artefact, which is the behaviour of earlier
+versions. Changing the methodology never deletes work items, sprints or boards; it
+only changes which screens the project offers, and setting it back restores them.
+
+| Methodology | What it turns on |
+| --- | --- |
+| Scrum | Sprints, product backlog, boards, WIP limits, flow metrics, release plan, retrospectives |
+| Kanban | Boards, WIP limits, flow metrics |
+| Scrumban | Sprints, product backlog, boards, WIP limits, flow metrics, release plan |
+| Lean | Boards, WIP limits, flow metrics |
+| XP | Everything in Scrum, plus pairing sessions and build status |
+
+---
+
+## 23. XP practices
+
+Three XP artefacts sit beside the Scrum and Kanban ones. They appear on cards, on
+the issue and in the statistics when the project's methodology enables them (XP
+enables all three; a project with no profile shows them too).
+
+### Spike and refactor work
+
+An administrator maps **Spike trackers** and **Refactor trackers** under
+**Administration → Plugins → Agile Redmine plugin → Configure**, on the
+*General & Spillover* tab. Issues carrying one of those trackers:
+
+- show a **Spike** or **Refactor** chip on the sprint board card, the product
+  backlog card and the Kanban card;
+- can be filtered by **Work type** in the WBS page and on the product backlog
+  board — the select appears only once a spike or refactor tracker is mapped, and
+  the backlog filter narrows the PBIs already listed, so a spike tracker counts
+  there only if it is also a PBI tracker;
+- are counted in the **Technical work** table at the bottom of the project
+  statistics page (`/projects/:project_id/scrum/stats`): issue count, closed
+  count and story points for spikes and for refactorings, plus the project's
+  pairing session count and pairing minutes. The same numbers are in the statistics
+  JSON as `technical_work`.
+
+### Pairing sessions
+
+A pairing session records who drove, who navigated and how long it lasted. Both a
+driver and a navigator are required.
+
+On the issue page, with the **Log pairing sessions** permission, the *Pairing
+sessions* panel starts a session by picking a driver and a navigator, shows the
+running session with a **Stop pairing** button, and lists the last five finished
+sessions with their minutes. While a session runs the card carries a *Pairing*
+chip.
+
+| Action | Endpoint |
+| --- | --- |
+| List an issue's sessions | `GET /issues/:issue_id/pair_sessions.json` |
+| Start a session | `POST /issues/:issue_id/pair_sessions.json` with `driver_id`, `navigator_id`, `started_at` |
+| Stop a session | `POST /issues/:issue_id/pair_sessions/:id/stop.json` with `ended_at` |
+
+A running session has no duration — `minutes` is `null` until it is stopped, and
+stopping twice keeps the first end time.
+
+### Build status
+
+`POST /agile/ci_status.json` accepts `issue_id`, `state` (`passed`, `failed`,
+`running` or `canceled`), and optionally `ref`, `url`, `reported_at` and a
+payload. The caller authenticates with the **CI token** setting, sent as the
+`token` parameter; an empty token disables the endpoint. The newest 50 states per
+issue are kept, `state` is validated, `url` must start with `http://` or
+`https://` (it becomes a link) and `reported_at` must be a parseable time, so a
+misconfigured pipeline cannot store something the issue page would refuse to
+render.
+
+The newest state is shown on the issue page as a **Build status** panel with its
+time, ref and a *Build details* link, and as a chip on the card. A Kanban board
+filters cards by it: **Build state** above the board, one of all, passed, failed,
+running or canceled.
+
+---
+
+## 24. Definition of Done
+
+**Project → Settings → Definition of Done** lists the lines an issue must satisfy
+before it may be closed: type a label in a row to add a line, clear the label to
+remove the line, and tick **Required** for a line that must block closing. With the
+*Require all child tasks to be closed before closing a PBI* setting on, closing an
+issue whose project has lines requires every line marked **Required** to be ticked;
+optional lines never block. A project with no lines keeps the older rule, so nothing
+changes until you add one.
+
+Every issue of the project shows the lines as a **Definition of Done** checklist
+with a `done / total` counter; tick a line to save it (the page saves as you tick,
+and the **Save** button works without JavaScript). Ticking is an issue edit, so it
+needs the normal *Edit issues* permission. The issue form shows the same lines as
+a read-only reminder, and the tooltip on a required line says that closing is
+refused until it is ticked.
+
+The same list is available to administrators at
+`GET`/`PUT /projects/:project_id/agile_dod_items.json`, and managing it needs the
+**Manage Definition of Done** permission.
+
+---
+
+## 25. FAQ
 
 **The board is empty.**
 No trackers or statuses are mapped, so the board filters on empty lists and

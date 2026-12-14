@@ -1,0 +1,110 @@
+<% html_title(l(:label_board_flow)) %>
+
+<div class="contextual">
+  <%= link_to l(:label_kanban_boards), project_kanban_boards_path(@project), :class => 'icon icon-list' %>
+  <%= link_to h(@board.name), project_kanban_board_path(@project, @board), :class => 'icon icon-kanban' %>
+</div>
+
+<h2><%= l(:label_board_flow) %> &mdash; <%= h(@board.name) %></h2>
+
+<p class="info"><%= l(:text_board_flow_help) %></p>
+
+<%= form_tag(project_board_flow_path(@project, @board), :method => :get) do %>
+  <p>
+    <label for="flow_from"><%= l(:field_start_date) %></label>
+    <%= date_field_tag 'from', @from, :id => 'flow_from' %>
+    <label for="flow_to"><%= l(:field_end_date) %></label>
+    <%= date_field_tag 'to', @to, :id => 'flow_to' %>
+    <%= submit_tag l(:button_apply) %>
+  </p>
+<%- end -%>
+
+<h3><%= l(:label_throughput_heading) %></h3>
+<div class="box scrum-chart-box" id="flow-throughput">
+  <%- if @series.none? { |entry| entry[:closed].to_i.positive? } -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <%= scrum_line_chart([{:name => l(:label_throughput), :color => '#0ea5e9',
+                           :values => @series.map { |entry| [entry[:date].strftime('%d/%m'), entry[:closed]] }}]) %>
+  <%- end -%>
+</div>
+
+<h3><%= l(:label_wip) %></h3>
+<div class="box scrum-chart-box" id="flow-wip">
+  <%= scrum_line_chart([{:name => l(:label_wip), :color => '#3880aa',
+                         :values => @series.map { |entry| [entry[:date].strftime('%d/%m'), entry[:open]] }}]) %>
+</div>
+
+<h3><%= l(:label_cfd_heading) %></h3>
+<div class="box scrum-chart-box" id="flow-cfd">
+  <%- if @cfd.nil? || @cfd[:days].empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <%- cfd_statuses = IssueStatus.where(:id => @cfd[:status_ids]).index_by(&:id) -%>
+    <%= scrum_stacked_day_chart(@cfd, :statuses => cfd_statuses) %>
+    <div class="scrum-chart-legend">
+      <%- @cfd[:status_ids].each_with_index do |status_id, index| -%>
+        <span><i style="background:<%= ScrumHelper::CFD_COLORS[index % ScrumHelper::CFD_COLORS.size] %>"></i><%= cfd_statuses[status_id] ? h(cfd_statuses[status_id].name) : "##{status_id}" %></span>
+      <%- end -%>
+    </div>
+  <%- end -%>
+</div>
+
+<h3><%= l(:label_control_chart_heading) %></h3>
+<div class="box scrum-chart-box" id="flow-control-chart">
+  <%- if @cycle[:items].empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <%= scrum_line_chart(
+          [{:name => l(:label_cycle_time), :color => '#8b5cf6',
+            :values => @cycle[:items].map { |item| [item[:closed_on].strftime('%d/%m'), item[:cycle_days]] }},
+           {:name => l(:label_mean), :color => '#f59e0b',
+            :values => @cycle[:items].map { |item| [item[:closed_on].strftime('%d/%m'), @cycle[:mean]] }}],
+          :bands => [{:from => @cycle[:p50], :to => @cycle[:p85], :color => '#e2e8f0'}]) %>
+    <div class="scrum-chart-legend">
+      <span><i style="background:#8b5cf6"></i><%= l(:label_cycle_time) %></span>
+      <span><i style="background:#f59e0b"></i><%= l(:label_mean) %>: <%= @cycle[:mean] %></span>
+      <span><i style="background:#e2e8f0"></i>p50&ndash;p85: <%= @cycle[:p50] %>&ndash;<%= @cycle[:p85] %></span>
+    </div>
+  <%- end -%>
+</div>
+
+<h3><%= l(:label_daily_counts) %></h3>
+<table class="list" id="flow-series">
+  <thead>
+    <tr>
+      <th><%= l(:label_date) %></th>
+      <th class="num"><%= l(:label_throughput) %></th>
+      <th class="num"><%= l(:label_wip) %></th>
+    </tr>
+  </thead>
+  <tbody>
+    <%- @series.each do |entry| -%>
+      <tr>
+        <td><%= entry[:date] %></td>
+        <td class="num"><%= entry[:closed] %></td>
+        <td class="num"><%= entry[:open] %></td>
+      </tr>
+    <%- end -%>
+  </tbody>
+</table>
+
+<h3><%= l(:label_cycle_time) %></h3>
+<table class="list" id="flow-cycle">
+  <thead>
+    <tr>
+      <th><%= l(:label_cycle_time) %></th>
+      <th class="num"><%= l(:label_mean) %></th>
+      <th class="num">p50</th>
+      <th class="num">p85</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><%= @cycle[:items].size %> <%= l(:label_issue_plural) %></td>
+      <td class="num"><%= @cycle[:mean] %></td>
+      <td class="num"><%= @cycle[:p50] %></td>
+      <td class="num"><%= @cycle[:p85] %></td>
+    </tr>
+  </tbody>
+</table>

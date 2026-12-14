@@ -7,6 +7,8 @@ module Scrum
     def self.included(base)
       base.class_eval do
 
+        has_many :agile_pair_sessions, :dependent => :delete_all
+        has_many :agile_dod_checks, :dependent => :delete_all
         belongs_to :sprint
         has_many :pending_efforts, -> { order('date ASC') }, :dependent => :delete_all
 
@@ -21,6 +23,13 @@ module Scrum
         # An issue may only join a sprint of its own project, or of a parent
         # project that shares the sprint. Guarded by sprint_id_changed? so the
         # check costs nothing on ordinary saves.
+        # A project with Definition of Done lines cannot close an issue until
+        # every required line is ticked. Projects without lines keep the older
+        # rule, which lives in the board action.
+        validate :definition_of_done_complete,
+                 :if => lambda { |issue| Scrum::Setting.dod_enforce and issue.status_id_changed? and
+                                         issue.status and issue.status.is_closed? }
+
         validate :sprint_belongs_to_issue_project,
                  :if => lambda { |issue| issue.sprint_id_changed? and !issue.sprint_id.nil? }
         before_save :update_pending_effort, :if => lambda { |issue|
@@ -39,6 +48,18 @@ module Scrum
           (issue.status_id_changed? or issue.new_record?) and
           issue.is_task? and !issue.parent_id.nil? and !issue.parent.closed?
         }
+
+        def definition_of_done_complete
+          items = AgileDodItem.required_items.where(:project_id => project_id).to_a
+          return if items.empty?
+
+          ticked = AgileDodCheck.checked_item_ids(id)
+          missing = items.reject { |item| ticked.include?(item.id) }
+          return if missing.empty?
+
+          errors.add(:base, I18n.t(:text_dod_incomplete,
+                                   :items => missing.map(&:label).join(', ')))
+        end
 
         def sprint_belongs_to_issue_project
           return if sprint.nil? or project.nil?
@@ -171,6 +192,14 @@ module Scrum
 
         def is_pbi?
           self.tracker.is_pbi?
+        end
+
+        def is_spike?
+          ::Scrum::Setting.spike_tracker_ids.include?(tracker_id)
+        end
+
+        def is_refactor?
+          ::Scrum::Setting.refactor_tracker_ids.include?(tracker_id)
         end
 
         def is_complex_pbi?

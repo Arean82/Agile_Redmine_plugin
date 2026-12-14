@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Arean Narrayan <arean@synorastudio.in>
+
+<div class="contextual scrum-menu">
+  <%= render_scrum_help('methodology') %>
+</div>
+
+<%- current = AgileMethodologyProfile.methodology_for(@project) -%>
+<%- practices = AgileMethodologyProfile.practices_for(@project) -%>
+
+<p><%= l(:text_agile_methodology_help) %></p>
+
+<%= form_tag(project_agile_methodology_path(@project), :method => :put) do %>
+  <div class="box tabular">
+    <p>
+      <label for="agile_methodology_profile_methodology"><%= l(:label_agile_methodology) %></label>
+      <select id="agile_methodology_profile_methodology" name="agile_methodology_profile[methodology]">
+        <option value="" <%= 'selected="selected"' if current.nil? %>>
+          <%= l(:label_agile_methodology_unset) %>
+        </option>
+        <%- AgileMethodologyProfile::METHODOLOGIES.each do |methodology| -%>
+          <option value="<%= methodology %>" <%= 'selected="selected"' if current == methodology %>>
+            <%= l("label_agile_methodology_#{methodology}") %>
+          </option>
+        <%- end -%>
+      </select>
+      <em class="info"><%= l(:text_agile_methodology_unset_hint) %></em>
+    </p>
+  </div>
+
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:label_agile_practice) %></th>
+        <%- AgileMethodologyProfile::METHODOLOGIES.each do |methodology| -%>
+          <th><%= l("label_agile_methodology_#{methodology}") %></th>
+        <%- end -%>
+      </tr>
+    </thead>
+    <tbody>
+      <%- AgileMethodologyProfile::ALL_PRACTICES.each do |practice| -%>
+        <tr>
+          <td><%= l("label_agile_practice_#{practice}") %></td>
+          <%- AgileMethodologyProfile::METHODOLOGIES.each do |methodology| -%>
+            <td align="center">
+              <%= checked_image AgileMethodologyProfile::PRACTICES[methodology].include?(practice) %>
+            </td>
+          <%- end -%>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+
+  <p class="info">
+    <%= l(:label_agile_practice_active) %>:
+    <strong><%= practices.map { |practice| l("label_agile_practice_#{practice}") }.join(', ') %></strong>
+  </p>
+
+  <%= submit_tag l(:button_save) %>
+<%- end -%>

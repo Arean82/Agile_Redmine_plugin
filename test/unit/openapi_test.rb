@@ -20,8 +20,13 @@ class OpenapiTest < ActiveSupport::TestCase
   def resolve(template)
     template.gsub('{project_id}', '1').gsub('{sprint_id}', '1')
             .gsub('{pbi_id}', '1').gsub('{baseline_id}', '1')
+            .gsub('{issue_id}', '1')
             .gsub('{position}', 'top').gsub('{id}', '1')
   end
+
+  # Operations authenticated by their own shared secret rather than by a user's
+  # API key: a pipeline reports build state with the ci_token setting.
+  TOKEN_AUTHENTICATED = ['POST /agile/ci_status'].freeze
 
   def route_for(template, verb)
     Rails.application.routes.recognize_path(resolve(template), :method => verb.upcase.to_sym)
@@ -46,6 +51,8 @@ class OpenapiTest < ActiveSupport::TestCase
   def test_every_documented_operation_accepts_an_api_key
     rejected = []
     operations.each do |verb, template|
+      next if TOKEN_AUTHENTICATED.include?("#{verb.upcase} #{template}")
+
       begin
         route = route_for(template, verb)
         klass = "#{route[:controller].to_s.camelize}Controller".constantize
@@ -72,7 +79,10 @@ class OpenapiTest < ActiveSupport::TestCase
     'agile_overview' => AgileOverviewController,
     'agile_portfolio' => AgilePortfolioController,
     'agile_program' => AgileProgramController,
-    'scrum_board_queries' => ScrumBoardQueriesController
+    'scrum_board_queries' => ScrumBoardQueriesController,
+    'agile_methodology' => AgileMethodologyController,
+    'agile_pair_sessions' => AgilePairSessionsController,
+    'agile_dod_items' => AgileDodItemsController
   }.freeze
 
   def documented_actions

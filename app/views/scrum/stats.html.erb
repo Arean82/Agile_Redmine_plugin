@@ -8,7 +8,7 @@
 </h2>
 
 <% content_for :header_tags do %>
-  <%= javascript_include_tag 'charts.js', :plugin => 'scrum' %>
+  <%= javascript_include_tag 'charts.js', :plugin => 'Agile_Redmine_plugin' %>
 <% end %>
 
 <h3 align="center">
@@ -92,6 +92,39 @@
                            :unit => {:label => 'h', :plural_label => l(:label_time_entry_plural)},
                            :rows => @effort_by_activity,
                            :total => @effort_by_activity_total} %>
+<%- end -%>
+
+<h3 align="center"><%= l(:label_technical_work) %></h3>
+<%- if @technical_work -%>
+  <table class="list" id="technical-work">
+    <thead>
+      <tr>
+        <th><%= l(:label_work_type) %></th>
+        <th class="num"><%= l(:label_issue_plural) %></th>
+        <th class="num"><%= l(:label_closed_issues) %></th>
+        <th class="num"><%= l(:label_story_points) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><%= l(:label_work_type_spike_plural) %></td>
+        <td class="num"><%= @technical_work[:spike][:count] %></td>
+        <td class="num"><%= @technical_work[:spike][:closed] %></td>
+        <td class="num"><%= @technical_work[:spike][:story_points] %></td>
+      </tr>
+      <tr>
+        <td><%= l(:label_work_type_refactor_plural) %></td>
+        <td class="num"><%= @technical_work[:refactor][:count] %></td>
+        <td class="num"><%= @technical_work[:refactor][:closed] %></td>
+        <td class="num"><%= @technical_work[:refactor][:story_points] %></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="info" id="technical-work-pairing">
+    <%= l(:label_pairing_sessions) %>: <%= @technical_work[:pairing][:sessions] %>
+    &middot;
+    <%= l(:label_pairing_minutes) %>: <%= @technical_work[:pairing][:minutes] %>
+  </p>
 <%- end -%>
 
 <% content_for :sidebar do %>

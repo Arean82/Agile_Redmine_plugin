@@ -1,0 +1,116 @@
+<%- project = @issue.project -%>
+<%- items = AgileDodItem.for_project(project) -%>
+<%- unless items.empty? -%>
+  <%- checked_ids = AgileDodCheck.checked_item_ids(@issue.id) -%>
+  <%- done = items.count { |item| checked_ids.include?(item.id) } -%>
+  <%- can_tick = User.current.allowed_to?(:edit_issues, project) -%>
+  <div class="scrum-dod box" id="scrum-dod">
+    <h3>
+      <%= l(:label_dod) %>
+      <span class="scrum-dod-progress"><%= l(:label_dod_progress, :done => done, :total => items.size) %></span>
+    </h3>
+    <span class="scrum-sr-only"
+          data-scrum-text-dod-progress="<%= l(:label_dod_progress, :done => '%{done}', :total => '%{total}') %>"
+          data-scrum-text-dod-saved="<%= l(:text_dod_saved) %>"
+          data-scrum-text-dod-failed="<%= l(:text_dod_save_failed) %>"></span>
+    <%= form_tag(issue_dod_checks_path(@issue), :method => :patch, :id => 'scrum-dod-form',
+                 :data => { :url => issue_dod_checks_path(@issue) }) do %>
+      <ul class="scrum-dod-list">
+        <%- items.each do |item| -%>
+          <li>
+            <%= check_box_tag 'item_ids[]', item.id, checked_ids.include?(item.id),
+                              :id => "dod_check_#{item.id}",
+                              :class => 'scrum-dod-check',
+                              :disabled => !can_tick %>
+            <%= label_tag "dod_check_#{item.id}", item.label %>
+            <%- if item.required -%>
+              <em class="scrum-dod-required" title="<%= l(:label_dod_required_hint) %>"><%= l(:label_dod_required) %></em>
+            <%- end -%>
+          </li>
+        <%- end -%>
+      </ul>
+      <%- if can_tick -%>
+        <p><%= submit_tag l(:button_save), :class => 'scrum-dod-save' %></p>
+      <%- end -%>
+    <% end %>
+  </div>
+<%- end -%>
+
+<%- if AgileMethodologyProfile.practice?(project, :pairing) &&
+      User.current.allowed_to?(:log_pair_session, project) -%>
+  <%- sessions = @issue.agile_pair_sessions.recent.to_a -%>
+  <%- active = sessions.find { |session| session.ended_at.nil? } -%>
+  <%- users = project.members.map(&:user).compact.select(&:active?).uniq.sort_by { |user| user.name.to_s } -%>
+  <div class="box scrum-pairing" id="scrum-pairing">
+    <h3><%= l(:label_pairing_sessions) %></h3>
+    <%- if active -%>
+      <p class="scrum-pairing-active">
+        <%= l(:text_pairing_active,
+              :driver => active.driver&.name.to_s,
+              :navigator => active.navigator&.name.to_s,
+              :since => format_time(active.started_at, true)) %>
+      </p>
+      <%= button_to l(:label_pairing_stop),
+                    issue_pair_session_stop_path(@issue, active),
+                    :method => :post, :class => 'scrum-pairing-stop' %>
+    <%- else -%>
+      <%= form_tag(issue_pair_sessions_path(@issue), :method => :post, :id => 'scrum-pairing-form') do %>
+        <p>
+          <%= label_tag 'pairing_driver_id', l(:label_pairing_driver) %>
+          <%= select_tag 'driver_id',
+                         options_for_select(users.map { |user| [user.name, user.id] }, User.current.id),
+                         :id => 'pairing_driver_id' %>
+        </p>
+        <p>
+          <%= label_tag 'pairing_navigator_id', l(:label_pairing_navigator) %>
+          <%= select_tag 'navigator_id',
+                         options_for_select(users.map { |user| [user.name, user.id] }),
+                         :include_blank => true, :id => 'pairing_navigator_id' %>
+        </p>
+        <%= submit_tag l(:label_pairing_start) %>
+      <%- end -%>
+    <%- end -%>
+    <%- if sessions.any? { |session| !session.ended_at.nil? } -%>
+      <table class="list scrum-pairing-history">
+        <thead>
+          <tr>
+            <th><%= l(:label_pairing_driver) %></th>
+            <th><%= l(:label_pairing_navigator) %></th>
+            <th><%= l(:label_pairing_started) %></th>
+            <th class="num"><%= l(:label_pairing_minutes) %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <%- sessions.reject { |session| session.ended_at.nil? }.first(5).each do |session| -%>
+            <tr>
+              <td><%= h(session.driver&.name.to_s) %></td>
+              <td><%= h(session.navigator&.name.to_s) %></td>
+              <td><%= format_time(session.started_at, true) %></td>
+              <td class="num"><%= session.minutes %></td>
+            </tr>
+          <%- end -%>
+        </tbody>
+      </table>
+    <%- end -%>
+  </div>
+<%- end -%>
+
+<%- if AgileMethodologyProfile.practice?(project, :ci_status) -%>
+  <%- ci_status = AgileCiStatus.latest_for(@issue.id) -%>
+  <%- if ci_status -%>
+    <div class="box scrum-ci" id="scrum-ci">
+      <h3><%= l(:label_ci_status) %></h3>
+      <p>
+        <%= ci_state_badge(ci_status) %>
+        <%= format_time(ci_status.reported_at, true) %>
+        <%- if ci_status.ref.present? -%>
+          <code class="scrum-ci-ref"><%= h(ci_status.ref) %></code>
+        <%- end -%>
+        <%- if ci_status.url.present? && (ci_status.url.start_with?('http://', 'https://')) -%>
+          <%= link_to l(:label_ci_details), ci_status.url,
+                      :target => '_blank', :rel => 'noopener noreferrer', :class => 'scrum-ci-link' %>
+        <%- end -%>
+      </p>
+    </div>
+  <%- end -%>
+<%- end -%>

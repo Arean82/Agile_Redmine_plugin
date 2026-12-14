@@ -586,12 +586,62 @@ paths:
       summary: List the Kanban boards of a project
       responses:
         '200': {description: Boards JSON}
+  /projects/{project_id}/kanban_boards/{id}/flow:
+    get:
+      summary: Flow metrics of a board over a date range (throughput, WIP, cycle time with p50 and p85)
+      responses:
+        '200': {description: Flow metrics JSON}
+        '404': {description: Board not found in this project}
   /projects/{project_id}/kanban_boards/{id}:
     get:
       summary: Get one Kanban board with its columns, WIP limits and policies
       responses:
         '200': {description: Board JSON}
         '404': {description: Board not found in this project}
+  /projects/{project_id}/agile_methodology:
+    get:
+      summary: Methodology profile of a project with the artefacts it enables
+      responses:
+        '200': {description: Methodology, active practices and available methodologies JSON}
+    put:
+      summary: Set or clear the methodology profile of a project
+      responses:
+        '200': {description: The stored methodology and its practices}
+        '422': {description: Unknown methodology}
+  /issues/{issue_id}/pair_sessions:
+    get:
+      summary: Pairing sessions of an issue
+      responses:
+        '200': {description: Sessions JSON}
+    post:
+      summary: Start a pairing session on an issue
+      responses:
+        '201': {description: The started session}
+        '422': {description: Missing start time}
+  /issues/{issue_id}/pair_sessions/{id}/stop:
+    post:
+      summary: Stop a pairing session
+      responses:
+        '200': {description: The stopped session with its minutes}
+        '404': {description: Session not found on this issue}
+  /agile/ci_status:
+    post:
+      summary: Report a build state for an issue, authenticated by the ci_token setting
+      responses:
+        '201': {description: The stored state}
+        '401': {description: Missing or wrong token}
+        '404': {description: Issue not found}
+        '422': {description: Unknown state}
+  /projects/{project_id}/agile_dod_items:
+    get:
+      summary: Definition of Done lines of a project
+      responses:
+        '200': {description: Items JSON}
+    put:
+      summary: Replace the Definition of Done lines of a project
+      responses:
+        '200': {description: Stored items}
+        '422': {description: No labels given}
   /agile/program:
     get:
       summary: Program board of epics against the open sprints

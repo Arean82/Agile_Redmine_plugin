@@ -20,3 +20,21 @@
     <%- end -%>
   </div>
 <%- end -%>
+
+<%- dod_items = @issue.project ? AgileDodItem.for_project(@issue.project) : [] -%>
+<%- if @issue.scrum? && dod_items.any? -%>
+  <div class="box scrum-dod-reminder" id="scrum-dod-reminder">
+    <strong><%= l(:label_dod) %></strong>
+    <p class="info"><%= l(:text_dod_issue_help) %></p>
+    <ul class="scrum-dod-list">
+      <%- dod_items.each do |item| -%>
+        <li>
+          <%= h(item.label) %>
+          <%- if item.required -%>
+            <em class="scrum-dod-required" title="<%= l(:label_dod_required_hint) %>"><%= l(:label_dod_required) %></em>
+          <%- end -%>
+        </li>
+      <%- end -%>
+    </ul>
+  </div>
+<%- end -%>

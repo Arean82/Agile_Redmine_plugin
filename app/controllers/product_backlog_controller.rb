@@ -408,6 +408,8 @@ private
     unless params[:filter_by_project].blank?
       @pbi_filter = {:filter_by_project => params[:filter_by_project]}
     end
+    @work_type = %w[spike refactor].include?(params[:work_type].to_s) ? params[:work_type].to_s : nil
+    @pbi_filter[:work_type] = @work_type if @work_type
   end
 
   def calculate_path(product_backlog, project = nil)

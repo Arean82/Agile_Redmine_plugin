@@ -3,9 +3,24 @@
 <h2><%= h(@project.name) %> &mdash; <%= h(@board.name) %></h2>
 
 <div class="contextual">
+  <%= link_to l(:label_board_flow), project_board_flow_path(@project, @board), :class => 'icon icon-stats' %>
   <%= link_to l(:label_kanban_boards), project_kanban_boards_path(@project), :class => 'icon icon-list' %>
   <%= link_to l(:label_agile_kanban), project_agile_kanban_path(@project), :class => 'icon icon-kanban' %>
 </div>
+
+<%- if AgileMethodologyProfile.practice?(@project, :ci_status) -%>
+  <div class="scrum-filters-toolbar" id="kanban-ci-filter">
+    <%= form_tag(project_kanban_board_path(@project, @board), :method => :get) do %>
+      <label for="ci-state-filter"><%= l(:label_ci_state_filter) %></label>
+      <%= select_tag 'ci_state',
+                     options_for_select([[l(:label_all), '']] +
+                                        AgileCiStatus::STATES.map { |state| [l("label_ci_status_#{state}"), state] },
+                                        @ci_state.to_s),
+                     :id => 'ci-state-filter' %>
+      <%= submit_tag l(:button_apply) %>
+    <%- end -%>
+  </div>
+<%- end -%>
 
 <%- can_edit = User.current.allowed_to?(:edit_kanban, @project) -%>
 <%- move_url = project_agile_kanban_move_path(@project) -%>
@@ -59,6 +74,7 @@
               <%= link_to "##{issue.id}", issue_path(issue), :class => 'ak-id' %>
             </div>
             <div class="ak-card-subject"><%= h(issue.subject) %></div>
+            <%= render_agile_badges(issue) %>
           </div>
         <%- end -%>
       </div>

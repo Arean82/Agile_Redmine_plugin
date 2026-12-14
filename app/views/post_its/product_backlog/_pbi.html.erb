@@ -49,6 +49,7 @@
     </tr>
     <tr>
       <td class="content" colspan="2">
+        <%= render_agile_badges(pbi) %>
         <%= link_to_issue(pbi, :tracker => false, :project => project != pbi.project) %>
       </td>
     </tr>

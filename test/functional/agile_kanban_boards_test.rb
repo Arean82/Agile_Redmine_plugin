@@ -103,4 +103,58 @@ class AgileKanbanBoardsTest < Redmine::ControllerTest
     payload = JSON.parse(response.body)
     assert_equal ['Team A'], (payload['boards'].map { |board| board['name'] })
   end
+
+  def test_flow_page_draws_the_three_charts
+    ScrumBoardColumn.create!(:scrum_board => @board, :status_id => 1, :wip_limit => 2)
+    issue = Issue.create!(:project => @project, :author_id => 1, :tracker_id => 1,
+                          :status_id => 1, :subject => 'Closed in range', :closed_on => Date.today)
+
+    get :flow, :params => { :project_id => @project.identifier, :id => @board.id,
+                            :from => (Date.today - 7).to_s, :to => Date.today.to_s }
+
+    assert_response :success
+    assert_select '#flow-throughput svg'
+    assert_select '#flow-wip svg'
+    assert_select '#flow-cfd'
+    assert_select '#flow-control-chart svg'
+    assert_select '#flow-series'
+    assert_select '#flow-cycle'
+    assert_not_nil issue
+  end
+
+  def test_flow_returns_json_metrics
+    Setting.rest_api_enabled = '1'
+    token = Token.create!(:user => User.find(1), :action => 'api')
+
+    get :flow, :params => { :project_id => @project.identifier, :id => @board.id,
+                            :format => 'json', :key => token.value }
+
+    assert_response :success
+    payload = JSON.parse(response.body)
+    assert_equal @board.id, payload['board_id']
+    assert payload['cycle_time'].key?('p50')
+    assert payload['cycle_time'].key?('p85')
+  end
+
+  def test_board_filters_cards_by_newest_build_state
+    ScrumBoardColumn.create!(:scrum_board => @board, :status_id => 1)
+    failing = Issue.create!(:project => @project, :author_id => 1, :tracker_id => 1,
+                            :status_id => 1, :subject => 'Failing build')
+    passing = Issue.create!(:project => @project, :author_id => 1, :tracker_id => 1,
+                            :status_id => 1, :subject => 'Passing build')
+    AgileCiStatus.record!(failing.id, 'failed')
+    AgileCiStatus.record!(passing.id, 'passed')
+
+    get :show, :params => { :project_id => @project.identifier, :id => @board.id,
+                            :ci_state => 'failed' }
+
+    assert_response :success
+    assert_select ".ak-card[data-issue-id=?]", failing.id.to_s
+    assert_select ".ak-card[data-issue-id=?]", passing.id.to_s, :count => 0
+    assert_select '.ak-card[data-issue-id=?] .scrum-ci-badge.scrum-ci-failed', failing.id.to_s
+    assert_select '#ci-state-filter'
+  ensure
+    AgileCiStatus.where(:issue_id => [failing&.id, passing&.id].compact).delete_all
+    [failing, passing].compact.each(&:destroy)
+  end
 end

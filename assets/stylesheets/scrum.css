@@ -1129,3 +1129,79 @@ div.global-board-column.scrum-drop-blocked {
 .kb-column-form { display: flex; gap: 4px; align-items: center; }
 .kb-column-form input[type="number"] { width: 46px; }
 .agile-kanban-col.scrum-drop-allowed { outline: 2px dashed #22c55e; outline-offset: -3px; }
+
+/* XP artefacts: work type, build state and pairing chips */
+.scrum-xp-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 4px;
+}
+
+.scrum-xp-badge,
+.scrum-ci-badge {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.scrum-xp-spike { background: #ede9fe; color: #5b21b6; }
+.scrum-xp-refactor { background: #dbeafe; color: #1e40af; }
+.scrum-xp-pair { background: #dcfce7; color: #166534; }
+.scrum-ci-passed { background: #dcfce7; color: #166534; }
+.scrum-ci-failed { background: #fee2e2; color: #991b1b; }
+.scrum-ci-running { background: #fef3c7; color: #92400e; }
+.scrum-ci-canceled { background: #e2e8f0; color: #475569; }
+
+.scrum-dod-list,
+.scrum-dod-reminder .scrum-dod-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.scrum-dod-list li {
+  padding: 2px 0;
+}
+
+.scrum-dod-required {
+  margin-left: 6px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #991b1b;
+}
+
+.scrum-dod-progress {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.scrum-pairing-history {
+  margin-top: 8px;
+  width: 100%;
+}
+
+.scrum-ci-ref {
+  margin-left: 6px;
+  font-size: 11px;
+}
+
+.scrum-chart-box {
+  max-width: 900px;
+  margin: 12px auto;
+  padding: 12px;
+}
+
+#flow-series,
+#flow-cycle {
+  max-width: 900px;
+}

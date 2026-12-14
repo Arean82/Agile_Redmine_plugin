@@ -9,9 +9,14 @@ class AgileWbsController < ApplicationController
   def index
     @filter_sprint_id = params[:sprint_id].presence
     @filter_tracker_id = params[:tracker_id].presence
+    @filter_work_type = %w[spike refactor].include?(params[:work_type].to_s) ? params[:work_type].to_s : nil
     scope = @project.issues.visible.where(:parent_id => nil)
     scope = scope.where(:sprint_id => @filter_sprint_id) if @filter_sprint_id
     scope = scope.where(:tracker_id => @filter_tracker_id) if @filter_tracker_id
+    if @filter_work_type
+      tracker_ids = @filter_work_type == 'spike' ? Scrum::Setting.spike_tracker_ids : Scrum::Setting.refactor_tracker_ids
+      scope = scope.where(:tracker_id => tracker_ids)
+    end
     @wbs_roots = scope.includes(:status, :assigned_to, :tracker, :fixed_version)
                       .order(:id)
                       .to_a
@@ -34,7 +39,8 @@ class AgileWbsController < ApplicationController
       format.api {
         render :json => {
           :project_id => @project.id,
-          :filters => { :sprint_id => @filter_sprint_id, :tracker_id => @filter_tracker_id },
+          :filters => { :sprint_id => @filter_sprint_id, :tracker_id => @filter_tracker_id,
+                        :work_type => @filter_work_type },
           :nodes => wbs_json_nodes(@wbs_roots)
         }
       }

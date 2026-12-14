@@ -338,4 +338,18 @@ class GlobalBoardTest < Redmine::ControllerTest
     assert_includes scrum_assigns(:sprints).map(&:id), sprints(:scrum_sprint_open).id
   end
 
+  def test_project_stats_page_lists_technical_work
+    login_as_admin
+    get :stats, :params => { :project_id => @project.identifier }
+
+    assert_response :success
+    assert_select '#technical-work'
+    assert_select '#technical-work-pairing'
+    technical = scrum_assigns(:technical_work)
+    assert_not_nil technical
+    assert technical.key?(:spike)
+    assert technical.key?(:refactor)
+    assert technical.key?(:pairing)
+  end
+
 end

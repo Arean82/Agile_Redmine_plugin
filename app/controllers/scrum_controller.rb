@@ -551,6 +551,7 @@ class ScrumController < ApplicationController
     @sps_by_pbi_category, @sps_by_pbi_category_total = @project.sps_by_category
     @sps_by_pbi_type, @sps_by_pbi_type_total = @project.sps_by_pbi_type
     @effort_by_activity, @effort_by_activity_total = @project.effort_by_activity
+    @technical_work = technical_work_summary
 
     respond_to do |format|
       format.html
@@ -565,7 +566,8 @@ class ScrumController < ApplicationController
           :sps_by_pbi_type => @sps_by_pbi_type.as_json,
           :sps_by_pbi_type_total => @sps_by_pbi_type_total.to_f,
           :effort_by_activity => @effort_by_activity.as_json,
-          :effort_by_activity_total => @effort_by_activity_total.to_f
+          :effort_by_activity_total => @effort_by_activity_total.to_f,
+          :technical_work => @technical_work
         }
       }
     end
@@ -623,6 +625,31 @@ class ScrumController < ApplicationController
   end
 
 private
+
+  # Spikes, refactorings and pairing time for the project, so the stats page can
+  # separate technical work from feature work.
+  def technical_work_summary
+    project_ids = @project.self_and_descendants.select(:id)
+    scope = Issue.visible.where(:project_id => project_ids)
+    summary = {}
+    [[:spike, Scrum::Setting.spike_tracker_ids],
+     [:refactor, Scrum::Setting.refactor_tracker_ids]].each do |kind, tracker_ids|
+      issues = tracker_ids.any? ? scope.where(:tracker_id => tracker_ids).to_a : []
+      summary[kind] = {
+        :count => issues.size,
+        :story_points => issues.sum { |issue| issue.story_points.to_f }.round(2),
+        :closed => issues.count { |issue| issue.closed_on.present? }
+      }
+    end
+    pairs = AgilePairSession.where(:issue_id => scope.select(:id))
+                            .where.not(:ended_at => nil)
+                            .pluck(:started_at, :ended_at)
+    summary[:pairing] = {
+      :sessions => AgilePairSession.where(:issue_id => scope.select(:id)).count,
+      :minutes => (pairs.sum { |started_at, ended_at| (ended_at - started_at).to_f } / 60.0).round(1)
+    }
+    summary
+  end
 
   def permitted_time_entry_user_id
     requested_id = params[:time_entry][:user_id]

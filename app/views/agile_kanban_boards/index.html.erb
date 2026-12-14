@@ -16,6 +16,7 @@
       <tr>
         <th><%= l(:field_name) %></th>
         <th><%= l(:label_columns) %></th>
+        <th><%= l(:label_board_flow) %></th>
         <th></th>
       </tr>
     </thead>
@@ -24,6 +25,7 @@
         <tr>
           <td><%= link_to h(board.name), project_kanban_board_path(@project, board) %></td>
           <td><%= board.columns.count %></td>
+          <td><%= link_to l(:label_board_flow), project_board_flow_path(@project, board), :class => 'icon icon-stats' %></td>
           <td>
             <%- if can_edit -%>
               <%= link_to l(:button_delete), project_kanban_board_path(@project, board),

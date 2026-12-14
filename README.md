@@ -1,5 +1,7 @@
 # Agile Redmine plugin
 
+**Methodology-neutral agile delivery for Redmine: Scrum, Kanban, Scrumban, Lean and XP on one plugin — pick a methodology per project and the screens follow.**
+
 [![Version](https://img.shields.io/badge/version-1.3.0-green.svg)](https://github.com/Arean82/Agile_Redmine_plugin/releases)
 [![Redmine](https://img.shields.io/badge/redmine->=6.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
 [![Ruby](https://img.shields.io/badge/ruby->=3.3-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
@@ -12,13 +14,14 @@
 | --- | --- |
 | **Compatibility** | Redmine 6.0 – 7.x · Ruby 3.3+ · Rails 7.2+ · MySQL, PostgreSQL, SQLite |
 | **Licence** | GNU General Public License v2 or later |
-| **Stability** | 1.3.0 — 67 documented API operations, 60 Ruby test files, 6 JavaScript test files |
+| **Stability** | 1.3.0 — 76 documented API operations, 73 Ruby test files, 6 JavaScript test files |
 
 ---
 
 ## Table of contents
 
 - [Overview](#overview)
+- [Choosing a methodology](#choosing-a-methodology)
 - [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -40,7 +43,13 @@
 ## Overview
 
 The **Agile Redmine plugin** turns a Redmine project into a working Agile
-workspace. Product backlog, sprint planning, a live sprint board, spillover,
+workspace — and it is not tied to one methodology. A project picks **Scrum,
+Kanban, Scrumban, Lean or XP** and the plugin then offers the artefacts that
+methodology actually uses: sprints and the product backlog, Kanban boards with
+WIP limits and flow metrics, retrospectives, XP pairing and build status,
+Definition of Done checklists.
+
+Product backlog, sprint planning, a live sprint board, spillover,
 retrospectives, roadmaps and executive analytics all run on top of native
 Redmine issues — no parallel data store, no separate user directory, no
 duplicated permissions.
@@ -54,7 +63,44 @@ Compatible with **Redmine 6.x and 7.x** on **Ruby 3.3+** and **Rails 7.2+**.
 
 ---
 
+## Choosing a methodology
+
+A project without a profile keeps **every** artefact, which is the behaviour of
+every earlier version. To narrow it, open **Project → Settings → Methodology**
+(permission `manage_agile_methodology`), pick a methodology and save; the tab
+also shows the full matrix of which methodology enables what, and the artefacts
+active for the project at that moment.
+
+| Methodology | What the project then offers |
+| --- | --- |
+| *Not set* (default) | Everything below at once |
+| Scrum | Sprints, product backlog, boards, WIP limits and column policies, flow metrics, release plan, retrospectives |
+| Kanban | Boards, WIP limits and column policies, flow metrics |
+| Scrumban | Sprints, product backlog, boards, WIP limits and column policies, flow metrics, release plan |
+| Lean | Boards, WIP limits and column policies, flow metrics |
+| XP | Everything in Scrum, plus spike/refactor trackers, pairing sessions, build status and the technical-work slice of the statistics |
+
+What the profile gates: the **Sprint**, **Product backlog** and **Kanban** project
+menu entries, the **Sprints** and **Product backlogs** project settings tabs, the
+**XP panels** on an issue (pairing, build status), the **build-state filter** on a
+Kanban board and the **chips** on cards (work type, build state, running pairing).
+WBS and Agile Gantt are **not** governed by the profile — they follow their own
+project modules. The profile never deletes issues, sprints or boards, never toggles
+a Redmine module and never changes permissions; clearing the field restores every
+artefact. The same profile is available over the API at
+`GET`/`PUT /projects/:project_id/agile_methodology.json`.
+
+---
+
 ## Features
+
+### Methodology-neutral delivery
+
+Sprints, boards, WIP limits, flow metrics, WBS and Gantt are independent artefacts:
+a project picks Scrum, Kanban, Scrumban, Lean or XP under **Project → Settings →
+Methodology** and sees only what that methodology needs. XP adds spike/refactor
+trackers, pairing sessions and a build-status signal.
+
 
 ### Sprint board
 
@@ -145,8 +191,9 @@ modules, so a project can enable any combination without enabling Sprints.
 - **WBS** — an Epic → PBI → task tree with rolled-up story points, estimated
   hours, pending effort, spent time and completion. Issues can be created under
   a node and dragged to a new parent (or to the top level).
-  Filter it by Sprint and Tracker, collapse or expand subtrees, and
-  re-parent by dragging; the filters keep every descendant of a matching root.
+  Filter it by Sprint, Tracker and work type (spikes or refactorings, once those
+  trackers are mapped), collapse or expand subtrees, and re-parent by dragging;
+  the filters keep every descendant of a matching root.
 - **Agile Gantt** — dated bars on a working-day calendar (weekends plus configured
   holidays), **critical path** over the issue dependency graph, EVM (`PV`, `EV`,
   `AC`, `CPI`, `SPI`), sprint overlays when Scrum is also enabled, baselines with
@@ -156,7 +203,10 @@ modules, so a project can enable any combination without enabling Sprints.
   search, *My issues*, swimlanes by assignee or priority, and a new-issue
   shortcut. A project can also run **several named boards**
   (`/projects/:project_id/kanban_boards`), each with its own columns, per-column
-  WIP limits and policy text.
+  WIP limits and policy text, a **flow metrics** page (throughput, WIP, a
+  cumulative flow diagram, a control chart with a p50–p85 band and the matching
+  tables) and, when the project profile enables build status, a **build-state
+  filter**.
 - **Portfolio** — a project-status board for programme-level visibility, with
   drag and drop for administrators; the drop position is stored
   (`scrum_portfolio_orders`) so the board keeps the order you arranged. Enabled by
@@ -165,6 +215,46 @@ modules, so a project can enable any combination without enabling Sprints.
   shows each epic's progress per sprint, for planning above a single sprint.
 - **One Agile menu** — a single configurable entry opens an Agile hub that lists
   every global board and every project's Scrum, WBS, Gantt and Kanban links.
+
+### XP practices
+
+Three XP artefacts are drawn where the work is, and all three are also available
+over the API:
+
+- **Spikes and refactorings** — map **Spike trackers** and **Refactor trackers**
+  on the *General & Spillover* settings tab; issues on those trackers then carry
+  a *Spike* / *Refactor* chip on the sprint board, the product backlog and the
+  Kanban board, can be filtered in the WBS and the product backlog by work type,
+  and appear as a **technical work** slice (count, closed count, story points,
+  pairing time) on the project statistics page and its JSON.
+- **Pairing sessions** — the issue page starts and stops a session with the
+  driver and navigator named, lists the finished sessions with their minutes and
+  shows a *Pairing* chip on the card while one is running. Starting needs
+  `log_pair_session`. The same data is at `GET`/`POST
+  /issues/:issue_id/pair_sessions.json` and `POST
+  /issues/:issue_id/pair_sessions/:id/stop.json`.
+- **Build status** — a pipeline posts `issue_id`, `state`, `token` and optionally
+  `ref`, `url`, `reported_at` to `POST /agile/ci_status.json`; the newest 50
+  results are kept. The issue page shows the newest state, its time, ref and a
+  link to the build details (`http://` / `https://` only), the cards show the
+  same state as a chip, and the Kanban board filters by it.
+
+### Definition of Done on the issue
+
+**Project → Settings → Definition of Done** (permission `manage_dod_items`) lists
+the lines an issue must satisfy before it can be closed — one label per row, each
+with a **Required** flag. The list is replaced as a whole the same way the API
+replaces it at `GET`/`PUT /projects/:project_id/agile_dod_items.json`. With the
+`dod_enforce` setting on, closing an issue whose project has items requires every
+**required** line to be ticked; optional lines never block, and a project with no
+items keeps the older rule (all child tasks closed).
+
+The issue page carries the project's Definition of Done lines as a checklist, a
+`done / total` counter and, on the issue form, a read-only reminder of the lines.
+Anyone allowed to edit the issue can tick a line — ticking is an issue edit, so it
+needs `edit_issues` and uses no extra permission. With `dod_enforce` on, closing
+the issue is refused while a **required** line is unticked. Without JavaScript
+the checklist posts on Save.
 
 ### Notifications
 
@@ -178,10 +268,10 @@ modules, so a project can enable any combination without enabling Sprints.
 
 English, Spanish, French, German, Brazilian Portuguese, Japanese and Chinese
 translation files are shipped at exact key parity, enforced by a test: every key
-exists in all seven. Help-page prose is a separate body of text and ships in
-English with a Spanish translation; other locales show the English help text,
-because Redmine's view fallback resolves `_page.html.erb` when no
-`_page.<locale>.html.erb` exists.
+exists in all seven. Help-dialog prose lives in the locale files as `help_*` keys
+and is translated in all seven languages, so each dialog and each settings help
+tab reads in the user's language. A test fails the build if any help partial
+carries hardcoded prose again.
 
 ---
 
@@ -429,8 +519,32 @@ DEMO_PROJECT=demo2 DEMO_PROJECT_NAME="Demo two" \
 Settings live under **Administration → Plugins → Agile Redmine plugin → Configure**, split into
 four tabs: **General & Spillover**, **Sprint Board & Trackers**, **Charts & PBI
 Display** and **Agile (global)**. All four are installation-wide: the values apply
-to every project that uses the plugin. 64 defaults are declared in `init.rb`; every
+to every project that uses the plugin. 67 defaults are declared in `init.rb`; every
 value below is read through `Scrum::Setting`.
+
+### Methodology profile (per project, not in the plugin settings)
+
+**Project → Settings → Methodology** (permission `manage_agile_methodology`) picks the
+methodology the project runs, and the plugin then shows only the artefacts that
+methodology needs. It never hides data and never changes permissions.
+
+| Methodology | Enabled artefacts |
+| --- | --- |
+| *Not set* | Everything — the behaviour of every earlier version, and the default |
+| Scrum | Sprints, product backlog, boards, WIP limits and column policies, flow metrics, release plan, retrospectives |
+| Kanban | Boards, WIP limits and column policies, flow metrics |
+| Scrumban | Sprints, product backlog, boards, WIP limits and column policies, flow metrics, release plan |
+| Lean | Boards, WIP limits and column policies, flow metrics |
+| XP | Everything in Scrum plus pairing sessions and build status |
+
+What the profile gates: the **Sprint**, **Product backlog** and **Kanban** project
+menu entries, the **Sprints** and **Product backlogs** project settings tabs, the XP
+panels on an issue (pairing, build status), the **build-state filter** on a Kanban
+board and the chips on cards (work type, build state, running pairing). WBS and
+Agile Gantt are independent project modules and are not governed by the profile. It
+never hides data, never toggles a Redmine module and never changes permissions. The
+same data is available over the API at
+`GET`/`PUT /projects/:project_id/agile_methodology.json`.
 
 ### General & Spillover
 
@@ -447,7 +561,10 @@ new-sprint defaults.
 | `monthly_report_receivers` | empty | Recipient list for monthly reports |
 | `webhook_url` | empty | JSON endpoint notified on sprint events |
 | `webhook_secret` | empty | Shared secret sent with webhook calls |
-| `dod_enforce` | off | Require all child tasks closed before closing a PBI |
+| `ci_token` | empty | Shared secret a pipeline sends as `token` to `POST /agile/ci_status.json`; empty disables the endpoint |
+| `spike_tracker_ids` | empty | Trackers treated as spikes (XP technical work) |
+| `refactor_tracker_ids` | empty | Trackers treated as refactoring (XP technical work) |
+| `dod_enforce` | off | Require all child tasks closed, and every required Definition of Done line ticked, before closing a PBI |
 | `show_scope_creep` | off | Flag PBIs created after the sprint start |
 | `max_report_deliveries` | `500` | Cap on deliveries kept per run |
 | `scheduler_interval_seconds` | `60` | How often the scheduler ticks |
@@ -647,9 +764,18 @@ document cannot advertise an endpoint a client cannot call.
 | `GET` | `/agile.json` | Agile hub: global boards and projects with Agile modules |
 | `GET` | `/agile/portfolio.json` | Portfolio grouped by project status |
 | `POST` | `/agile/portfolio/update_status.json` | Move a project between portfolio columns (admin, global Agile on); stores the drop `position` when sent |
+| `GET` | `/projects/:project_id/agile_dod_items.json` | Definition of Done lines of the project |
+| `PUT` | `/projects/:project_id/agile_dod_items.json` | Replace the Definition of Done lines (`labels[]`, `required[]`) |
+| `GET` | `/projects/:project_id/agile_methodology.json` | Methodology profile of the project and the artefacts it enables |
+| `PUT` | `/projects/:project_id/agile_methodology.json` | Set or clear the methodology profile (`agile_methodology_profile[methodology]`, blank clears it) |
+| `GET` | `/issues/:issue_id/pair_sessions.json` | Pairing sessions of an issue |
+| `POST` | `/issues/:issue_id/pair_sessions.json` | Start a pairing session (`driver_id`, `navigator_id`, `started_at`) |
+| `POST` | `/issues/:issue_id/pair_sessions/:id/stop.json` | Stop a pairing session (`ended_at`) |
+| `POST` | `/agile/ci_status.json` | Report a build state (`issue_id`, `state`, `token`, `ref`, `url`) |
 | `GET` | `/agile/program.json` | Program board: epics with per-sprint progress |
 | `GET` | `/projects/:project_id/kanban_boards.json` | List the project's Kanban boards |
 | `GET` | `/projects/:project_id/kanban_boards/:id.json` | One board with columns, WIP limits and policies |
+| `GET` | `/projects/:project_id/kanban_boards/:id/flow.json` | Flow metrics of a board over a date range: throughput, WIP, cycle time with p50/p85 |
 | `GET` | `/scrum_board_queries.json` | The current user's saved board views |
 | `POST` | `/scrum_board_queries.json` | Create a saved view (`name`, `filters`, `color_rules`) |
 | `PUT` | `/scrum_board_queries/:id.json` | Replace a saved view's filters or colour rules |

@@ -1,0 +1,32 @@
+<div class="contextual scrum-menu">
+  <%= render_scrum_help('dod') %>
+</div>
+
+<p><%= l(:text_dod_help) %></p>
+
+<%- items = AgileDodItem.for_project(@project) -%>
+
+<%= form_tag(project_agile_dod_items_path(@project), :method => :put) do %>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:label_dod_item) %></th>
+        <th><%= l(:label_dod_required) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- (items + [nil, nil]).each_with_index do |item, index| -%>
+        <tr>
+          <td><%= text_field_tag 'labels[]', item&.label, :size => 60, :id => "dod_label_#{index}" %></td>
+          <td align="center">
+            <%= hidden_field_tag "required_flags[#{index}]", '0' %>
+            <%= check_box_tag "required_flags[#{index}]", '1', item.nil? || item.required,
+                              :id => "dod_required_#{index}" %>
+          </td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+  <p><em class="info"><%= l(:text_dod_settings_hint) %></em></p>
+  <%= submit_tag l(:button_save) %>
+<%- end -%>

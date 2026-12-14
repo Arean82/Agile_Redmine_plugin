@@ -35,13 +35,22 @@ Scrum::SidekiqTicker.install!
 Redmine::Plugin.register :Agile_Redmine_plugin do
   name              'Agile Redmine plugin'
   author            'Arean Narrayan'
-  description       'Agile delivery for Redmine: Scrum sprints and product backlog, Kanban boards with WIP limits and classes of service, WBS, Agile Gantt with critical path, program and portfolio boards, lean flow metrics, retrospectives, planning poker, reports and webhooks'
+  description       'Methodology-neutral agile delivery for Redmine: Scrum, Kanban, Scrumban, Lean or XP per project — sprints and product backlog, Kanban boards with WIP limits and classes of service, board flow metrics, WBS, Agile Gantt with critical path, program and portfolio boards, retrospectives, planning poker, XP pairing and build status, Definition of Done, reports and webhooks'
   version           '1.3.0'
   url               'https://github.com/Arean82/Agile_Redmine_plugin'
   author_url        'https://github.com/Arean82'
   requires_redmine  :version_or_higher => '6.0.0'
 
   project_module    :scrum do
+    permission      :manage_agile_methodology,
+                {:agile_methodology => [:show, :update]},
+                :require => :member
+    permission      :manage_dod_items,
+                {:agile_dod_items => [:show, :update]},
+                :require => :member
+    permission      :log_pair_session,
+                {:agile_pair_sessions => [:index, :create, :stop]},
+                :require => :member
     permission      :manage_sprints,
                     {:sprints => [:new, :create, :edit, :update, :destroy, :edit_effort, :update_effort, :spillover]},
                     :require => :member
@@ -108,7 +117,7 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
   project_module    :kanban do
     permission      :view_kanban,
                     {:agile_kanban => [:index],
-                     :agile_kanban_boards => [:index, :show]}, :read => true
+                     :agile_kanban_boards => [:index, :show, :flow]}, :read => true
     permission      :edit_kanban,
                     {:agile_kanban => [:move],
                      :agile_kanban_boards => [:create, :update, :destroy,
@@ -154,15 +163,18 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
   end
 
   menu              :project_menu, :product_backlog, {:controller => :product_backlog, :action => :index},
-                    :caption => :label_menu_product_backlog, :after => :activity, :param => :project_id
+                    :caption => :label_menu_product_backlog, :after => :activity, :param => :project_id,
+                    :if => Proc.new {|project| ::AgileMethodologyProfile.practice?(project, :backlog)}
   menu              :project_menu, :sprint, {:controller => :sprints, :action => :index},
-                    :caption => :label_menu_sprint, :after => :activity, :param => :project_id
+                    :caption => :label_menu_sprint, :after => :activity, :param => :project_id,
+                    :if => Proc.new {|project| ::AgileMethodologyProfile.practice?(project, :sprints)}
   menu              :project_menu, :agile_wbs, {:controller => :agile_wbs, :action => :index},
                     :caption => :label_wbs, :after => :sprint, :param => :project_id
   menu              :project_menu, :agile_gantt, {:controller => :agile_gantt, :action => :index},
                     :caption => :label_agile_gantt, :after => :agile_wbs, :param => :project_id
   menu              :project_menu, :agile_kanban, {:controller => :agile_kanban, :action => :index},
-                    :caption => :label_agile_kanban, :after => :agile_gantt, :param => :project_id
+                    :caption => :label_agile_kanban, :after => :agile_gantt, :param => :project_id,
+                    :if => Proc.new {|project| ::AgileMethodologyProfile.practice?(project, :boards)}
 
   settings          :default => {:create_journal_on_pbi_position_change => '0',
                                  :class_of_service_custom_field_id => nil,
@@ -171,6 +183,8 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
                                  :doer_color => 'post-it-color-5',
                                  :pbi_status_ids => [],
                                  :pbi_tracker_ids => [],
+                                 :spike_tracker_ids => [],
+                                 :refactor_tracker_ids => [],
                                  :reviewer_color => 'post-it-color-3',
                                  :doer_reviewer_postit_user_field_id => nil,
                                  :story_points_custom_field_id => nil,
@@ -227,6 +241,7 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
                                  :wip_limit => 6,
                                  :max_report_deliveries => '200',
                                  :scheduler_interval_seconds => '60',
-                                 :webhook_secret => ''},
+                                 :webhook_secret => '',
+                                 :ci_token => ''},
                     :partial => 'settings/scrum_settings'
 end

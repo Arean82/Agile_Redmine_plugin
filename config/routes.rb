@@ -61,11 +61,18 @@ resources :projects do
   post "agile_gantt/undo_reschedule", :to => "agile_gantt#undo_reschedule", :as => :agile_gantt_undo_reschedule
   post "agile_gantt/create_baseline", :to => "agile_gantt#create_baseline", :as => :agile_gantt_create_baseline
   delete "agile_gantt/baselines/:baseline_id", :to => "agile_gantt#destroy_baseline", :as => :agile_gantt_destroy_baseline
+  get   "agile_dod_items", :to => "agile_dod_items#show",   :as => :agile_dod_items
+  patch "agile_dod_items", :to => "agile_dod_items#update"
+  put   "agile_dod_items", :to => "agile_dod_items#update"
+  get   "agile_methodology", :to => "agile_methodology#show",   :as => :agile_methodology
+  patch "agile_methodology", :to => "agile_methodology#update"
+  put   "agile_methodology", :to => "agile_methodology#update"
   get "kanban", :to => "agile_kanban#index", :as => :agile_kanban
   post "kanban/move", :to => "agile_kanban#move", :as => :agile_kanban_move
   get    "kanban_boards",                :to => "agile_kanban_boards#index",   :as => :kanban_boards
   post   "kanban_boards",                :to => "agile_kanban_boards#create"
   get    "kanban_boards/:id",            :to => "agile_kanban_boards#show",    :as => :kanban_board
+  get    "kanban_boards/:id/flow",       :to => "agile_kanban_boards#flow",    :as => :board_flow
   patch  "kanban_boards/:id",            :to => "agile_kanban_boards#update"
   put    "kanban_boards/:id",            :to => "agile_kanban_boards#update"
   delete "kanban_boards/:id",            :to => "agile_kanban_boards#destroy"
@@ -74,6 +81,12 @@ resources :projects do
   delete "kanban_boards/:id/columns/:column_id",  :to => "agile_kanban_boards#destroy_column"
 end
 
+get  "issues/:issue_id/pair_sessions", :to => "agile_pair_sessions#index", :as => :issue_pair_sessions
+patch "issues/:issue_id/dod_checks", :to => "agile_dod_checks#update", :as => :issue_dod_checks
+put   "issues/:issue_id/dod_checks", :to => "agile_dod_checks#update"
+post "issues/:issue_id/pair_sessions", :to => "agile_pair_sessions#create"
+post "issues/:issue_id/pair_sessions/:id/stop", :to => "agile_pair_sessions#stop", :as => :issue_pair_session_stop
+post "agile/ci_status", :to => "agile_ci_statuses#create", :as => :agile_ci_status
 get "issues/:id/tasks", :controller => :scrum, :action => :pbi_tasks, :format => :json,
     :as => :scrum_pbi_tasks
 

@@ -73,6 +73,11 @@ class Sprint < ActiveRecord::Base
       conditions[:position] = first_position..last_position
     end
     conditions[:project_id] = options[:filter_by_project] if options[:filter_by_project]
+    if options[:work_type].to_s == 'spike'
+      conditions[:tracker_id] = conditions[:tracker_id] & Scrum::Setting.spike_tracker_ids
+    elsif options[:work_type].to_s == 'refactor'
+      conditions[:tracker_id] = conditions[:tracker_id] & Scrum::Setting.refactor_tracker_ids
+    end
     issues.visible.where(conditions).order(order)
   end
 

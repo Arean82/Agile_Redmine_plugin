@@ -373,18 +373,34 @@ GET /issues/:id/tasks.json
 | `GET` | `/sprints/:id/wbs.json` | WBS tree with rollups |
 | `POST` | `/sprints/:id/wbs_reparent.json` | Re-parent a WBS issue |
 | `POST` | `/sprints/:id/wbs_create_child.json` | Create a WBS child |
+| `DELETE` | `/sprints/:id.json` | Delete an empty sprint |
+| `GET` | `/sprints/:id.json` | Sprint detail with PBIs, story points and task hierarchy |
+| `GET` | `/sprints/:id/burndown_data.json` | Burndown series |
+| `GET` | `/sprints/:id/user_stats.json` | Per-user effort and completion statistics |
+| `POST` | `/sprints/:id/spillover.json` | Run spillover for uncompleted items (`moved_count`, `moved_tasks_count`) |
+| `POST` | `/sprints/quick_note.json` | Append a note to an issue (`issue_id`, `notes`) |
+| `PUT` | `/sprints/:id.json` | Update a sprint (`sprint[name]`, `sprint[status]`, dates) |
 
 ### 8. PBI and task operations
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `PUT` | `/scrum/:pbi_id/update_pbi.json` | Update a PBI |
-| `PUT` | `/scrum/:id/update_task.json` | Update a task |
+| `POST` | `/scrum/:pbi_id/update_pbi.json` | Update a PBI |
+| `POST` | `/scrum/:id/update_task.json` | Update a task |
+| `GET` | `/issues/:id/tasks.json` | Task breakdown for a PBI |
+| `POST` | `/issues/:id/assigned_to.json` | Set the assignee (`value=user_id`) |
+| `POST` | `/issues/:id/pending_effort.json` | Set pending effort in hours (`value=4.5`) |
+| `POST` | `/issues/:id/remaining_story_points.json` | Set remaining story points (`value=2`) |
+| `POST` | `/issues/:id/story_points.json` | Set story points (`value=5`) |
+| `POST` | `/scrum/:sprint_id/create_pbi.json` | Create a PBI directly in a sprint |
+| `POST` | `/scrum/:pbi_id/create_task.json` | Create a task under a PBI |
 | `GET` | `/scrum/:pbi_id/move/:position.json` | Move a PBI |
 | `POST` | `/scrum/:pbi_id/move_to_last_sprint.json` | Move to the last sprint |
 | `POST` | `/scrum/:pbi_id/move_to_product_backlog.json` | Move to the backlog |
 | `POST` | `/issues/:id/pending_efforts.json` | Bulk pending-effort update |
 | `POST` | `/issues/:id/time_entry.json` | Log time |
+| `GET` | `/product_backlog/:id.json` | Backlog with its PBIs, positions, story-point totals and per-PBI status |
+| `POST` | `/product_backlog/:id/sort.json` | Reorder the backlog (`pbi[]=id&pbi[]=id`); returns an array of dependency warnings |
 | `GET` | `/projects/:project_id/scrum/stats.json` | Project statistics |
 
 ### 9. Product backlog extras
@@ -418,11 +434,28 @@ GET /issues/:id/tasks.json
 | `POST` | `/projects/:project_id/agile_gantt/undo_reschedule.json` | Restore the dates recorded by the last reschedule of this project by this user |
 | `GET` | `/projects/:project_id/kanban_boards.json` | List the project's Kanban boards |
 | `GET` | `/projects/:project_id/kanban_boards/:id.json` | One board with its columns, WIP limits and policies |
+| `GET` | `/projects/:project_id/kanban_boards/:id/flow.json` | Flow metrics of a board over a date range: throughput, WIP, cycle time with p50/p85 |
+| `GET` | `/projects/:project_id/agile_dod_items.json` | Definition of Done lines of the project |
+| `PUT` | `/projects/:project_id/agile_dod_items.json` | Replace the Definition of Done lines (`labels[]`, `required[]`) |
+| `GET` | `/projects/:project_id/agile_methodology.json` | Methodology profile and the artefacts it enables |
+| `PUT` | `/projects/:project_id/agile_methodology.json` | Set or clear the methodology profile |
+| `GET` | `/issues/:issue_id/pair_sessions.json` | Pairing sessions of an issue |
+| `POST` | `/issues/:issue_id/pair_sessions.json` | Start a pairing session (`driver_id`, `navigator_id`, `started_at`) |
+| `POST` | `/issues/:issue_id/pair_sessions/:id/stop.json` | Stop a pairing session (`ended_at`) |
+| `POST` | `/agile/ci_status.json` | Report a build state (`issue_id`, `state`, `token`, `ref`, `url`) |
 | `GET` | `/agile/program.json` | Program board: epics with per-sprint progress |
 | `GET` | `/scrum_board_queries.json` | The current user's saved board views |
 | `POST` | `/scrum_board_queries.json` | Create a saved view (`name`, `filters`, `color_rules`) |
 | `PUT` | `/scrum_board_queries/:id.json` | Replace a saved view's filters or colour rules |
 | `DELETE` | `/scrum_board_queries/:id.json` | Delete a saved view |
+| `GET` | `/agile.json` | Agile hub: global boards and projects with Agile modules |
+| `GET` | `/agile/portfolio.json` | Portfolio grouped by project status |
+| `GET` | `/projects/:project_id/agile_gantt.json` | Gantt issues, sprints, EVM and baselines |
+| `GET` | `/projects/:project_id/kanban.json` | Kanban columns and their issues |
+| `GET` | `/projects/:project_id/sprints.json` | List sprints and product backlogs (`limit` clamped to 1–100, default 25; `offset` clamped to ≥ 0; returns `total_count`) |
+| `GET` | `/projects/:project_id/wbs.json` | Project work-breakdown tree |
+| `POST` | `/projects/:project_id/sprints.json` | Create a sprint (`sprint[name]`, `sprint[sprint_start_date]`, `sprint[sprint_end_date]`) |
+| `POST` | `/projects/:project_id/sprints/change_issue_status.json` | Move an issue to a new status (`task=task_123&status=2` or `issue_id=123&status=2`) |
 
 Saved views are personal: every request is scoped to the signed-in user, and an id
 belonging to someone else answers `404`, not `403`, so the existence of another

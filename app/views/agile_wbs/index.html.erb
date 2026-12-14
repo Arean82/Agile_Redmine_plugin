@@ -22,6 +22,15 @@
                                       @filter_trackers.map { |tr| [tr.name, tr.id] },
                                       @filter_tracker_id.to_s),
                    :id => 'wbs-tracker-filter' %>
+    <%- if Scrum::Setting.spike_tracker_ids.any? || Scrum::Setting.refactor_tracker_ids.any? -%>
+      <label for="wbs-work-type-filter"><%= l(:label_work_type) %></label>
+      <%= select_tag 'work_type',
+                     options_for_select([[l(:label_all), '']] +
+                                        [[l(:label_work_type_spike), 'spike'],
+                                         [l(:label_work_type_refactor), 'refactor']],
+                                        @filter_work_type.to_s),
+                     :id => 'wbs-work-type-filter' %>
+    <%- end -%>
     <%= submit_tag l(:button_apply) %>
     <% unless @wbs_roots.empty? %>
       <a href="#" id="wbs-expand-all" class="icon icon-zoom-in"><%= l(:label_wbs_expand_all) %></a>

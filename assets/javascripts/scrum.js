@@ -150,6 +150,18 @@ function scrumVisibleFieldsetIndexes(fieldsets, group) {
 }
 
 
+// The Definition of Done tick boxes that are currently ticked, as issue item ids.
+function scrumDodCheckedIds(checkboxes) {
+  var ids = [];
+  Array.prototype.forEach.call(checkboxes || [], function (box) {
+    if (box.checked) {
+      var id = parseInt(box.value, 10);
+      if (!isNaN(id)) { ids.push(id); }
+    }
+  });
+  return ids;
+}
+
 (function () {
   'use strict';
 
@@ -1019,6 +1031,44 @@ function scrumVisibleFieldsetIndexes(fieldsets, group) {
   window.bindGlobalBoardDrag = bindGlobalBoardDrag;
   }
 
+  // Ticking a Definition of Done line saves the whole checklist for the issue.
+  // Without JavaScript the same form posts on Save.
+  function bindDodChecklist() {
+    var form = document.getElementById('scrum-dod-form');
+    if (!form) { return; }
+    var url = form.getAttribute('data-url');
+    if (!url) { return; }
+    var save = form.querySelector('.scrum-dod-save');
+    if (save) { save.style.display = 'none'; }
+    Array.prototype.forEach.call(form.querySelectorAll('.scrum-dod-check'), function (box) {
+      box.addEventListener('change', function () {
+        var payload = { item_ids: scrumDodCheckedIds(form.querySelectorAll('.scrum-dod-check')) };
+        fetch(url, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-Token': csrfToken()
+          },
+          body: JSON.stringify(payload)
+        }).then(function (response) {
+          return response.json().then(function (data) {
+            if (!response.ok) { throw new Error('request failed'); }
+            var progress = document.querySelector('.scrum-dod-progress');
+            if (progress && data.total !== undefined) {
+              progress.textContent = scrumText('dod-progress', '%{done} / %{total}')
+                .replace('%{done}', data.done).replace('%{total}', data.total);
+            }
+            announce(scrumText('dod-saved', 'Definition of Done updated'));
+          });
+        }).catch(function () {
+          box.checked = !box.checked;
+          announce(scrumText('dod-failed', 'Could not save the Definition of Done'));
+        });
+      });
+    });
+  }
+
   if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', function () {
       bindBoardHeader();
@@ -1027,6 +1077,7 @@ function scrumVisibleFieldsetIndexes(fieldsets, group) {
       bindGlobalBoard();
       bindGlobalBoardDrag();
       bindSettingsTabs();
+      bindDodChecklist();
       annotateWipLimits();
       buildQuickControls();
       renderCalendarSprints();
@@ -1049,6 +1100,7 @@ if (typeof module !== 'undefined' && module.exports) {
     scrumGlobalLaneKey: scrumGlobalLaneKey,
     scrumGlobalLaneGroups: scrumGlobalLaneGroups,
     scrumCountsTowardsWip: scrumCountsTowardsWip,
-    scrumColorFor: scrumColorFor
+    scrumColorFor: scrumColorFor,
+    scrumDodCheckedIds: scrumDodCheckedIds
   };
 }

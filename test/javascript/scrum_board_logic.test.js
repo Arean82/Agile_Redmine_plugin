@@ -11,7 +11,8 @@ const {
   scrumIsDropAllowed,
   scrumClassifyDropTargets,
   scrumWipBadgeText,
-  scrumWipExceeded
+  scrumWipExceeded,
+  scrumDodCheckedIds
 } = require('../../assets/javascripts/scrum.js');
 
 function card(allowedIds) {
@@ -105,4 +106,19 @@ test('keyboard move stops at the ends and without permissions', () => {
 test('an unrestricted card starts from the first allowed status', () => {
   assert.equal(scrumAdjacentStatusId([3, 5], 9, 1), 3);
   assert.equal(scrumAdjacentStatusId([3, 5], 9, -1), 5);
+});
+
+test('the Definition of Done helper returns only the ticked item ids', () => {
+  const boxes = [
+    { checked: true, value: '4' },
+    { checked: false, value: '5' },
+    { checked: true, value: '6' },
+    { checked: true, value: 'not-a-number' }
+  ];
+  assert.deepStrictEqual(scrumDodCheckedIds(boxes), [4, 6]);
+});
+
+test('the Definition of Done helper tolerates no checkboxes', () => {
+  assert.deepStrictEqual(scrumDodCheckedIds(null), []);
+  assert.deepStrictEqual(scrumDodCheckedIds([]), []);
 });

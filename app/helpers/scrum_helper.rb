@@ -24,9 +24,13 @@ module ScrumHelper
 
   # Renders a multi-series line chart as inline SVG. No JS, no external library.
   # series: [{:name => String, :color => "#rrggbb", :values => [[label, value], ...]}]
-  def scrum_line_chart(series)
+  # options[:bands]: [{:from => value, :to => value, :color => "#rrggbb"}] shaded
+  # horizontal reference bands drawn behind the series, such as p50-p85.
+  def scrum_line_chart(series, options = {})
     labels = series.first ? series.first[:values].map { |point| point[0] } : []
-    max = series.map { |s| s[:values].map { |point| point[1].to_f }.max }.compact.max || 0.0
+    bands = options[:bands] || []
+    band_values = bands.flat_map { |band| [band[:from].to_f, band[:to].to_f] }
+    max = (series.map { |s| s[:values].map { |point| point[1].to_f }.max } + band_values).compact.max || 0.0
     max = 1.0 if max <= 0.0
     plot_width = CHART_WIDTH - CHART_PAD_LEFT - CHART_PAD_RIGHT
     plot_height = CHART_HEIGHT - CHART_PAD_TOP - CHART_PAD_BOTTOM
@@ -40,6 +44,11 @@ module ScrumHelper
 
     svg = +''
     svg << %(<svg viewBox="0 0 #{CHART_WIDTH} #{CHART_HEIGHT}" class="scrum-chart" role="img">)
+    bands.each do |band|
+      top = y_for.call([band[:from].to_f, band[:to].to_f].max)
+      bottom = y_for.call([band[:from].to_f, band[:to].to_f].min)
+      svg << %(<rect x="#{CHART_PAD_LEFT}" y="#{top.round(1)}" width="#{plot_width}" height="#{(bottom - top).round(1)}" fill="#{band[:color] || '#fef3c7'}" opacity="0.4"/>)
+    end
     [0.0, 0.5, 1.0].each do |fraction|
       value = max * fraction
       y = y_for.call(value)

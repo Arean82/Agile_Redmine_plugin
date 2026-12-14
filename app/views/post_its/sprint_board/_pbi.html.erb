@@ -18,6 +18,7 @@
       <%- if pbi.scrum_expedite? -%>
         <span class="scrum-cos-badge"><%= l(:label_cos_expedite) %></span>
       <%- end -%>
+      <%= render_agile_badges(pbi) %>
       <%- if User.current.allowed_to?(:edit_sprint_board, project) and
              User.current.allowed_to?(:edit_issues, project) and
              pbi.editable? and !read_only -%>

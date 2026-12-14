@@ -111,4 +111,19 @@ class AgileWbsTest < Redmine::ControllerTest
     # else the fixtures put in the project.
     payload['nodes'].each { |node| assert_equal @tracker_b.id, node['tracker_id'] }
   end
+
+  def test_work_type_filter_narrows_the_roots_to_the_mapped_trackers
+    Setting.plugin_Agile_Redmine_plugin =
+      Setting.plugin_Agile_Redmine_plugin.merge('spike_tracker_ids' => [@tracker_a.id])
+
+    get :index, :params => { :project_id => @project.identifier, :work_type => 'spike' }
+
+    assert_response :success
+    assert_select "tr.scrum-wbs-row[data-issue-id=?]", @root_a.id.to_s
+    assert_select "tr.scrum-wbs-row[data-issue-id=?]", @root_b.id.to_s, :count => 0
+    assert_select '#wbs-work-type-filter'
+  ensure
+    Setting.plugin_Agile_Redmine_plugin =
+      Setting.plugin_Agile_Redmine_plugin.merge('spike_tracker_ids' => [])
+  end
 end

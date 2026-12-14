@@ -95,6 +95,59 @@ class ScrumDocsConsistencyTest < ActiveSupport::TestCase
     assert_equal [], missing, 'These rake tasks are not documented in README'
   end
 
+  # The README states counts that must match the tree; it said 60 test files while
+  # the suite had 62, so the numbers are checked instead of trusted.
+  def test_stability_row_matches_the_tree
+    row = readme[/\| \*\*Stability\*\* \|(.*)\|/, 1]
+    assert_not_nil row, 'README no longer has a Stability row'
+
+    ruby_tests = Dir.glob(File.join(PLUGIN_ROOT, 'test', '**', '*_test.rb')).size
+    js_tests = Dir.glob(File.join(PLUGIN_ROOT, 'test', 'javascript', '*.test.js')).size
+    api = YAML.load_file(File.join(PLUGIN_ROOT, 'openapi', 'scrum.yml'))
+    operations = api['paths'].values.sum { |path| path.keys.count { |verb| %w[get post put patch delete].include?(verb) } }
+
+    assert_includes row, "#{operations} documented API operations"
+    assert_includes row, "#{ruby_tests} Ruby test files"
+    assert_includes row, "#{js_tests} JavaScript test files"
+  end
+
+  # Asset tags build their URL from the plugin id, so a stale id silently 404s the
+  # stylesheet or script instead of failing loudly.
+  def test_asset_tags_use_the_registered_plugin_id
+    registered = File.read(File.join(PLUGIN_ROOT, 'init.rb'), encoding: 'utf-8')
+                     .scan(/Redmine::Plugin\.register :([A-Za-z_0-9]+)/).flatten.first
+    assert_not_nil registered, 'init.rb no longer registers the plugin'
+
+    offenders = Dir.glob(File.join(PLUGIN_ROOT, 'app', 'views', '**', '*.erb')).flat_map do |path|
+      File.read(path, encoding: 'utf-8').scan(/:plugin => ['"]([A-Za-z_0-9]+)['"]/).flatten
+          .reject { |id| id == registered }
+          .map { |id| "#{path.sub(PLUGIN_ROOT + '/', '')} uses :plugin => #{id}" }
+    end
+
+    assert_equal [], offenders, 'Asset tags must use the registered plugin id'
+  end
+
+  # scrum.md is the narrative API guide; it documented 43 of 67 operations and had
+  # two wrong verbs, so it is compared against the OpenAPI contract row by row.
+  def api_key(method, path)
+    normalised = path.sub('.json', '').gsub(/\{[a-z_0-9]+\}/, ':p').gsub(/:[a-z_0-9]+/, ':p')
+    [method.upcase, normalised]
+  end
+
+  def test_api_guide_documents_every_operation
+    api = YAML.load_file(File.join(PLUGIN_ROOT, 'openapi', 'scrum.yml'))
+    verbs = %w[get post put patch delete]
+    contract = api['paths'].flat_map do |path, operations|
+      operations.keys.select { |verb| verbs.include?(verb) }.map { |verb| api_key(verb, path) }
+    end
+
+    guide = File.read(File.join(PLUGIN_ROOT, 'scrum.md'), encoding: 'utf-8')
+    documented = guide.scan(/^\| `([A-Z]+)` \| `([^`]+)` \|/).map { |method, path| api_key(method, path) }
+
+    assert_equal contract.sort, documented.sort,
+                 'scrum.md must document exactly the operations in openapi/scrum.yml, with matching verbs'
+  end
+
   # Help dialogs must not carry prose of their own: a hardcoded sentence cannot be
   # translated and forks the text away from config/locales.
   def test_help_partials_contain_no_hardcoded_prose

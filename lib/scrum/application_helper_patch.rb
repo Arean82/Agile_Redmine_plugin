@@ -236,6 +236,59 @@ module Scrum
           render_time(sps, l(:label_story_point_unit), options)
         end
 
+        # ---- XP artefacts on cards and in the issue sidebar -------------------
+
+        def agile_work_type_badge(issue)
+          if issue.is_spike?
+            content_tag(:span, l(:label_work_type_spike), :class => 'scrum-xp-badge scrum-xp-spike',
+                        :title => l(:label_work_type_spike_hint))
+          elsif issue.is_refactor?
+            content_tag(:span, l(:label_work_type_refactor), :class => 'scrum-xp-badge scrum-xp-refactor',
+                        :title => l(:label_work_type_refactor_hint))
+          end
+        end
+
+        def ci_state_badge(status)
+          state = status.state.to_s
+          title = l(:text_ci_badge_title, :state => l("label_ci_status_#{state}"),
+                  :time => format_time(status.reported_at))
+          content_tag(:span, l("label_ci_status_#{state}"), :class => "scrum-ci-badge scrum-ci-#{state}",
+                      :title => title)
+        end
+
+        def agile_ci_badge(issue)
+          return nil unless AgileMethodologyProfile.practice?(issue.project, :ci_status)
+
+          status = AgileCiStatus.latest_for(issue.id)
+          status && ci_state_badge(status)
+        end
+
+        def agile_pairing_badge(issue)
+          return nil unless AgileMethodologyProfile.practice?(issue.project, :pairing)
+
+          session = issue.agile_pair_sessions.active.first
+          return nil if session.nil?
+
+          content_tag(:span, l(:label_pairing_active), :class => 'scrum-xp-badge scrum-xp-pair',
+                      :title => l(:text_pairing_active_title,
+                                  :driver => session.driver&.name.to_s,
+                                  :navigator => session.navigator&.name.to_s))
+        end
+
+        # All XP chips for one issue, in a single span so a card can drop them in.
+        def render_agile_badges(issue)
+          badges = [agile_work_type_badge(issue), agile_ci_badge(issue), agile_pairing_badge(issue)].compact
+          return ''.html_safe if badges.empty?
+
+          content_tag(:span, safe_join(badges, ' '), :class => 'scrum-xp-badges')
+        end
+
+        # Which artefacts the current project's methodology enables. A project
+        # without a profile has every practice, so nothing disappears by default.
+        def agile_practice?(practice)
+          ::AgileMethodologyProfile.practice?(@project, practice)
+        end
+
         def render_scrum_help(unique_id = nil)
           template = nil
           case params[:controller].to_sym
@@ -272,6 +325,10 @@ module Scrum
             when :settings
               if unique_id == 'sprints'
                 template = 'project_settings/sprints'
+              elsif unique_id == 'dod'
+                template = 'dod/items'
+              elsif unique_id == 'methodology'
+                template = 'project_settings/methodology'
               elsif unique_id == 'product_backlogs'
                 template = 'project_settings/product_backlogs'
               end

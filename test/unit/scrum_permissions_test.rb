@@ -17,7 +17,12 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
     'agile_portfolio' => %w(index update_status),
     # Personal saved views: login only, every record scoped to its owner.
     'scrum_board_queries' => %w(index create update destroy),
-    'agile_program' => %w(index)
+    'agile_program' => %w(index),
+    # Ticking a Definition of Done line is an issue edit (edit_issues).
+    'agile_dod_checks' => %w(update),
+    # Inbound build results authenticate with the shared ci_token setting, not a
+    # user account.
+    'agile_ci_statuses' => %w(create)
   }.freeze
 
   CONTROLLERS = {
@@ -31,8 +36,27 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
     'agile_overview' => AgileOverviewController,
     'agile_portfolio' => AgilePortfolioController,
     'scrum_board_queries' => ScrumBoardQueriesController,
-    'agile_program' => AgileProgramController
+    'agile_program' => AgileProgramController,
+    'agile_methodology' => AgileMethodologyController,
+    'agile_dod_items' => AgileDodItemsController,
+    'agile_pair_sessions' => AgilePairSessionsController,
+    'agile_dod_checks' => AgileDodChecksController,
+    'agile_ci_statuses' => AgileCiStatusesController
   }.freeze
+
+  # The project settings tabs are filtered with allowed_to?(tab[:action]), and an
+  # action that is not a registered permission denies the tab to every non-admin.
+  def test_project_settings_tabs_use_a_registered_permission
+    source = File.read(File.expand_path('../../../lib/scrum/projects_helper_patch.rb', __FILE__))
+    actions = source.scan(/:action => :([a-z_0-9]+)/).flatten.uniq
+
+    assert_not_empty actions
+    actions.each do |action|
+      assert_not_nil Redmine::AccessControl.permission(action.to_sym),
+                     "the project settings tabs use :#{action}, which is not a registered permission, " \
+                     'so only administrators can see them'
+    end
+  end
 
   def test_every_public_action_is_mapped_to_a_permission
     mapped = Redmine::AccessControl.permissions.each_with_object([]) do |permission, list|

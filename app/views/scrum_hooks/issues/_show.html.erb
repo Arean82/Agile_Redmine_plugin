@@ -56,3 +56,7 @@
     end
   end %>
 <%- end -%>
+
+<%- if @issue.scrum? && @issue.persisted? -%>
+  <%= render :partial => 'scrum_hooks/issues/agile_practices' %>
+<%- end -%>

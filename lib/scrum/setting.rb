@@ -88,7 +88,8 @@ module Scrum
        webhook_url
        max_report_deliveries
        scheduler_interval_seconds
-       webhook_secret).each do |setting|
+       webhook_secret
+       ci_token).each do |setting|
       src = <<-END_SRC
     def self.#{setting}
         setting_or_default(:#{setting})
@@ -99,6 +100,8 @@ module Scrum
 
     %w(pbi_status_ids
        pbi_tracker_ids
+       spike_tracker_ids
+       refactor_tracker_ids
        task_status_ids
        task_tracker_ids
        verification_activity_ids).each do |setting|

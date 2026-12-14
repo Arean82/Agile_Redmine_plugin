@@ -16,6 +16,20 @@
           <label><%= l(:label_filter_by_assignee) %>:</label>
           <select id="pbis-assignees"></select>
         </p>
+        <%- if Scrum::Setting.spike_tracker_ids.any? || Scrum::Setting.refactor_tracker_ids.any? -%>
+          <p>
+            <%= form_tag(path.call(product_backlog), :method => :get) do %>
+              <%= label_tag 'backlog-work-type', l(:label_work_type) %>
+              <%= select_tag 'work_type',
+                             options_for_select([[l(:label_all), ''],
+                                                 [l(:label_work_type_spike), 'spike'],
+                                                 [l(:label_work_type_refactor), 'refactor']],
+                                                @work_type.to_s),
+                             :id => 'backlog-work-type', :onchange => 'this.form.submit()' %>
+              <%= hidden_field_tag 'filter_by_project', params[:filter_by_project] if params[:filter_by_project].present? %>
+            <%- end -%>
+          </p>
+        <%- end -%>
       <%- end -%>
       <%- if product_backlog.shared and @subprojects and !@project.children.visible.empty? -%>
         <p>
