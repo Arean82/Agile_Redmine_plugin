@@ -38,8 +38,8 @@ class AgileDodItemsTest < Redmine::ControllerTest
 
     assert_response :success
     payload = JSON.parse(response.body)
-    assert_equal %w[Reviewed Merged], payload['items'].map { |item| item['label'] }
-    assert_equal [true, false], payload['items'].map { |item| item['required'] }
+    assert_equal %w[Reviewed Merged], (payload['items'].map { |item| item['label'] })
+    assert_equal [true, false], (payload['items'].map { |item| item['required'] })
   end
 
   def test_update_removes_lines_left_empty

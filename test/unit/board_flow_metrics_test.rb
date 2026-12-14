@@ -49,7 +49,7 @@ class BoardFlowMetricsTest < ActiveSupport::TestCase
 
     cycle = subject.cycle_time
 
-    assert_equal [1.0, 2.0, 5.0], cycle[:items].map { |item| item[:cycle_days] }
+    assert_equal [1.0, 2.0, 5.0], (cycle[:items].map { |item| item[:cycle_days] })
     assert_equal 2.7, cycle[:mean]
     assert_equal 2.0, cycle[:p50]
     assert_equal 5.0, cycle[:p85]
