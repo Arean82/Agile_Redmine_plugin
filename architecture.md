@@ -86,6 +86,7 @@ because they live on core tables.
 | `scrum_board_queries` | Saved board views, per user | `user_id`, `name` (unique together), `filters_json`, `color_rules_json` |
 | `scrum_gantt_reschedules` | Dates a reschedule changed, for undo | `project_id`, `user_id`, `snapshot_json` |
 | `scrum_portfolio_orders` | Manual portfolio card order | `project_id` (unique), `position` |
+| `agile_demo_setting_snapshots` | Settings `demo:configure` overwrote, so `demo:unconfigure` can restore them | `previous_values`, `applied_values`, `created_custom_field_ids` (JSON text) |
 
 Columns added to Redmine tables:
 
@@ -271,7 +272,7 @@ See [SECURITY.md](SECURITY.md) for the full policy.
 
 | Suite | Covers |
 | --- | --- |
-| `test/unit/` | Models, WBS rollup, the cron parser, scheduling (calendar, critical path, rescheduler), dependency-graph layout, flow metrics, class of service, portfolio ordering, saved views, PDF and CSV helpers, permissions, locale parity, the settings tab structure, the OpenAPI contract (route + API-key coverage, both directions), regressions |
+| `test/unit/` | Models, WBS rollup, the cron parser, scheduling (calendar, critical path, rescheduler), dependency-graph layout, flow metrics, class of service, portfolio ordering, saved views, the demo settings snapshot/restore plan, PDF and CSV helpers, permissions, locale parity, the settings tab structure, the OpenAPI contract (route + API-key coverage, both directions), regressions |
 | `test/functional/` | Controllers, JSON contracts, admin and self-service report screens, poker authorization, the Agile hub, program board, global board, multi-board Kanban, saved views, WBS filters, and the Gantt and Portfolio screens |
 | `test/integration/` | Board round trips, the schedules page, and the Agile menu/hub rendering |
 | `test/javascript/` | Board logic, chart helpers, settings-tab selection, global swimlanes, class-of-service WIP rule and colour-rule matching with `node --test` |

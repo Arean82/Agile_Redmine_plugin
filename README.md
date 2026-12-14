@@ -278,19 +278,22 @@ the plugin was enabled — delete or archive those yourself first.
 
 ## Demo data
 
-The plugin ships three rake tasks that create, inspect and remove a **self-contained
-demo project**, so the boards, charts and Gantt can be evaluated without touching a
-real project. Everything the demo creates lives inside one project; nothing is
-written to any other project, user or global setting.
+The plugin ships five rake tasks: three build, inspect and remove a **self-contained
+demo project**, and two configure and restore the **plugin settings** the demo needs.
+Everything the project tasks create lives inside one project; they never write a
+global setting. The settings tasks do write them, and they always snapshot the
+previous values first so `demo:unconfigure` can put them back.
 
 ### Prerequisites
 
 - the plugin installed and its migrations applied (see [Installation](#installation));
 - at least one **administrator** account, because the demo writes issues, journals
   and relations;
+- one **tracker** and one **open issue status**, because `demo:configure` needs a PBI
+  tracker, a task tracker and the board statuses;
 - a working Redmine scheduler is *not* required — the demo never enqueues a job.
 
-All three demo tasks check this themselves: if the plugin's tables are missing —
+All five demo tasks check this themselves: if the plugin's tables are missing —
 for example after a `VERSION=0` rollback — they print which tables are absent and
 tell you to run the migration task, instead of failing with a database error.
 
@@ -298,20 +301,51 @@ tell you to run the migration task, instead of failing with a database error.
 
 | Task | Purpose | Safe to repeat |
 | --- | --- | --- |
-| `redmine:plugins:Agile_Redmine_plugin:demo:create` | Build the demo project | No — refused while the demo project exists |
-| `redmine:plugins:Agile_Redmine_plugin:demo:status` | Report what the demo currently contains | Yes — read-only |
-| `redmine:plugins:Agile_Redmine_plugin:demo:remove` | Delete exactly the demo project and its saved view | Yes — reports “nothing to remove” when absent |
+| `…:demo:configure` | Set the five plugin settings the demo needs, snapshotting the previous values | No — refused while a snapshot exists |
+| `…:demo:create` | Build the demo project | No — refused while the demo project exists |
+| `…:demo:status` | Report what the demo currently contains, including whether the settings are configured | Yes — read-only |
+| `…:demo:unconfigure` | Restore the plugin settings, deleting the custom field the demo created | Yes — reports “nothing to restore” when absent |
+| `…:demo:remove` | Delete exactly the demo project and its saved view | Yes — reports “nothing to remove” when absent |
 
 ```bash
-# create
+# 1. configure the plugin settings (story points field, PBI/task trackers, statuses)
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:configure RAILS_ENV=production
+
+# 2. build the project
 bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:create RAILS_ENV=production
 
 # verify what exists
 bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:status RAILS_ENV=production
 
-# remove
+# undo, in reverse order
 bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:remove RAILS_ENV=production
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:unconfigure RAILS_ENV=production
 ```
+
+### Why settings are a separate task
+
+The five settings — story points custom field, PBI trackers, task trackers, task
+statuses, PBI statuses — are stored **once for the whole installation**, not per
+project. With them blank the sprint board filters on empty tracker and status lists
+and renders no PBIs and no tasks at all, which is why a demo project alone can look
+empty.
+
+`demo:create` therefore refuses to touch them, and `demo:configure` does it
+explicitly:
+
+- it records the previous value of every key it overwrites, in
+  `agile_demo_setting_snapshots`;
+- it creates an integer custom field named **Story points** only when no such field
+  is already selected;
+- `demo:unconfigure` writes the snapshot back, and **keeps** any key you changed
+  after configuring — it reports those keys instead of silently reverting them;
+- the custom field is deleted only if the demo created it and no issue holds a value
+  in it.
+
+What `demo:configure` chooses: the first tracker by sort order for PBIs, the second
+(else the first) for tasks, every open issue status for both status sets, and the
+**Story points** field for points.
+
 
 ### What `demo:create` builds
 
@@ -320,7 +354,7 @@ bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:remove RAILS_ENV=prod
 | **Project** | `agile-demo` (*Agile Demo*), private, with the modules **Scrum**, **WBS**, **Agile Gantt** and **Kanban** enabled |
 | **Sprints** | one product backlog, **two closed** sprints and **one open** sprint, all dated relative to today |
 | **Work items** | 3 PBIs per sprint with 2 child tasks each, plus 8 product-backlog PBIs |
-| **Story points** | written to the configured custom field when `story_points_custom_field_id` is set; skipped silently when it is not |
+| **Story points** | written to the custom field selected by `demo:configure`; skipped silently when no field is configured |
 | **History** | closed items are closed **through a journal** and backdated inside their sprint window, so burndown, cumulative flow and cycle time have real data rather than a status closed from birth |
 | **Efforts** | one `SprintEffort` per project member per sprint; `PendingEffort` rows for open tasks so capacity and effort charts render |
 | **Retrospectives** | filled in on both closed sprints |
@@ -333,17 +367,31 @@ Gantt, Kanban and portfolio all have content.
 
 ### Reinstalling after an uninstall
 
-A rollback with `VERSION=0` drops the plugin's tables **and everything in them, the
-demo project included**. To get back to a working demo:
+A rollback with `VERSION=0` drops the plugin's tables and everything in them — but
+**not** the demo project itself, because `projects` is a core Redmine table. What
+survives is an empty project row: its sprints, PBIs, tasks, board and saved view were
+all stored in the dropped tables. Delete it before rebuilding, otherwise
+`demo:create` refuses a project that already exists:
+
+```bash
+cd $REDMINE_HOME
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:status RAILS_ENV=production   # reports the leftover
+```
+
+After the migration below, `demo:remove` deletes the leftover project; before the
+migration it cannot, because it needs the plugin tables to count what it removes.
+To get back to a working demo:
 
 ```bash
 cd $REDMINE_HOME
 # 1. recreate the plugin tables
 bundle exec rake redmine:plugins:migrate RAILS_ENV=production
-# 2. re-enter the plugin settings (setting rows survive, but every value that
-#    pointed at a dropped table is stale) - Administration -> Plugins -> Agile
-#    Redmine plugin -> Configure
-# 3. rebuild the demo
+# 2. delete the leftover demo project, if any
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:remove RAILS_ENV=production
+# 3. configure the settings again - the old setting row was keyed by the previous
+#    plugin id, so the renamed plugin starts with defaults only
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:configure RAILS_ENV=production
+# 4. rebuild the demo
 bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:create RAILS_ENV=production
 ```
 
@@ -378,7 +426,7 @@ DEMO_PROJECT=demo2 DEMO_PROJECT_NAME="Demo two" \
 
 ## Configuration
 
-Settings live under **Administration → Plugins → Scrum → Configure**, split into
+Settings live under **Administration → Plugins → Agile Redmine plugin → Configure**, split into
 four tabs: **General & Spillover**, **Sprint Board & Trackers**, **Charts & PBI
 Display** and **Agile (global)**. All four are installation-wide: the values apply
 to every project that uses the plugin. 64 defaults are declared in `init.rb`; every
@@ -481,7 +529,7 @@ boards it reaches.
 
 ### Scheduled reports
 
-**Administration → Plugins → Scrum → Configure → Scheduled reports** manages any
+**Administration → Plugins → Agile Redmine plugin → Configure → Scheduled reports** manages any
 number of report schedules. Each row defines scope (all projects or one), audience
 (all project members, members with given roles, selected users, or raw email
 addresses), frequency (five-field cron plus a timezone) and whether the PDF is
@@ -817,7 +865,7 @@ sudo -u postgres psql -d template1 -c 'CREATE EXTENSION IF NOT EXISTS pgroonga;'
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Scrum tab missing in project settings | Module not enabled | **Project → Settings → Modules → Scrum** |
-| Board loads empty | No trackers mapped as PBI or task | Set `pbi_tracker_ids` and `task_tracker_ids` |
+| Board loads empty | No trackers or statuses mapped as PBI/task, so the board filters on empty lists | Set `pbi_tracker_ids`, `task_tracker_ids` and `task_status_ids`, or run `redmine:plugins:Agile_Redmine_plugin:demo:configure` on a demo install |
 | Columns missing on the board | No statuses mapped | Set `task_status_ids` |
 | `403` on an action for non-admins | Role lacks the permission | Grant it in **Administration → Roles and permissions** |
 | API returns `403` for a valid key | REST web service disabled, or the key's user lacks the permission | Enable the API, check the role |
@@ -856,7 +904,7 @@ checklist. Report vulnerabilities privately — never in a public issue.
   document remains the canonical contract).
 - Rake tasks: `redmine:plugins:Agile_Redmine_plugin:lint` (CI syntax and contract checks),
   `redmine:plugins:Agile_Redmine_plugin:monthly_report`, `redmine:plugins:Agile_Redmine_plugin:run_schedules`,
-  and the three `redmine:plugins:Agile_Redmine_plugin:demo:*` tasks documented in
+  and the five `redmine:plugins:Agile_Redmine_plugin:demo:*` tasks documented in
   [Demo data](#demo-data).
 - Scheduled report deliverability is monitored through the
   `scrum_runner_heartbeats` table, which the admin screen reads to warn when the

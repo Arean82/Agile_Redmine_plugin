@@ -39,7 +39,8 @@ namespace :redmine do
         # A rollback (NAME=<id> VERSION=0) drops the plugin tables. Answer with a
         # clear instruction instead of a database error.
         def plugin_tables_present?
-          required = %w[sprints sprint_efforts pending_efforts scrum_boards scrum_board_queries]
+          required = %w[sprints sprint_efforts pending_efforts scrum_boards scrum_board_queries
+                        agile_demo_setting_snapshots]
           missing = required.reject { |table| ActiveRecord::Base.connection.table_exists?(table) }
           return true if missing.empty?
 
@@ -82,6 +83,10 @@ namespace :redmine do
         # sprint window, so burndown, CFD and cycle time have real history to
         # read instead of a status that was closed from birth.
         def close_with_history(issue, closed_status, closed_at, author)
+          # Creating a child recalculates its parent through a separate Issue
+          # instance (Issue#recalculate_attributes_for), which bumps the parent's
+          # lock_version, so the caller's object is stale by the time it is closed.
+          issue.reload
           issue.init_journal(author)
           issue.status = closed_status
           issue.done_ratio = 100
@@ -277,6 +282,7 @@ namespace :redmine do
           say "sprints  : #{sprints.count} (#{sprints.where(:status => 'closed').count} closed)"
           say "issues   : #{Issue.where(:project_id => project.id).count}"
           say "boards   : #{ScrumBoard.where(:project_id => project.id).count}"
+          say "settings : #{AgileDemoSettingSnapshot.current ? 'configured by demo:configure' : 'not configured by the demo'}"
           say 'removal would delete exactly this project and its data'
         end
 
@@ -300,6 +306,92 @@ namespace :redmine do
 
           say "removed  : #{counts.inspect}"
           say "remaining: #{demo_project.nil? ? 'none' : demo_project.identifier}"
+        end
+
+        # The plugin settings are installation-wide, so demo:configure snapshots
+        # them first and demo:unconfigure writes the snapshot back. Without that
+        # pair, configuring them for a demo would silently reconfigure real projects.
+        desc 'Configure the plugin settings the demo needs, remembering the previous values'
+        task :configure => :environment do
+          next unless plugin_tables_present?
+
+          if AgileDemoSettingSnapshot.current
+            say 'demo settings are already configured - run demo:unconfigure first'
+            next
+          end
+
+          trackers = Tracker.sorted.to_a
+          if trackers.empty?
+            say 'no trackers found; create at least one tracker before configuring the demo'
+            next
+          end
+
+          open_statuses = IssueStatus.where(:is_closed => false).order(:position).to_a
+          if open_statuses.empty?
+            say 'no open issue status found; the sprint board needs at least one'
+            next
+          end
+
+          before = Setting.plugin_Agile_Redmine_plugin || {}
+          previous = {}
+          AgileDemoSettingSnapshot::SETTING_KEYS.each do |key|
+            previous[key] = before[key] if before.key?(key)
+          end
+
+          created_field_ids = []
+          field = IssueCustomField.where(:name => 'Story points', :field_format => 'int').first
+          if field.nil?
+            field = IssueCustomField.create!(:name => 'Story points', :field_format => 'int',
+                                             :is_for_all => true, :is_filter => true)
+            created_field_ids << field.id
+          end
+
+          applied = {
+            'story_points_custom_field_id' => field.id,
+            'pbi_tracker_ids' => [trackers.first.id],
+            'task_tracker_ids' => [(trackers[1] || trackers.first).id],
+            'task_status_ids' => open_statuses.map(&:id),
+            'pbi_status_ids' => open_statuses.map(&:id)
+          }
+
+          Setting.plugin_Agile_Redmine_plugin = before.merge(applied)
+          AgileDemoSettingSnapshot.record!(previous, applied, created_field_ids)
+
+          say "story points field : #{field.name} (##{field.id}#{created_field_ids.include?(field.id) ? ', created now' : ', already existed'})"
+          say "PBI tracker       : #{trackers.first.name}"
+          say "task tracker      : #{(trackers[1] || trackers.first).name}"
+          say "statuses          : #{open_statuses.map(&:name).join(', ')}"
+          say 'undo with         : bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:unconfigure'
+        end
+
+        desc 'Restore the plugin settings demo:configure changed'
+        task :unconfigure => :environment do
+          next unless plugin_tables_present?
+
+          snapshot = AgileDemoSettingSnapshot.current
+          if snapshot.nil?
+            say 'no demo settings configured - nothing to restore'
+            next
+          end
+
+          current = Setting.plugin_Agile_Redmine_plugin || {}
+          restored, kept = AgileDemoSettingSnapshot.plan_restore(current, snapshot.previous, snapshot.applied)
+          Setting.plugin_Agile_Redmine_plugin = restored
+
+          say "restored : #{(AgileDemoSettingSnapshot::SETTING_KEYS - kept).join(', ')}"
+          unless kept.empty?
+            say "kept     : #{kept.join(', ')} (changed since the demo was configured)"
+          end
+
+          snapshot.created_field_ids.each do |field_id|
+            field = IssueCustomField.find_by(:id => field_id)
+            next if field.nil? || CustomValue.where(:custom_field_id => field_id).exists?
+
+            say "deleted  : story points field ##{field_id}"
+            field.destroy
+          end
+
+          snapshot.destroy
         end
       end
     end

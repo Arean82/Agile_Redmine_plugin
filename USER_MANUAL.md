@@ -42,7 +42,7 @@ already set up.
 | Step | Where | What to do |
 | --- | --- | --- |
 | 1 | **Project → Settings → Modules** | Enable **Scrum** |
-| 2 | **Administration → Plugins → Scrum → Configure** | Map PBIs and tasks to trackers, and statuses to board columns |
+| 2 | **Administration → Plugins → Agile Redmine plugin → Configure** | Map PBIs and tasks to trackers, and statuses to board columns |
 | 3 | **Administration → Roles and permissions** | Grant the Scrum permissions your role needs |
 | 4 | **Project → Product backlog** | Create your first PBIs |
 | 5 | **Project → Sprints** | Create a sprint and add PBIs to it |
@@ -97,7 +97,8 @@ Story points and the blocked marker come from the mapped custom fields.
 
 ### Scheduled reports
 
-Administrators manage report schedules at **Administration → Plugins → Scrum →
+Administrators manage report schedules at **Administration → Plugins → Agile
+Redmine plugin →
 Configure → Scheduled reports**.
 
 - **Scope** — all projects with the Scrum module, or one project.
@@ -566,7 +567,8 @@ warns when the sprint is over-allocated. The product backlog adds a
 *Sprint capacity vs commitment* table for every open sprint, with a per-member
 breakdown.
 
-WIP limits are configured per status under **Administration → Plugins → Scrum**.
+WIP limits are configured per status under **Administration → Plugins → Agile
+Redmine plugin**.
 Leave a status blank to use the global limit. Warnings appear on the board and
 are returned when a move would exceed a limit; they do not block the move.
 
@@ -579,7 +581,7 @@ and only PBI trackers can be estimated.
 
 ## 21. Plugin settings
 
-Settings live under **Administration → Plugins → Scrum → Configure** and are split
+Settings live under **Administration → Plugins → Agile Redmine plugin → Configure** and are split
 into four tabs. All four are installation-wide: the values apply to every project
 that uses the plugin.
 
@@ -619,8 +621,10 @@ opted out. A stale heartbeat means nothing is being delivered.
 ## 22. FAQ
 
 **The board is empty.**
-No trackers or statuses are mapped. An administrator must set the PBI and task
-trackers and the board statuses.
+No trackers or statuses are mapped, so the board filters on empty lists and
+renders no PBIs and no tasks. An administrator must set the PBI and task trackers
+and the board statuses — or, on a test installation, run
+`redmine:plugins:Agile_Redmine_plugin:demo:configure`.
 
 **I cannot drop a card in a column I expect.**
 The issue's workflow does not allow that transition. Fix it under
@@ -633,9 +637,10 @@ The PBI was created after the sprint started and scope-creep highlighting is on.
 No status changes were journalled in the sprint window, or pending effort was
 never entered on the tasks.
 
-**Where are my saved global-board presets?**
-In your browser's local storage. Clearing site data removes them, and they do
-not transfer between machines.
+**Where are my saved global-board views?**
+On the server, one row per user in the plugin's `scrum_board_queries` table, so
+they follow you across machines and a cleared browser cache does not touch them.
+Colour rules are stored with the view.
 
 **Can I reopen a closed sprint?**
 Yes — set its status back to `open`. Spillover already moved the unfinished work
