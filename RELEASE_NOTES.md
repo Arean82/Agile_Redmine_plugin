@@ -1,6 +1,44 @@
 Release notes
 =============
 
+## 1.3.2 - 2026-12-15
+
+XP becomes a real methodology with its own dashboard, and the XP practices are
+enforced by the server instead of only hidden in the views.
+
+### Changed
+- **The XP preset is no longer "everything"**: it is the Scrum cadence plus the XP practices — `sprints, backlog, boards, wip_columns, flow_metrics, releases, retrospectives, pairing, ci_status` — so selecting XP now changes what the project shows. The Lean metrics are not part of XP; a project that wants both adds them as extra practices.
+- **`pairing` and `ci_status` are enforced server-side**: `AgilePairSessionsController` requires the `pairing` practice and `POST /agile/ci_status.json` answers 403 when the issue's project does not enable `ci_status`, on top of the existing permission check. A project without a profile keeps every practice.
+- **Pairing rules**: the driver and the navigator must be two different people, `ended_at` must be after `started_at`, and only one session may be active on an issue at a time.
+
+### Added
+- **User Manual button**: the Agile (global) settings tab opens the shipped `USER_MANUAL.md` in a popup through a new login-only `AgileManualController` at `/agile/manual`; the manual rendered is the file in the repository, so it cannot drift from the plugin.
+- **XP backend**: `Scrum::XpMetrics` computes pairing totals (sessions, finished, running, minutes, per member drive/navigate counts, per pair), the build pass rate over the decided builds with the state counts, and the technical-work share of the spike and refactor trackers. New `AgileXpController` (`index`, `pairing`, `ci_history`) at `/projects/:project_id/xp`, `/xp/pairing` and `/xp/ci_history`, `GET /projects/:project_id/xp.json`, `/xp/pairing.json` and `/xp/ci_history.json`, and `GET /issues/:issue_id/ci_statuses.json` for one issue's build history. Read under `view_sprint_board`; no new project module and no new permission.
+- **XP UI**: **XP** project menu entry and dashboard (pairing KPI, pairing minutes per member as a column chart, pairs table, build states with a column chart and pass rate, technical-work share), **Build history** page, a **build history list** of the last five states on the issue page, a **Start pairing** link on cards that opens the issue at the pairing panel, the full finished-session list on the issue (was capped at five), help dialogs for the XP dashboard and the Build history page, links from the project statistics page and the Kanban board to the XP dashboard, and a `scrum_column_chart` helper (inline SVG, no JS library).
+- **Translations**: 15 new keys per language — XP dashboard and build history labels, help dialogs, the pairing link hint and `label_user_manual` — minus the two removed `agile_menu_icon` keys, so all seven locales hold 752 keys at parity.
+- **Demo**: `demo:configure` maps a third tracker as the spike tracker and a fourth (when present) as the refactor tracker, and snapshots both settings for `demo:unconfigure`; `demo:create` adds a spike and a refactor issue in the open sprint and up to four trackers to the demo project; `demo:status` reports the technical-work issues and the configured trackers. README *What `demo:create` builds* documents the rows.
+
+### Fixed
+- **Demo custom fields were never attached to a tracker**: `Issue#available_custom_fields` intersects the project's fields with the tracker's, and `demo:configure` created **Story points** (and the new **Class of service** / **Blocked**) fields with `is_for_all` only, so no issue carried a single value — story points on the board were blank. The fields are now created for every tracker.
+- **`demo:create` now seeds the newer settings-driven surfaces**: the project gets the Scrum preset plus the Lean and XP extras, the first open PBI is **Expedite**, the second **Fixed date** and one open task is **Blocked**, so the class-of-service chip, the WIP exemption and the blocked-days chip have data; `demo:configure` creates the **Class of service** list field and the **Blocked** boolean field and snapshots both; `demo:status` prints the practices, the blocked count and the non-standard class-of-service count; `demo:unconfigure` names the field it deletes instead of always calling it the story-points field.
+- **The demo project had no members**: `demo:create` built a private project without a single `Member`, so the Members tab showed *No data*, `project.members.first` gave no assignee, the effort loop created nothing and a non-administrator could not open the demo at all. The task now adds the author as manager and up to three active users as developers, and `demo:status` / `demo:remove` report the member count.
+- **`demo:create` wrote `SprintEffort` rows without a `date`**: `sprint_efforts.date` is not nullable and efforts are per day, not per sprint — the loop only stayed hidden because the project had no members. It now writes one row per member per working day of the sprint.
+- **The Methodology settings tab printed its licence header as text**: the first line of the partial was `# Copyright ...` outside an ERB comment, so the copyright line showed above the methodology form; it is an ERB comment now.
+- **`agile_menu_icon` was a switch that made the icon vanish**: the icon is part of the Agile entry and is now always rendered; the setting, its checkbox, its locale keys and the *icon can be disabled* menu test are gone.
+- **`label_enable_global_board` said "Show Global Board in top menu"** although the switch only adds the Global board link to the Agile hub (`/agile`); the label reads *Show the Global board in the Agile hub* now, in all seven locales.
+- **The Agile hub listed no Lean or XP link**: `/agile` now adds **Lean** when the project enables `flow_efficiency` and **XP** when it enables `pairing`, so both dashboards are reachable from the single Agile entry.
+- **The settings help dialog described the removed icon option and the old board label**: the *General & Spillover*, *Sprint Board & Trackers* and *Charts & PBI Display* summaries now match the fieldsets, and the Agile (global) section describes the hub link and the User Manual button. Seven locales updated.
+- **`demo:create` failed after committing again** for the same reason as before: the technical-work counter was assigned inside the transaction block, so the summary raised `NameError` on an already committed demo.
+- **`scrum_column_chart` divided by zero** when no colours were passed (empty colour list indexed with `%`), which made the first XP dashboard render fail; the empty case now falls back to the shared chart palette.
+- **Issue-page flow history looked up `IssueStatus` per row** (N+1); the statuses are loaded once per page.
+- **CI history header used the non-existent `label_time` key** and would have shown *translation missing*; it uses the core `label_date`.
+- **`agile_ci_statuses#index` answered 403 without the scrum module enabled** — the permission mapping is module-scoped, so the test enables the module (behaviour is correct, not a code change).
+
+- New `test/functional/agile_manual_test.rb`; `agile_overview_test` checks the Lean and XP hub links against the methodology profile, `scrum_schedules_page_test` the User Manual link and the removed icon checkbox, `agile_menu_test` the always-present icon, plus `test/unit/xp_metrics_test.rb` and `test/functional/agile_xp_test.rb`; `agile_methodology_profile_test` pins XP ≠ all practices and XP plus Lean extras, `agile_pair_session_test` the new pairing rules, `agile_pair_sessions_test` and `agile_ci_statuses_test` the practice gates and the build-history endpoint, `issue_agile_panel_test` the build-history list, `openapi_test`/`scrum_permissions_test`/`scrum_docs_consistency_test`/`locale_completeness_test` the new operations, controller and keys.
+
+### Documentation
+- README (XP dashboard section, XP in the methodology tables, "not modelled" note, API rows and counts), USER_MANUAL section 23 rewritten (the XP dashboard, the pairing rules, build history, what is not modelled), architecture (`Scrum::XpMetrics`, twenty controllers, XP access row), SECURITY.md newer surfaces 1.3.2, scrum.md and openapi rows, CHANGELOG and RELEASE_NOTES. Version is 1.3.2.
+
 ## 1.3.1 - 2026-12-15
 
 Lean becomes a real methodology instead of a copy of Kanban, and the methodology

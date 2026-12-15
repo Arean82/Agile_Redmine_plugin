@@ -15,16 +15,16 @@ class AgileMethodologyProfile < ActiveRecord::Base
   METHODOLOGIES = [SCRUM, KANBAN, SCRUMBAN, LEAN, XP].freeze
 
   # Artefacts each methodology turns on. Lean keeps the Kanban board and adds its
-  # own flow and waste analytics; XP is everything the plugin ships, so it equals
-  # the "no profile" default. A practice can also be added on top of any preset
-  # through `extra_practices`.
+  # own flow and waste analytics; XP keeps the Scrum cadence and adds the XP
+  # engineering practices (pairing, build status) — it does not turn on the Lean
+  # metrics, so selecting XP changes what the project shows. A practice can also
+  # be added on top of any preset through `extra_practices`.
   PRACTICES = {
     SCRUM => %w[sprints backlog boards wip_columns flow_metrics releases retrospectives],
     KANBAN => %w[boards wip_columns flow_metrics],
     SCRUMBAN => %w[sprints backlog boards wip_columns flow_metrics releases],
     LEAN => %w[boards wip_columns flow_metrics flow_efficiency wait_times wip_age rework value_stream],
-    XP => %w[sprints backlog boards wip_columns flow_metrics releases retrospectives pairing ci_status
-             flow_efficiency wait_times wip_age rework value_stream]
+    XP => %w[sprints backlog boards wip_columns flow_metrics releases retrospectives pairing ci_status]
   }.freeze
 
   ALL_PRACTICES = PRACTICES.values.flatten.uniq.freeze

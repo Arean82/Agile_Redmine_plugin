@@ -62,7 +62,6 @@ module Scrum
        dod_enforce
        show_scope_creep
        blocker_escalation_email
-       agile_menu_icon
        enable_global_agile
        enable_global_board).each do |setting|
       src = <<-END_SRC

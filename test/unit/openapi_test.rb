@@ -83,7 +83,9 @@ class OpenapiTest < ActiveSupport::TestCase
     'agile_methodology' => AgileMethodologyController,
     'agile_pair_sessions' => AgilePairSessionsController,
     'agile_dod_items' => AgileDodItemsController,
-    'agile_lean' => AgileLeanController
+    'agile_ci_statuses' => AgileCiStatusesController,
+    'agile_lean' => AgileLeanController,
+    'agile_xp' => AgileXpController
   }.freeze
 
   def documented_actions

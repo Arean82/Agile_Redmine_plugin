@@ -1,0 +1,155 @@
+<% html_title(l(:label_agile_xp)) %>
+
+<div class="contextual scrum-menu">
+  <%= render_scrum_help %>
+  <%= link_to l(:label_ci_history), project_agile_xp_ci_history_path(@project, :from => @from, :to => @to), :class => 'icon icon-list' %>
+  <%= link_to l(:label_scrum_stats), project_scrum_stats_path(@project), :class => 'icon icon-stats' %>
+</div>
+
+<h2><%= h(@project.name) %> &mdash; <%= l(:label_agile_xp) %></h2>
+
+<%= form_tag(project_agile_xp_path(@project), :method => :get) do %>
+  <p>
+    <label for="xp_from"><%= l(:field_start_date) %></label>
+    <%= date_field_tag 'from', @from, :id => 'xp_from' %>
+    <label for="xp_to"><%= l(:field_end_date) %></label>
+    <%= date_field_tag 'to', @to, :id => 'xp_to' %>
+    <%= submit_tag l(:button_apply) %>
+  </p>
+<%- end -%>
+
+<div class="scrum-kpi-grid" id="xp-kpis">
+  <div class="scrum-kpi" id="xp-pairing">
+    <span class="scrum-kpi-label"><%= l(:label_pairing_sessions) %></span>
+    <strong class="scrum-kpi-value"><%= @pairing[:finished] %></strong>
+    <span class="scrum-kpi-note">
+      <%= l(:label_xp_minutes_paired, :minutes => @pairing[:minutes]) %> &middot;
+      <%= l(:label_xp_running_count, :count => @pairing[:running]) %>
+    </span>
+  </div>
+  <div class="scrum-kpi" id="xp-ci">
+    <span class="scrum-kpi-label"><%= l(:label_xp_pass_rate) %></span>
+    <strong class="scrum-kpi-value"><%= @ci[:pass_rate_pct] ? "#{@ci[:pass_rate_pct]}%" : '-' %></strong>
+    <span class="scrum-kpi-note"><%= l(:label_ci_status) %>: <%= @ci[:total] %></span>
+  </div>
+  <div class="scrum-kpi" id="xp-technical-work">
+    <span class="scrum-kpi-label"><%= l(:label_technical_work) %></span>
+    <strong class="scrum-kpi-value"><%= @technical_work[:share_pct] %>%</strong>
+    <span class="scrum-kpi-note">
+      <%= l(:label_work_type_spike_plural) %>: <%= @technical_work[:spike] %> &middot;
+      <%= l(:label_work_type_refactor_plural) %>: <%= @technical_work[:refactor] %>
+    </span>
+  </div>
+</div>
+
+<h3><%= l(:label_pairing_sessions) %></h3>
+<%- if @pairing[:per_member].empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <div class="box scrum-chart-box" id="xp-pairing-chart">
+    <%= scrum_column_chart(@pairing[:per_member].map { |row|
+                             [@users[row[:user_id]]&.name.to_s, row[:minutes]]
+                           }) %>
+  </div>
+  <table class="list" id="xp-pairing-members">
+    <thead>
+      <tr>
+        <th><%= l(:label_user) %></th>
+        <th class="num"><%= l(:label_pairing_driver) %></th>
+        <th class="num"><%= l(:label_pairing_navigator) %></th>
+        <th class="num"><%= l(:label_pairing_minutes) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @pairing[:per_member].each do |row| -%>
+        <tr>
+          <td><%= h(@users[row[:user_id]]&.name.to_s) %></td>
+          <td class="num"><%= row[:drive_sessions] %></td>
+          <td class="num"><%= row[:navigate_sessions] %></td>
+          <td class="num"><%= row[:minutes] %></td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+<%- end -%>
+
+<h3><%= l(:label_xp_pairs) %></h3>
+<%- if @pairing[:pairs].empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <table class="list" id="xp-pairs">
+    <thead>
+      <tr>
+        <th><%= l(:label_pairing_driver) %></th>
+        <th><%= l(:label_pairing_navigator) %></th>
+        <th class="num"><%= l(:label_pairing_sessions) %></th>
+        <th class="num"><%= l(:label_pairing_minutes) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @pairing[:pairs].each do |pair| -%>
+        <tr>
+          <td><%= h(@users[pair[:driver_id]]&.name.to_s) %></td>
+          <td><%= h(@users[pair[:navigator_id]]&.name.to_s) %></td>
+          <td class="num"><%= pair[:sessions] %></td>
+          <td class="num"><%= pair[:minutes] %></td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+<%- end -%>
+
+<h3><%= l(:label_ci_status) %></h3>
+<%- if @ci[:total].zero? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <div class="box scrum-chart-box" id="xp-ci-chart">
+    <%= scrum_column_chart(AgileCiStatus::STATES.map { |state|
+                             [l("label_ci_status_#{state}"), @ci[:by_state][state].to_f]
+                           }) %>
+  </div>
+  <table class="list" id="xp-ci-states">
+    <thead>
+      <tr>
+        <th><%= l(:label_ci_status) %></th>
+        <th class="num"><%= l(:label_issue_plural) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- AgileCiStatus::STATES.each do |state| -%>
+        <tr>
+          <td><%= l("label_ci_status_#{state}") %></td>
+          <td class="num"><%= @ci[:by_state][state] %></td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+<%- end -%>
+
+<h3><%= l(:label_technical_work) %></h3>
+<%- unless @technical_work[:mapped] -%>
+  <p class="nodata"><%= l(:text_xp_no_work_type_trackers) %></p>
+<%- else -%>
+  <table class="list" id="xp-technical-work-table">
+    <thead>
+      <tr>
+        <th><%= l(:label_work_type) %></th>
+        <th class="num"><%= l(:label_issue_plural) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><%= l(:label_work_type_spike_plural) %></td>
+        <td class="num"><%= @technical_work[:spike] %></td>
+      </tr>
+      <tr>
+        <td><%= l(:label_work_type_refactor_plural) %></td>
+        <td class="num"><%= @technical_work[:refactor] %></td>
+      </tr>
+      <tr>
+        <td><%= l(:label_issue_plural) %></td>
+        <td class="num"><%= @technical_work[:total] %></td>
+      </tr>
+    </tbody>
+  </table>
+<%- end -%>

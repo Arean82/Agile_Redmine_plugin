@@ -71,6 +71,47 @@ module ScrumHelper
     svg.html_safe
   end
 
+  # Horizontal-free column chart as inline SVG: values [[label, value], ...].
+  # Used for per-member pairing minutes and build-state counts; no JS, no library.
+  # options[:colors] overrides the colour per bar.
+  def scrum_column_chart(values, options = {})
+    return ''.html_safe if values.empty?
+
+    colors = options[:colors] || []
+    labels = values.map { |point| point[0].to_s }
+    numbers = values.map { |point| point[1].to_f }
+    max = numbers.max.to_f
+    max = 1.0 if max <= 0.0
+    plot_width = CHART_WIDTH - CHART_PAD_LEFT - CHART_PAD_RIGHT
+    plot_height = CHART_HEIGHT - CHART_PAD_TOP - CHART_PAD_BOTTOM
+    column_width = plot_width.to_f / values.size
+
+    svg = +''
+    svg << %(<svg viewBox="0 0 #{CHART_WIDTH} #{CHART_HEIGHT}" class="scrum-chart" role="img">)
+    [0.0, 0.5, 1.0].each do |fraction|
+      value = max * fraction
+      y = CHART_PAD_TOP + plot_height - (plot_height * fraction)
+      svg << %(<line x1="#{CHART_PAD_LEFT}" y1="#{y.round(1)}" x2="#{CHART_WIDTH - CHART_PAD_RIGHT}" y2="#{y.round(1)}" stroke="#e2e8f0"/>)
+      svg << %(<text x="#{CHART_PAD_LEFT - 6}" y="#{(y + 4).round(1)}" text-anchor="end" font-size="10" fill="#64748b">#{value.round(1)}</text>)
+    end
+    values.each_index do |index|
+      number = numbers[index]
+      bar_height = plot_height * (number / max)
+      x = CHART_PAD_LEFT + (column_width * index)
+      y = CHART_PAD_TOP + plot_height - bar_height
+      color = if colors.empty?
+                CFD_COLORS[index % CFD_COLORS.size]
+              else
+                colors[index % colors.size]
+              end
+      svg << %(<rect x="#{(x + 0.5).round(1)}" y="#{y.round(1)}" width="#{[column_width - 1.0, 1.0].max.round(1)}" height="#{bar_height.round(1)}" fill="#{color}"><title>#{h(labels[index])}: #{number.round(1)}</title></rect>)
+      label_x = (x + (column_width / 2.0)).round(1)
+      svg << %(<text x="#{label_x}" y="#{CHART_HEIGHT - 8}" text-anchor="middle" font-size="10" fill="#64748b">#{h(labels[index])}</text>)
+    end
+    svg << '</svg>'
+    svg.html_safe
+  end
+
   # Renders one stacked column per day. cfd: {:days => [{:date, :counts}], :status_ids => [...]}
   def scrum_stacked_day_chart(cfd, options = {})
     days = cfd[:days]

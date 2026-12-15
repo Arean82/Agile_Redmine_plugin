@@ -33,6 +33,13 @@
     end
     if project.module_enabled?(:kanban) && User.current.allowed_to?(:view_kanban, project)
       links << link_to(l(:label_agile_kanban), project_agile_kanban_path(project))
+      if AgileMethodologyProfile.practice?(project, :flow_efficiency)
+        links << link_to(l(:label_agile_lean), project_agile_lean_path(project))
+      end
+    end
+    if project.module_enabled?(:scrum) && User.current.allowed_to?(:view_sprint_board, project) &&
+       AgileMethodologyProfile.practice?(project, :pairing)
+      links << link_to(l(:label_agile_xp), project_agile_xp_path(project))
     end
     [project, links] unless links.empty?
   end.compact

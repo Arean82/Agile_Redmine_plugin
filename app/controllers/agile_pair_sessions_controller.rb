@@ -7,6 +7,7 @@ class AgilePairSessionsController < ApplicationController
 
   before_action :find_issue
   before_action :authorize
+  before_action :require_pairing_practice
 
   def index
     @sessions = @issue.agile_pair_sessions.recent.to_a

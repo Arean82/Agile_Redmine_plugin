@@ -73,6 +73,17 @@ class IssueAgilePanelTest < Redmine::IntegrationTest
     assert_select '#scrum-ci a.scrum-ci-link[href=?]', 'https://ci.example.com/build/7'
   end
 
+  def test_issue_page_lists_the_build_history
+    AgileCiStatus.record!(@issue.id, 'passed', 'ref-new', nil, Time.current - 30.minutes)
+
+    log_user('admin', 'admin')
+    get "/issues/#{@issue.id}"
+
+    assert_response :success
+    assert_select '#scrum-ci-history tr', :minimum => 2
+    assert_select '#scrum-ci-history', :text => /ref-new/
+  end
+
   def test_card_chip_shows_a_running_pairing_session
     log_user('admin', 'admin')
     get "/issues/#{@issue.id}"

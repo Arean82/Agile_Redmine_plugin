@@ -37,6 +37,15 @@ class ScrumSchedulesPageTest < Redmine::IntegrationTest
     assert_select 'div#helpDialog_', :text => /#{Regexp.escape(I18n.t(:help_settings_title))}/
   end
 
+  def test_settings_page_links_to_the_user_manual_and_always_shows_the_icon
+    log_user('admin', 'admin')
+    get '/settings/plugin/Agile_Redmine_plugin'
+
+    assert_response :success
+    assert_select 'a[href=?]', '/agile/manual', :text => I18n.t(:label_user_manual)
+    assert_select 'input[name=?]', 'settings[agile_menu_icon]', :count => 0
+  end
+
   def test_schedule_page_is_reachable_by_an_admin
     log_user('admin', 'admin')
     get '/scrum_schedules'

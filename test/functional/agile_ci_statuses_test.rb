@@ -14,6 +14,9 @@ class AgileCiStatusesTest < Redmine::ControllerTest
   TOKEN = 'pipeline-secret'.freeze
 
   def setup
+    @project = Project.find(1)
+    @project.enable_module!(:scrum)
+    @project.reload
     @issue = Issue.find(1)
     AgileCiStatus.where(:issue_id => @issue.id).delete_all
     Setting.plugin_Agile_Redmine_plugin =
@@ -77,6 +80,54 @@ class AgileCiStatusesTest < Redmine::ControllerTest
 
     assert_response 422
     assert_nil AgileCiStatus.latest_for(@issue.id)
+  end
+
+  def test_a_project_without_the_ci_status_practice_is_refused
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'scrum')
+
+    report
+
+    assert_response :forbidden
+    assert_nil AgileCiStatus.latest_for(@issue.id)
+  ensure
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
+  end
+
+  def test_an_xp_project_accepts_the_report
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'xp')
+
+    report
+
+    assert_response 201
+    assert_equal 'passed', AgileCiStatus.latest_for(@issue.id).state
+  ensure
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
+  end
+
+  def test_api_lists_the_build_history_newest_first
+    Setting.rest_api_enabled = '1'
+    token = Token.create!(:user => User.find(1), :action => 'api')
+    AgileCiStatus.record!(@issue.id, 'failed', 'ref-1', nil, Time.current - 2.hours)
+    AgileCiStatus.record!(@issue.id, 'passed', 'ref-2', nil, Time.current - 1.hour)
+
+    get :index, :params => { :issue_id => @issue.id, :format => 'json', :key => token.value }
+
+    assert_response :success
+    payload = JSON.parse(response.body)
+    assert_equal %w[passed failed], (payload['statuses'].map { |row| row['state'] })
+    assert_equal 'ref-2', payload['statuses'].first['ref']
+  end
+
+  def test_build_history_needs_the_ci_status_practice
+    Setting.rest_api_enabled = '1'
+    token = Token.create!(:user => User.find(1), :action => 'api')
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'scrum')
+
+    get :index, :params => { :issue_id => @issue.id, :format => 'json', :key => token.value }
+
+    assert_response :forbidden
+  ensure
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
   end
 
   def test_an_unknown_issue_is_not_found

@@ -1,0 +1,43 @@
+<% html_title(l(:label_ci_history)) %>
+
+<div class="contextual scrum-menu">
+  <%= render_scrum_help %>
+  <%= link_to l(:label_agile_xp), project_agile_xp_path(@project, :from => @from, :to => @to), :class => 'icon icon-stats' %>
+</div>
+
+<h2><%= h(@project.name) %> &mdash; <%= l(:label_ci_history) %></h2>
+
+<%= form_tag(project_agile_xp_ci_history_path(@project), :method => :get) do %>
+  <p>
+    <label for="xp_ci_from"><%= l(:field_start_date) %></label>
+    <%= date_field_tag 'from', @from, :id => 'xp_ci_from' %>
+    <label for="xp_ci_to"><%= l(:field_end_date) %></label>
+    <%= date_field_tag 'to', @to, :id => 'xp_ci_to' %>
+    <%= submit_tag l(:button_apply) %>
+  </p>
+<%- end -%>
+
+<%- if @ci_history.empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <table class="list" id="xp-ci-history-table">
+    <thead>
+      <tr>
+        <th><%= l(:label_issue) %></th>
+        <th><%= l(:label_ci_status) %></th>
+        <th><%= l(:label_ci_build_ref) %></th>
+        <th><%= l(:field_updated_on) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @ci_history.each do |row| -%>
+        <tr>
+          <td><%= link_to("##{row[:issue_id]} #{row[:subject]}", issue_path(row[:issue_id])) %></td>
+          <td><span class="scrum-ci-badge scrum-ci-<%= row[:state] %>"><%= l("label_ci_status_#{row[:state]}") %></span></td>
+          <td><%= h(row[:ref].to_s) %></td>
+          <td><%= format_time(row[:reported_at], true) %></td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+<%- end -%>

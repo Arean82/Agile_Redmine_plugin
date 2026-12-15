@@ -2,7 +2,7 @@
 
 **Methodology-neutral agile delivery for Redmine: Scrum, Kanban, Scrumban, Lean and XP on one plugin — pick a methodology per project and the screens follow.**
 
-[![Version](https://img.shields.io/badge/version-1.3.1-green.svg)](https://github.com/Arean82/Agile_Redmine_plugin/releases)
+[![Version](https://img.shields.io/badge/version-1.3.2-green.svg)](https://github.com/Arean82/Agile_Redmine_plugin/releases)
 [![Redmine](https://img.shields.io/badge/redmine->=6.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
 [![Ruby](https://img.shields.io/badge/ruby->=3.3-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
 [![License: GPLv2](https://img.shields.io/badge/License-GPLv2-blue.svg)](license.txt)
@@ -14,7 +14,7 @@
 | --- | --- |
 | **Compatibility** | Redmine 6.0 – 7.x · Ruby 3.3+ · Rails 7.2+ · MySQL, PostgreSQL, SQLite |
 | **Licence** | GNU General Public License v2 or later |
-| **Stability** | 1.3.1 — 79 documented API operations, 78 Ruby test files, 6 JavaScript test files |
+| **Stability** | 1.3.2 — 83 documented API operations, 81 Ruby test files, 6 JavaScript test files |
 
 ---
 
@@ -78,12 +78,13 @@ active for the project at that moment.
 | Kanban | Boards, WIP limits and column policies, flow metrics |
 | Scrumban | Sprints, product backlog, boards, WIP limits and column policies, flow metrics, release plan |
 | Lean | Boards, WIP limits and column policies, flow metrics, plus flow efficiency, wait time, WIP age, rework and the value stream |
-| XP | Everything in Scrum, plus spike/refactor trackers, pairing sessions, build status and the technical-work slice of the statistics |
+| XP | Everything in Scrum, plus pairing sessions, build status and the XP dashboard. It does **not** turn on the Lean metrics — add them as extra practices if the team wants them |
 
 What the profile gates: the **Sprint**, **Product backlog** and **Kanban** project
 menu entries, the **Sprints** and **Product backlogs** project settings tabs, the
 **XP panels** on an issue (pairing, build status), the **build-state filter** on a
-Kanban board and the **chips** on cards (work type, build state, running pairing).
+Kanban board, the **XP** project menu entry and dashboard, and the **chips** on
+cards (work type, build state, running pairing).
 WBS and Agile Gantt are **not** governed by the profile — they follow their own
 project modules. The profile never deletes issues, sprints or boards, never toggles
 a Redmine module and never changes permissions; clearing the field restores every
@@ -221,8 +222,11 @@ modules, so a project can enable any combination without enabling Sprints.
   classified per stage; the Lean settings tab holds the flow-efficiency target and
   an optional waste reason field. Cards show the age in status and the blocked
   days, and the issue page shows the issue's flow history (days per status).
-- **One Agile menu** — a single configurable entry opens an Agile hub that lists
-  every global board and every project's Scrum, WBS, Gantt and Kanban links.
+- **One Agile menu** — a single configurable entry, always drawn with the plugin
+  icon, opens an Agile hub that lists every global board and every project's
+  Scrum, WBS, Gantt and Kanban links plus the Lean and XP dashboards the project's
+  methodology enables. The *Agile (global)* settings tab also carries a **User
+  Manual** button that opens `USER_MANUAL.md` in a popup (`/agile/manual`).
 
 ### XP practices
 
@@ -246,6 +250,24 @@ over the API:
   results are kept. The issue page shows the newest state, its time, ref and a
   link to the build details (`http://` / `https://` only), the cards show the
   same state as a chip, and the Kanban board filters by it.
+
+#### The XP dashboard
+
+With the XP profile (or with `pairing` / `ci_status` added as extra practices) the
+project menu has an **XP** entry, `/projects/:project_id/xp`, showing for a date
+range: pairing sessions and minutes, pairing minutes per member (bar chart), the
+pairs that worked together, build states with the **pass rate** (passed over the
+passed + failed builds), and the share of technical work (spike + refactor issues
+against all issues). **Build history**, `/projects/:project_id/xp/ci_history`, lists
+the newest build states reported in the range. The same numbers are at
+`GET /projects/:project_id/xp.json` and `GET /projects/:project_id/xp/pairing.json`;
+an issue's own build history is `GET /issues/:issue_id/ci_statuses.json` and shows
+on the issue page under the newest state.
+
+What the plugin does **not** model, by design: test-first programming (Redmine has
+no test data), whole team / on-site customer, coding standards, metaphor and the
+40-hour week. Sustainable pace could be derived from time entries but is not
+reported.
 
 ### Definition of Done on the issue
 
@@ -399,10 +421,10 @@ tell you to run the migration task, instead of failing with a database error.
 
 | Task | Purpose | Safe to repeat |
 | --- | --- | --- |
-| `…:demo:configure` | Set the five plugin settings the demo needs, snapshotting the previous values | No — refused while a snapshot exists |
+| `…:demo:configure` | Set the plugin settings the demo needs (seven keys when a third and fourth tracker exist), snapshotting the previous values | No — refused while a snapshot exists |
 | `…:demo:create` | Build the demo project | No — refused while the demo project exists |
 | `…:demo:status` | Report what the demo currently contains, including whether the settings are configured | Yes — read-only |
-| `…:demo:unconfigure` | Restore the plugin settings, deleting the custom field the demo created | Yes — reports “nothing to restore” when absent |
+| `…:demo:unconfigure` | Restore the plugin settings, deleting the custom fields the demo created | Yes — reports “nothing to restore” when absent |
 | `…:demo:remove` | Delete exactly the demo project and its saved view | Yes — reports “nothing to remove” when absent |
 
 ```bash
@@ -422,9 +444,10 @@ bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:unconfigure RAILS_ENV
 
 ### Why settings are a separate task
 
-The five settings — story points custom field, PBI trackers, task trackers, task
-statuses, PBI statuses — are stored **once for the whole installation**, not per
-project. With them blank the sprint board filters on empty tracker and status lists
+The settings — story points custom field, PBI trackers, task trackers, task
+statuses, PBI statuses, and the spike and refactor trackers when the installation
+has a third and fourth tracker — are stored **once for the whole installation**,
+not per project. With them blank the sprint board filters on empty tracker and status lists
 and renders no PBIs and no tasks at all, which is why a demo project alone can look
 empty.
 
@@ -433,16 +456,20 @@ explicitly:
 
 - it records the previous value of every key it overwrites, in
   `agile_demo_setting_snapshots`;
-- it creates an integer custom field named **Story points** only when no such field
-  is already selected;
+- it creates the custom fields the plugin reads only when they are missing — an
+  integer **Story points** field, a list **Class of service** field (options
+  *Expedite*, *Standard*, *Fixed date*, *Intangible*) and a boolean **Blocked**
+  field — and attaches each one to **all trackers**, because a field that is not
+  attached to an issue's tracker is invisible to that issue;
 - `demo:unconfigure` writes the snapshot back, and **keeps** any key you changed
   after configuring — it reports those keys instead of silently reverting them;
 - the custom field is deleted only if the demo created it and no issue holds a value
   in it.
 
 What `demo:configure` chooses: the first tracker by sort order for PBIs, the second
-(else the first) for tasks, every open issue status for both status sets, and the
-**Story points** field for points.
+(else the first) for tasks, every open issue status for both status sets, the
+**Story points** field for points, the **Class of service** list field and the
+**Blocked** boolean field.
 
 
 ### What `demo:create` builds
@@ -450,21 +477,24 @@ What `demo:configure` chooses: the first tracker by sort order for PBIs, the sec
 | Area | Contents |
 | --- | --- |
 | **Project** | `agile-demo` (*Agile Demo*), private, with the modules **Scrum**, **WBS**, **Agile Gantt** and **Kanban** enabled |
+| **Members** | the administrator who ran the task as **Manager** and up to three other active users as **Developer**, so the Members tab, the assignee and the efforts are not empty |
 | **Sprints** | one product backlog, **two closed** sprints and **one open** sprint, all dated relative to today |
 | **Work items** | 3 PBIs per sprint with 2 child tasks each, plus 8 product-backlog PBIs |
+| **Methodology** | the **Scrum** preset plus the Lean and XP extras (`flow_efficiency`, `wait_times`, `wip_age`, `rework`, `value_stream`, `pairing`, `ci_status`), so the Methodology tab is filled and every Lean and XP dashboard stays reachable |
 | **Story points** | written to the custom field selected by `demo:configure`; skipped silently when no field is configured |
+| **Class of service and blocked** | the first open PBI is **Expedite**, the second **Fixed date**, and one open task is marked **Blocked**, so the expedite chip, the WIP exemption and the blocked-days chip have data |
 | **History** | closed items are closed **through a journal** and backdated inside their sprint window, so burndown, cumulative flow and cycle time have real data rather than a status closed from birth; each closed PBI passes through a working status first, so the Lean metrics see a queue span and a working span |
-| **Efforts** | one `SprintEffort` per project member per sprint; `PendingEffort` rows for open tasks so capacity and effort charts render |
+| **Efforts** | one `SprintEffort` per member per **working day** of each sprint (6 hours, weekends skipped), because efforts are stored per day; `PendingEffort` rows for open tasks so capacity and effort charts render |
 | **Retrospectives** | filled in on both closed sprints |
 | **Dependencies** | a `precedes` chain in the open sprint, so the Gantt **critical path** and the dependency graph have edges to draw |
 | **Kanban** | a board named *Demo delivery board* with four columns, WIP limits, one column policy and the first column marked as a **queue** stage (`stage_type: waiting`) |
 | **Lean** | `AgileLeanSetting` with a flow-efficiency target of 60 %; the queue column above plus the journal stops make the Lean dashboard show flow efficiency, wait time and the value stream instead of zeros |
 | **Definition of Done** | two lines (*Tests pass* required, *Code reviewed* optional), both ticked on the first closed PBI |
-| **XP practices** | three pairing sessions on an open PBI (one running, two finished) and two build states (one passed, one failed) with a build URL |
+| **XP practices** | three pairing sessions on an open PBI (one running, two finished), two build states (one passed, one failed) with a build URL, and — once `demo:configure` has mapped a third and fourth tracker — one spike and one refactor issue in the open sprint |
 | **Saved view** | a global-board view *Demo: expedite first* with a colour rule |
 
 Open `/projects/agile-demo` after the task completes: the backlog, board, WBS,
-Gantt, Kanban and portfolio all have content.
+Gantt, Kanban, Lean, XP, project settings and the Members tab all have content.
 
 ### Reinstalling after an uninstall
 
@@ -546,12 +576,13 @@ methodology needs. It never hides data and never changes permissions.
 | Kanban | Boards, WIP limits and column policies, flow metrics |
 | Scrumban | Sprints, product backlog, boards, WIP limits and column policies, flow metrics, release plan |
 | Lean | Boards, WIP limits and column policies, flow metrics, plus flow efficiency, wait time, WIP age, rework and the value stream |
-| XP | Everything in Scrum plus pairing sessions and build status |
+| XP | Everything in Scrum, plus pairing sessions, build status and the XP dashboard (not the Lean metrics; add those as extra practices) |
 
 What the profile gates: the **Sprint**, **Product backlog** and **Kanban** project
 menu entries, the **Sprints** and **Product backlogs** project settings tabs, the XP
 panels on an issue (pairing, build status), the **build-state filter** on a Kanban
-board and the chips on cards (work type, build state, running pairing). WBS and
+board, the **XP** project menu entry and dashboard, and the chips on cards (work
+type, build state, running pairing). WBS and
 Agile Gantt are independent project modules and are not governed by the profile. It
 never hides data, never toggles a Redmine module and never changes permissions. The
 same data is available over the API at
@@ -658,10 +689,9 @@ boards it reaches.
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `enable_global_agile` | off | Master switch. Off means no Agile entry in any menu and the Agile Portfolio returns 403 |
-| `enable_global_board` | off | Show the global board link inside the Agile hub (`/agile`) |
+| `enable_global_board` | off | Show the Global board link inside the Agile hub (`/agile`) |
 | `agile_menu_location` | `top_menu` | Where the single Agile entry is shown: `top_menu`, `account_menu`, `admin_menu` (administrators only) or `none` |
 | `agile_menu_caption` | empty | Custom caption for the Agile entry; empty uses the translation |
-| `agile_menu_icon` | on | Show the plugin's Agile icon next to the entry |
 
 ---
 
@@ -796,6 +826,10 @@ document cannot advertise an endpoint a client cannot call.
 | `GET` | `/projects/:project_id/lean.json` | Lean flow metrics: flow efficiency, wait time, WIP age, rework, forecast, value stream |
 | `PUT` | `/projects/:project_id/lean.json` | Update the per-project Lean settings (`flow_efficiency_target`, `waste_custom_field_id`) |
 | `GET` | `/projects/:project_id/lean/value_stream.json` | Value stream of the project board: stage dwell time and share |
+| `GET` | `/projects/:project_id/xp.json` | XP dashboard metrics: pairing, build pass rate, technical work share |
+| `GET` | `/projects/:project_id/xp/pairing.json` | Pairing totals per member and per pair over a date range |
+| `GET` | `/projects/:project_id/xp/ci_history.json` | Newest build states reported in the project over a date range |
+| `GET` | `/issues/:issue_id/ci_statuses.json` | Build state history of an issue (newest first, at most 50) |
 | `GET` | `/agile/program.json` | Program board: epics with per-sprint progress |
 | `GET` | `/projects/:project_id/kanban_boards.json` | List the project's Kanban boards |
 | `GET` | `/projects/:project_id/kanban_boards/:id.json` | One board with columns, WIP limits and policies |
@@ -992,7 +1026,7 @@ checklist. Report vulnerabilities privately — never in a public issue.
 
 ## Documentation
 
-- [CHANGELOG.md](CHANGELOG.md) — release history for 1.3.1, 1.3.0, 1.2.0, 1.1.0 and
+- [CHANGELOG.md](CHANGELOG.md) — release history for 1.3.2, 1.3.1, 1.3.0, 1.2.0, 1.1.0 and
   1.0.0, plus the sections kept from earlier releases.
 - [RELEASE_NOTES.md](RELEASE_NOTES.md) — the same history as release bodies, so
   `gh release create --notes-file` publishes the full record.

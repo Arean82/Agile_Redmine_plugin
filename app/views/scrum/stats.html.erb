@@ -1,4 +1,7 @@
 <div class="contextual scrum-menu">
+  <%- if agile_practice?(:pairing) -%>
+    <%= link_to l(:label_agile_xp), project_agile_xp_path(@project), :class => 'icon icon-stats' %>
+  <%- end -%>
   <%= link_to(l(:button_back), project_path(@project), :class => 'icon icon-cancel') %>
   <%= render_scrum_help %>
 </div>

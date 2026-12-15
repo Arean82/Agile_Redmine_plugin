@@ -42,6 +42,43 @@ class AgilePairSessionTest < ActiveSupport::TestCase
     assert session.errors[:started_at].any?
   end
 
+  def test_driver_and_navigator_must_be_different_people
+    session = AgilePairSession.new(:issue_id => @issue.id, :driver_id => 1, :navigator_id => 1,
+                                   :started_at => Time.zone.parse('2026-01-05 10:00'))
+
+    assert_not session.valid?
+    assert session.errors[:navigator_id].any?
+  end
+
+  def test_ended_at_must_be_after_started_at
+    session = AgilePairSession.new(:issue_id => @issue.id, :driver_id => 1, :navigator_id => 2,
+                                   :started_at => Time.zone.parse('2026-01-05 10:00'),
+                                   :ended_at => Time.zone.parse('2026-01-05 09:00'))
+
+    assert_not session.valid?
+    assert session.errors[:ended_at].any?
+  end
+
+  def test_only_one_session_may_run_on_an_issue
+    AgilePairSession.create!(:issue_id => @issue.id, :driver_id => 1, :navigator_id => 2,
+                             :started_at => Time.zone.parse('2026-01-05 10:00'))
+    second = AgilePairSession.new(:issue_id => @issue.id, :driver_id => 1, :navigator_id => 2,
+                                  :started_at => Time.zone.parse('2026-01-05 11:00'))
+
+    assert_not second.valid?
+    assert second.errors[:base].any?
+  end
+
+  def test_a_finished_session_does_not_block_a_new_one
+    AgilePairSession.create!(:issue_id => @issue.id, :driver_id => 1, :navigator_id => 2,
+                             :started_at => Time.zone.parse('2026-01-05 10:00'),
+                             :ended_at => Time.zone.parse('2026-01-05 10:30'))
+    later = AgilePairSession.new(:issue_id => @issue.id, :driver_id => 1, :navigator_id => 2,
+                                 :started_at => Time.zone.parse('2026-01-05 11:00'))
+
+    assert later.valid?
+  end
+
   def test_a_session_needs_a_driver_and_a_navigator
     session = AgilePairSession.new(:issue_id => @issue.id, :started_at => Time.current,
                                    :driver_id => 1)

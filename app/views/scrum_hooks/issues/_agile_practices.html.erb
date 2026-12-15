@@ -81,7 +81,7 @@
           </tr>
         </thead>
         <tbody>
-          <%- sessions.reject { |session| session.ended_at.nil? }.first(5).each do |session| -%>
+          <%- sessions.reject { |session| session.ended_at.nil? }.each do |session| -%>
             <tr>
               <td><%= h(session.driver&.name.to_s) %></td>
               <td><%= h(session.navigator&.name.to_s) %></td>
@@ -98,6 +98,7 @@
 <%- if AgileMethodologyProfile.practice?(project, :wait_times) -%>
   <%- spans = agile_issue_status_spans(@issue) -%>
   <%- unless spans.empty? -%>
+    <%- flow_statuses = IssueStatus.where(:id => spans.map { |row| row[:status_id] }).index_by(&:id) -%>
     <div class="box scrum-flow-history" id="scrum-flow-history">
       <h3><%= l(:label_issue_flow_history) %></h3>
       <table class="list">
@@ -111,7 +112,7 @@
         <tbody>
           <%- spans.each do |row| -%>
             <tr class="<%= row[:waiting] ? 'scrum-stage-waiting' : 'scrum-stage-working' %>">
-              <td><%= h(IssueStatus.find_by(:id => row[:status_id])&.name.to_s) %></td>
+              <td><%= h(flow_statuses[row[:status_id]]&.name.to_s) %></td>
               <td><%= row[:waiting] ? l(:label_stage_waiting) : l(:label_stage_working) %></td>
               <td class="num"><%= row[:days] %></td>
             </tr>
@@ -138,6 +139,27 @@
                       :target => '_blank', :rel => 'noopener noreferrer', :class => 'scrum-ci-link' %>
         <%- end -%>
       </p>
+      <%- history = @issue.agile_ci_statuses.recent.limit(5).to_a -%>
+      <%- if history.size > 1 -%>
+        <table class="list scrum-ci-history" id="scrum-ci-history">
+          <thead>
+            <tr>
+              <th><%= l(:label_ci_status) %></th>
+              <th><%= l(:label_ci_build_ref) %></th>
+              <th><%= l(:label_date) %></th>
+            </tr>
+          </thead>
+          <tbody>
+            <%- history.each do |row| -%>
+              <tr>
+                <td><span class="scrum-ci-badge scrum-ci-<%= row.state %>"><%= l("label_ci_status_#{row.state}") %></span></td>
+                <td><%= h(row.ref.to_s) %></td>
+                <td><%= format_time(row.reported_at, true) %></td>
+              </tr>
+            <%- end -%>
+          </tbody>
+        </table>
+      <%- end -%>
     </div>
   <%- end -%>
 <%- end -%>

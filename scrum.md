@@ -446,6 +446,10 @@ GET /issues/:id/tasks.json
 | `GET` | `/projects/:project_id/lean.json` | Lean flow metrics of the project: flow efficiency, wait time, WIP age, rework, forecast, value stream |
 | `PUT` | `/projects/:project_id/lean.json` | Update the per-project Lean settings (`flow_efficiency_target`, `waste_custom_field_id`) |
 | `GET` | `/projects/:project_id/lean/value_stream.json` | Value stream of the project board: stage dwell time and share |
+| `GET` | `/projects/:project_id/xp.json` | XP dashboard metrics: pairing, build pass rate, technical work share |
+| `GET` | `/projects/:project_id/xp/pairing.json` | Pairing totals per member and per pair over a date range |
+| `GET` | `/projects/:project_id/xp/ci_history.json` | Newest build states reported in the project over a date range |
+| `GET` | `/issues/:issue_id/ci_statuses.json` | Build state history of an issue (newest first, at most 50) |
 | `GET` | `/agile/program.json` | Program board: epics with per-sprint progress |
 | `GET` | `/scrum_board_queries.json` | The current user's saved board views |
 | `POST` | `/scrum_board_queries.json` | Create a saved view (`name`, `filters`, `color_rules`) |

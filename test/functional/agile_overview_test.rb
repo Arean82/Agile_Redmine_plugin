@@ -12,6 +12,11 @@ class AgileOverviewTest < Redmine::ControllerTest
   def setup
     @project = Project.find(1)
     @project.enable_module!(:scrum)
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
+  end
+
+  def teardown
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
   end
 
   def test_requires_login
@@ -26,5 +31,32 @@ class AgileOverviewTest < Redmine::ControllerTest
     assert_response :success
     assert_select 'h2', /Agile boards/
     assert_select 'td', /eCookbook/
+  end
+
+  def test_hub_links_lean_and_xp_only_when_the_methodology_enables_them
+    @request.session[:user_id] = 1
+    @project.enable_module!(:kanban)
+    @project.reload
+
+    # No profile keeps every artefact available, so both links are there.
+    get :index
+    assert_response :success
+    assert_select 'a[href$="/lean"]'
+    assert_select 'a[href$="/xp"]'
+
+    # A Scrum profile turns both engineering sets off.
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'scrum')
+    get :index
+    assert_response :success
+    assert_select 'a[href$="/lean"]', :count => 0
+    assert_select 'a[href$="/xp"]', :count => 0
+
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'lean',
+                                    :extra_practices => 'pairing')
+    get :index
+    assert_response :success
+    assert_select 'a[href$="/lean"]'
+    assert_select 'a[href$="/xp"]'
   end
 end

@@ -86,6 +86,38 @@ class AgilePairSessionsTest < Redmine::ControllerTest
     assert_response :not_found
   end
 
+  def test_a_project_without_the_pairing_practice_is_refused
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'scrum')
+
+    post :create, :params => { :issue_id => @issue.id, :driver_id => 1, :navigator_id => 3 }
+
+    assert_response :forbidden
+    assert_equal 0, AgilePairSession.where(:issue_id => @issue.id).count
+  ensure
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
+  end
+
+  def test_a_project_without_the_pairing_practice_is_refused_by_the_api_too
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'kanban')
+
+    get :index, :params => { :issue_id => @issue.id, :format => 'json', :key => @token.value }
+
+    assert_response :forbidden
+  ensure
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
+  end
+
+  def test_an_xp_project_keeps_the_pairing_sessions
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'xp')
+
+    post :create, :params => { :issue_id => @issue.id, :driver_id => 1, :navigator_id => 3 }
+
+    assert_response :redirect
+    assert_equal 1, AgilePairSession.where(:issue_id => @issue.id).count
+  ensure
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
+  end
+
   def test_starting_needs_the_log_pair_session_permission
     @request.session[:user_id] = 4
 

@@ -33,5 +33,21 @@ module Scrum
     def require_flow_metrics_practice
       require_practice(:flow_metrics)
     end
+
+    def require_pairing_practice
+      require_practice(:pairing)
+    end
+
+    def require_ci_status_practice
+      require_practice(:ci_status)
+    end
+
+    # For controllers that resolve an issue instead of the project (the inbound
+    # build endpoint has no project context before the issue is found).
+    def practice_enabled?(project, practice)
+      return true if project.nil?
+
+      ::AgileMethodologyProfile.practice?(project, practice)
+    end
   end
 end

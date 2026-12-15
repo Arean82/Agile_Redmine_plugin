@@ -3,6 +3,9 @@
 <h2><%= h(@project.name) %> &mdash; <%= h(@board.name) %></h2>
 
 <div class="contextual">
+  <%- if AgileMethodologyProfile.practice?(@project, :pairing) -%>
+    <%= link_to l(:label_agile_xp), project_agile_xp_path(@project), :class => 'icon icon-stats' %>
+  <%- end -%>
   <%= link_to l(:label_board_flow), project_board_flow_path(@project, @board), :class => 'icon icon-stats' %>
   <%= link_to l(:label_kanban_boards), project_kanban_boards_path(@project), :class => 'icon icon-list' %>
   <%= link_to l(:label_agile_kanban), project_agile_kanban_path(@project), :class => 'icon icon-kanban' %>

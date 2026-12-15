@@ -83,11 +83,15 @@ resources :projects do
   get   "lean/value_stream",  :to => "agile_lean#value_stream", :as => :agile_lean_value_stream
   patch "lean",               :to => "agile_lean#update"
   put   "lean",               :to => "agile_lean#update"
+  get   "xp",                 :to => "agile_xp#index",      :as => :agile_xp
+  get   "xp/pairing",         :to => "agile_xp#pairing",    :as => :agile_xp_pairing
+  get   "xp/ci_history",      :to => "agile_xp#ci_history", :as => :agile_xp_ci_history
 end
 
 get  "issues/:issue_id/pair_sessions", :to => "agile_pair_sessions#index", :as => :issue_pair_sessions
 patch "issues/:issue_id/dod_checks", :to => "agile_dod_checks#update", :as => :issue_dod_checks
 put   "issues/:issue_id/dod_checks", :to => "agile_dod_checks#update"
+get   "issues/:issue_id/ci_statuses", :to => "agile_ci_statuses#index", :as => :issue_ci_statuses
 post "issues/:issue_id/pair_sessions", :to => "agile_pair_sessions#create"
 post "issues/:issue_id/pair_sessions/:id/stop", :to => "agile_pair_sessions#stop", :as => :issue_pair_session_stop
 post "agile/ci_status", :to => "agile_ci_statuses#create", :as => :agile_ci_status
@@ -98,6 +102,7 @@ get "scrum/board", :controller => :scrum, :action => :global_board, :as => :scru
 
 resources :scrum_board_queries, :only => [:index, :create, :update, :destroy]
 get "agile", :controller => :agile_overview, :action => :index, :as => :agile_overview
+get "agile/manual", :controller => :agile_manual, :action => :show, :as => :agile_manual
 get "agile/portfolio", :controller => :agile_portfolio, :action => :index, :as => :agile_portfolio
 post "agile/portfolio/update_status", :controller => :agile_portfolio, :action => :update_status, :as => :agile_portfolio_update_status
 get "agile/program", :controller => :agile_program, :action => :index, :as => :agile_program

@@ -4,10 +4,10 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| < 1.0   | :x:                |
+| 1.3.x   | :white_check_mark: |
+| < 1.3   | :x:                |
 
-Only the latest 1.0.x release receives security fixes. Older releases are
+Only the latest release line receives security fixes. Older releases are
 superseded; upgrade before reporting.
 
 ## Reporting a Vulnerability
@@ -145,6 +145,17 @@ user id submitted by the browser is not trusted.
 | `PUT /projects/:id/lean(.json)` | `manage_agile_methodology` permission; the target is validated to 1-100 |
 | Board column `stage_type` (`create_column`, `update_column`) | `edit_kanban`; the value is restricted to `working` or `waiting` |
 | Practice gate (`Scrum::PracticeGate`) | a practice the profile does not enable answers 403 to the page and to the JSON API, on top of the permission check |
+
+## Newer surfaces (1.3.2)
+
+| Surface | Authentication and authorisation |
+| --- | --- |
+| `GET /projects/:id/xp(.json)`, `GET /projects/:id/xp/pairing(.json)` | `view_sprint_board` and the `pairing` practice enabled by the methodology profile |
+| `GET /projects/:id/xp/ci_history(.json)` | `view_sprint_board` and the `ci_status` practice |
+| `GET /issues/:id/ci_statuses(.json)` | `view_sprint_board`, the issue loaded through `Issue.visible`, and the `ci_status` practice |
+| Pairing start/stop (`/issues/:id/pair_sessions`) | `log_pair_session` and the `pairing` practice; driver and navigator must differ, only one active session per issue, `ended_at` must be after `started_at` |
+| Inbound build report (`POST /agile/ci_status.json`) | `ci_token` compared in constant time, and the issue's project must enable the `ci_status` practice, otherwise 403 |
+| `GET /agile/manual` | Signed-in user only; it serves the plugin's own `USER_MANUAL.md` from the plugin directory, with no user input in the path |
 
 ## Hardening Checklist
 

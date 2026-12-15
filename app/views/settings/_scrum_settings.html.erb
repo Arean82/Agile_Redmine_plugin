@@ -552,10 +552,11 @@
     <em><%= l(:text_agile_menu_caption_help) %></em>
   </p>
   <p>
-    <%= label_tag 'settings_agile_menu_icon', l(:label_setting_agile_menu_icon) %>
-    <%= hidden_field_tag 'settings[agile_menu_icon]', '0' %>
-    <%= check_box_tag 'settings[agile_menu_icon]', '1', Scrum::Setting.agile_menu_icon %>
-    <em><%= l(:text_agile_menu_icon_help) %></em>
+    <%= label_tag 'scrum_user_manual', l(:label_user_manual) %>
+    <%= link_to l(:label_user_manual), agile_manual_path,
+                :class => 'icon icon-help',
+                :onclick => "window.open(this.href, 'Agile_Redmine_plugin_manual', " \
+                            "'width=1100,height=850,scrollbars=yes,resizable=yes'); return false;" %>
   </p>
 </fieldset>
 

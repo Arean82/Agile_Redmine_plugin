@@ -37,7 +37,7 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
   name              'Agile Redmine plugin'
   author            'Arean Narrayan'
   description       'Methodology-neutral agile delivery for Redmine: Scrum, Kanban, Scrumban, Lean or XP per project — sprints and product backlog, Kanban boards with WIP limits and classes of service, board flow metrics, WBS, Agile Gantt with critical path, program and portfolio boards, retrospectives, planning poker, XP pairing and build status, Definition of Done, reports and webhooks'
-  version           '1.3.1'
+  version           '1.3.2'
   url               'https://github.com/Arean82/Agile_Redmine_plugin'
   author_url        'https://github.com/Arean82'
   requires_redmine  :version_or_higher => '6.0.0'
@@ -58,7 +58,9 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
                     :require => :member
     permission      :view_sprint_board,
                     {:sprints => [:index, :show, :retrospective, :roadmap, :epics, :wbs],
-                     :scrum => [:pbi_tasks]}
+                     :scrum => [:pbi_tasks],
+                     :agile_xp => [:index, :pairing, :ci_history],
+                     :agile_ci_statuses => [:index]}
     permission      :edit_sprint_board,
                     {:sprints => [:change_issue_status, :sort, :save_retrospective, :quick_note,
                                   :wbs_reparent, :wbs_create_child],
@@ -138,31 +140,23 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
     :admin_menu => { :after => :users }
   }
   agile_menu_positions.each do |menu_name, position|
-    [
-      { :suffix => '_icon', :icon => 'agile', :icon_enabled => true },
-      { :suffix => '', :icon => nil, :icon_enabled => false }
-    ].each do |variant|
-      options = {
-        :caption => Proc.new { |_project| Scrum::Setting.agile_menu_caption.presence || I18n.t(:label_agile_global) },
-        :html => { :class => 'scrum-agile-menu' },
-        :if => Proc.new {
-          User.current.logged? &&
-            Scrum::Setting.enable_global_agile &&
-            Scrum::Setting.agile_menu_location == menu_name.to_s &&
-            Scrum::Setting.agile_menu_icon == variant[:icon_enabled] &&
-            (menu_name != :admin_menu || User.current.admin?)
-        }
+    options = {
+      :caption => Proc.new { |_project| Scrum::Setting.agile_menu_caption.presence || I18n.t(:label_agile_global) },
+      :html => { :class => 'scrum-agile-menu' },
+      :icon => 'agile',
+      :plugin => :Agile_Redmine_plugin,
+      :if => Proc.new {
+        User.current.logged? &&
+          Scrum::Setting.enable_global_agile &&
+          Scrum::Setting.agile_menu_location == menu_name.to_s &&
+          (menu_name != :admin_menu || User.current.admin?)
       }
-      if variant[:icon]
-        options[:icon] = variant[:icon]
-        options[:plugin] = :Agile_Redmine_plugin
-      end
-      options.merge!(position)
-      menu menu_name,
-           :"agile_overview_#{menu_name}#{variant[:suffix]}",
-           { :controller => :agile_overview, :action => :index },
-           options
-    end
+    }
+    options.merge!(position)
+    menu menu_name,
+         :"agile_overview_#{menu_name}_icon",
+         { :controller => :agile_overview, :action => :index },
+         options
   end
 
   menu              :project_menu, :product_backlog, {:controller => :product_backlog, :action => :index},
@@ -181,6 +175,9 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
   menu              :project_menu, :agile_lean, {:controller => :agile_lean, :action => :index},
                     :caption => :label_agile_lean, :after => :agile_kanban, :param => :project_id,
                     :if => Proc.new {|project| ::AgileMethodologyProfile.practice?(project, :flow_efficiency)}
+  menu              :project_menu, :agile_xp, {:controller => :agile_xp, :action => :index},
+                    :caption => :label_agile_xp, :after => :agile_lean, :param => :project_id,
+                    :if => Proc.new {|project| ::AgileMethodologyProfile.practice?(project, :pairing)}
 
   settings          :default => {:create_journal_on_pbi_position_change => '0',
                                  :class_of_service_custom_field_id => nil,
@@ -241,7 +238,6 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
                                  :blocker_escalation_email => '0',
                                  :agile_menu_location => 'top_menu',
                                  :agile_menu_caption => '',
-                                 :agile_menu_icon => '1',
                                  :enable_global_agile => '0',
                                  :enable_global_board => '0',
                                  :wip_limit => 6,

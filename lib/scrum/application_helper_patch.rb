@@ -284,6 +284,19 @@ module Scrum
                       :title => l(:label_age_in_status_hint))
         end
 
+        # A card shortcut to the pairing form on the issue page, for an issue that
+        # is not paired right now.
+        def agile_pair_link(issue)
+          return nil unless ::AgileMethodologyProfile.practice?(issue.project, :pairing)
+          return nil unless User.current.allowed_to?(:log_pair_session, issue.project)
+          return nil if issue.closed?
+          return nil if issue.agile_pair_sessions.active.exists?
+
+          link_to(l(:label_pairing_start), issue_path(issue, :anchor => 'scrum-pairing'),
+                  :class => 'scrum-xp-badge scrum-xp-pair-link',
+                  :title => l(:label_pairing_start_hint))
+        end
+
         def agile_blocked_chip(issue)
           return nil unless ::AgileMethodologyProfile.practice?(issue.project, :wip_age)
           return nil unless issue.scrum_blocked?
@@ -296,7 +309,7 @@ module Scrum
         # All chips for one issue, in a single span so a card can drop them in.
         def render_agile_badges(issue)
           badges = [agile_work_type_badge(issue), agile_ci_badge(issue), agile_pairing_badge(issue),
-                    agile_blocked_chip(issue), agile_age_chip(issue)].compact
+                    agile_pair_link(issue), agile_blocked_chip(issue), agile_age_chip(issue)].compact
           return ''.html_safe if badges.empty?
 
           content_tag(:span, safe_join(badges, ' '), :class => 'scrum-xp-badges')
@@ -397,6 +410,13 @@ module Scrum
               template = 'lean/dashboard'
             when :value_stream
               template = 'lean/value_stream'
+            end
+          when :agile_xp
+            case params[:action].to_sym
+            when :index
+              template = 'xp/dashboard'
+            when :ci_history
+              template = 'xp/ci_history'
             end
           when :settings
             case params[:action].to_sym

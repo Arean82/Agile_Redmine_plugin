@@ -57,6 +57,29 @@ class AgileMethodologyProfileTest < ActiveSupport::TestCase
     assert AgileMethodologyProfile.practice?(@project, :ci_status)
   end
 
+  def test_xp_is_not_identical_to_no_profile
+    profile!('xp')
+
+    assert_not_equal AgileMethodologyProfile::ALL_PRACTICES.sort,
+                     AgileMethodologyProfile.practices_for(@project).sort
+    # The Lean analytics are not part of XP; a project that wants them adds them
+    # as extra practices or picks Lean.
+    %i[flow_efficiency wait_times wip_age rework value_stream].each do |practice|
+      assert_not AgileMethodologyProfile.practice?(@project, practice), "xp should not enable #{practice}"
+    end
+  end
+
+  def test_xp_can_take_the_lean_practices_as_extras
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'xp',
+                                    :extra_practices => %w[flow_efficiency value_stream])
+    @project.reload
+
+    assert AgileMethodologyProfile.practice?(@project, :flow_efficiency)
+    assert AgileMethodologyProfile.practice?(@project, :value_stream)
+    assert_not AgileMethodologyProfile.practice?(@project, :rework)
+  end
+
   def test_unknown_methodology_is_rejected
     profile = AgileMethodologyProfile.new(:project_id => @project.id, :methodology => 'waterfall')
 

@@ -3,8 +3,30 @@
 # Inbound build result for an issue. The caller proves itself with the shared
 # `ci_token` setting, compared in constant time; no session and no user.
 class AgileCiStatusesController < ApplicationController
+  accept_api_auth :index
+
   skip_before_action :check_if_login_required, :only => [:create]
   skip_before_action :verify_authenticity_token, :only => [:create]
+
+  before_action :find_issue, :only => [:index]
+  before_action :authorize, :only => [:index]
+  before_action :require_ci_status_practice, :only => [:index]
+
+  def index
+    rows = @issue.agile_ci_statuses.recent.limit(AgileCiStatus::KEEP_PER_ISSUE).to_a
+    respond_to do |format|
+      format.html { redirect_to issue_path(@issue) }
+      format.api do
+        render :json => {
+          :issue_id => @issue.id,
+          :statuses => rows.map { |status|
+            {:id => status.id, :state => status.state, :ref => status.ref, :url => status.url,
+             :reported_at => status.reported_at}
+          }
+        }
+      end
+    end
+  end
 
   def create
     unless token_valid?
@@ -15,6 +37,11 @@ class AgileCiStatusesController < ApplicationController
     issue = Issue.find_by(:id => params[:issue_id])
     if issue.nil?
       render :json => { :errors => ['issue not found'] }, :status => 404
+      return
+    end
+
+    unless practice_enabled?(issue.project, :ci_status)
+      render :json => { :errors => ['build status is not enabled for this project'] }, :status => 403
       return
     end
 
@@ -46,6 +73,15 @@ class AgileCiStatusesController < ApplicationController
   end
 
   private
+
+  def find_issue
+    @issue = Issue.visible.find_by(:id => params[:issue_id])
+    if @issue.nil?
+      render_404
+    else
+      @project = @issue.project
+    end
+  end
 
   # A build link is rendered as a link, so only a web address is accepted. No
   # regex: a scheme check is a prefix comparison.

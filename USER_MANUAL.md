@@ -1,6 +1,6 @@
 # Agile Redmine plugin — User Manual
 
-Version 1.3.1 · Redmine 6.0+ · GPLv2 licence
+Version 1.3.2 · Redmine 6.0+ · GPLv2 licence
 
 This manual is for the people who use the plugin day to day: product owners
 running the backlog, scrum masters running the board, Kanban teams working a
@@ -614,10 +614,10 @@ that uses the plugin.
 
 | Tab | What it holds |
 | --- | --- |
-| **General & Spillover** | Plugin-wide behaviour, spillover, report and webhook delivery, the CI token, the PBI, task, spike and refactor trackers, the story-points / blocked / simple-PBI / class-of-service custom fields, WIP limits, column policies, Gantt holidays and the new-sprint defaults |
-| **Sprint Board & Trackers** | Post-it appearance and the board itself: task and PBI statuses, card fields, speed thresholds and project totals |
-| **Charts & PBI Display** | Sprint burndown options, the columns and values shown on the product backlog, and the product burndown range |
-| **Agile (global)** | The single Agile entry and the global boards, not project scoped |
+| **General & Spillover** | Plugin-wide behaviour, plugin tips, spillover, sprint-completion notification, monthly reports, webhook delivery, the CI token, Definition of Done enforcement, scope-creep display, the PBI, task, spike and refactor trackers with their card fields, the story-points / blocked / simple-PBI / class-of-service custom fields, blocker escalation, global and per-status WIP limits, column policies, Gantt holidays, automatic PBI status updates and the new-sprint defaults |
+| **Sprint Board & Trackers** | Post-it appearance, the statuses that act as board and verification columns, clearing the assignee on new tasks, card fields per tracker, speed thresholds, inheriting PBI attributes and project totals |
+| **Charts & PBI Display** | Sprint burndown day-zero option, product backlog journaling and dependency check on reordering, the columns and values shown on the product backlog, and the product burndown range |
+| **Agile (global)** | The single Agile entry, the global board link and the User Manual button, not project scoped |
 
 ### The Agile entry
 
@@ -626,9 +626,10 @@ entry in any menu and the Agile Portfolio answers 403. With it on, *Agile menu
 location* decides where the single entry appears: the top menu, the account menu,
 the administration menu (administrators only) or nowhere. The entry opens
 `/agile`, which lists every project with an Agile module enabled, so one entry
-reaches every board. *Agile menu caption* changes the label, the icon option adds
-the plugin icon, and *Show Global Board in top menu* only controls the global
-board link inside that page.
+reaches every board; the plugin icon always sits next to the entry. *Agile menu
+caption* changes the label, *Show the Global board in the Agile hub* controls the
+global board link inside that page, and *User Manual* opens this manual in a
+popup.
 
 ### WIP limits
 
@@ -670,15 +671,37 @@ project modules and are not governed by this profile; untick them on the project
 | Kanban | Boards, WIP limits, flow metrics |
 | Scrumban | Sprints, product backlog, boards, WIP limits, flow metrics, release plan |
 | Lean | Boards, WIP limits, flow metrics, plus flow efficiency, wait time, WIP age, rework and the value stream |
-| XP | Everything in Scrum, plus pairing sessions and build status |
+| XP | Everything in Scrum, plus pairing sessions, build status and the XP dashboard (not the Lean metrics; add those as extra practices) |
 
 ---
 
 ## 23. XP practices
 
-Three XP artefacts sit beside the Scrum and Kanban ones. They appear on cards, on
-the issue and in the statistics when the project's methodology enables them (XP
-enables all three; a project with no profile shows them too).
+XP runs the Scrum cadence (sprints, product backlog, boards, retrospectives) and
+adds the engineering practices the plugin can hold: pairing sessions, build
+status and the spike / refactor distinction. They appear on cards, on the issue
+and in the statistics when the project's methodology enables them; the XP profile
+turns them on, a project with no profile shows them too, and a Scrum or Kanban
+project can add them as extra practices.
+
+Not modelled, by design: test-first programming (Redmine holds no test data),
+whole team / on-site customer, coding standards, metaphor and the 40-hour week.
+
+### The XP dashboard
+
+With the XP profile the project menu has an **XP** entry (`/projects/:project_id/xp`).
+For a date range it shows:
+
+| Section | What it tells you |
+| --- | --- |
+| Pairing | finished sessions, minutes paired, the running session, minutes per member (bar chart), and the pairs that worked together |
+| Build status | build states reported in the range and the **pass rate** — passed over the passed + failed builds (running and canceled are not outcomes) |
+| Technical work | spike and refactor issues against all issues, with the trackers in use |
+
+**Build history** (linked from the dashboard) lists the newest build states reported
+in the range, newest first, at most 50. The same numbers are at
+`GET /projects/:project_id/xp.json` and `GET /projects/:project_id/xp/pairing.json`.
+The page needs the *pairing* practice; the build sections need *build status*.
 
 ### Spike and refactor work
 
@@ -705,9 +728,11 @@ driver and a navigator are required.
 
 On the issue page, with the **Log pairing sessions** permission, the *Pairing
 sessions* panel starts a session by picking a driver and a navigator, shows the
-running session with a **Stop pairing** button, and lists the last five finished
-sessions with their minutes. While a session runs the card carries a *Pairing*
-chip.
+running session with a **Stop pairing** button, and lists the finished sessions
+with their minutes. While a session runs the card carries a *Pairing* chip; on
+a card of an issue that is not paired, a **Start pairing** link opens the issue at
+the pairing panel. A session needs two different people, may not end before it
+starts, and only one session may run on an issue at a time.
 
 | Action | Endpoint |
 | --- | --- |
@@ -730,9 +755,10 @@ misconfigured pipeline cannot store something the issue page would refuse to
 render.
 
 The newest state is shown on the issue page as a **Build status** panel with its
-time, ref and a *Build details* link, and as a chip on the card. A Kanban board
-filters cards by it: **Build state** above the board, one of all, passed, failed,
-running or canceled.
+time, ref and a *Build details* link, followed by the last five states as a small
+table; the same states are at `GET /issues/:issue_id/ci_statuses.json`. Cards show
+the state as a chip, and a Kanban board filters by it: **Build state** above the
+board, one of all, passed, failed, running or canceled.
 
 ---
 

@@ -1269,3 +1269,17 @@ div.global-board-column.scrum-drop-blocked {
 
 .scrum-age-badge { background: #e0e7ff; color: #3730a3; }
 .scrum-blocked-badge { background: #fee2e2; color: #991b1b; }
+
+/* XP dashboard: quick pairing link and build history list */
+.scrum-xp-pair-link {
+  text-decoration: none;
+}
+
+.scrum-ci-history {
+  margin-top: 6px;
+  width: 100%;
+}
+
+.scrum-pairing-history {
+  margin-top: 8px;
+}

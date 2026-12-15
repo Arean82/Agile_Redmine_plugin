@@ -3,8 +3,10 @@
 # Snapshot of the plugin settings that demo:configure overwrote, so demo:unconfigure
 # can put them back instead of leaving the installation configured for a demo.
 class AgileDemoSettingSnapshot < ActiveRecord::Base
-  SETTING_KEYS = %w[story_points_custom_field_id pbi_tracker_ids task_tracker_ids
-                    task_status_ids pbi_status_ids].freeze
+  SETTING_KEYS = %w[story_points_custom_field_id class_of_service_custom_field_id
+                    blocked_custom_field_id pbi_tracker_ids task_tracker_ids
+                    task_status_ids pbi_status_ids
+                    spike_tracker_ids refactor_tracker_ids].freeze
 
   class << self
     def current

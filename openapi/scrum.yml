@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Agile Redmine plugin API
-  version: 1.3.1
+  version: 1.3.2
   description: |
     REST surface of the Scrum plugin. Every path accepts the `.json` suffix and
     authenticates with `X-Redmine-API-Key` or HTTP Basic; the API must be enabled
@@ -653,6 +653,31 @@ paths:
       responses:
         '200': {description: Stored settings JSON}
         '422': {description: Invalid target}
+  /projects/{project_id}/xp:
+    get:
+      summary: XP dashboard metrics of a project (pairing time, build pass rate, technical work share)
+      responses:
+        '200': {description: XP metrics JSON}
+        '403': {description: Pairing practice not enabled for this project}
+  /projects/{project_id}/xp/pairing:
+    get:
+      summary: Pairing totals of a project over a date range (per member and per pair)
+      responses:
+        '200': {description: Pairing JSON}
+        '403': {description: Pairing practice not enabled for this project}
+  /projects/{project_id}/xp/ci_history:
+    get:
+      summary: Newest build states reported in a project over a date range
+      responses:
+        '200': {description: Build history JSON}
+        '403': {description: CI status practice not enabled for this project}
+  /issues/{issue_id}/ci_statuses:
+    get:
+      summary: Build state history of an issue (newest first, at most 50)
+      responses:
+        '200': {description: Build states JSON}
+        '403': {description: CI status practice not enabled for this project}
+        '404': {description: Issue not found or not visible}
   /projects/{project_id}/lean/value_stream:
     get:
       summary: Value stream of the project board (stage order, average dwell time and share)
