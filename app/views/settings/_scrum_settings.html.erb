@@ -388,7 +388,7 @@
         </span>
       </span>
     <%- end -%>
-    <nobr>
+    </nobr>
   </p>
   <p>
     <label><%= l(:label_reviewer) %>:</label>
@@ -402,7 +402,7 @@
         </span>
       </span>
     <%- end -%>
-    <nobr>
+    </nobr>
   </p>
   <p>
     <label><%= l(:label_doer_reviewer_postit) %>:</label>
@@ -639,7 +639,7 @@
                 :onclick => "window.open(this.href, 'Agile_Redmine_plugin_manual', " \
                             "'width=1100,height=850,scrollbars=yes,resizable=yes'); return false;" %>
   </p>
-  <fieldset class="box">
+  <fieldset class="box agile-mcp-box">
     <legend><%= l(:label_agile_mcp_access) %></legend>
     <p>
       <%= label_tag 'settings_mcp_enabled', l(:label_setting_mcp_enabled) %>
@@ -656,8 +656,14 @@
     </p>
     <p>
       <label for="settings_mcp_token"><%= l(:label_setting_mcp_token) %></label>
-      <%= text_field_tag 'settings[mcp_token]', Scrum::Setting.mcp_token, :size => 60,
+      <%= text_field_tag 'settings[mcp_token]', Scrum::Setting.mcp_token, :size => 40,
                          :autocomplete => 'off', :id => 'settings_mcp_token' %>
+      <%= button_tag l(:label_agile_mcp_generate_token), :type => 'button',
+                     :id => 'agile_mcp_generate_token', :class => 'icon icon-reload',
+                     :data => { :url => agile_mcp_token_path,
+                                :failed => l(:text_agile_mcp_token_failed) } %>
+      <span id="agile_mcp_token_status" class="agile-mcp-token-status"
+            data-message="<%= l(:text_agile_mcp_token_generated) %>"></span>
       <em><%= l(:text_mcp_token_help) %></em>
     </p>
   </fieldset>

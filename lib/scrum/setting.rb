@@ -227,10 +227,16 @@ module Scrum
     token = mcp_token.to_s
     return token unless token.empty?
 
-    token = SecureRandom.hex(24)
+    token = generate_mcp_token
     current = ::Setting.plugin_Agile_Redmine_plugin || {}
     ::Setting.plugin_Agile_Redmine_plugin = current.merge('mcp_token' => token)
     token
+  end
+
+  # A fresh token without writing it: the settings page fills the token field with
+  # it and the form's own save stores it, so one generator serves both paths.
+  def self.generate_mcp_token
+    SecureRandom.hex(24)
   end
 
   def self.setting_or_default_boolean(setting)

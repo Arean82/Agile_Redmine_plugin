@@ -388,9 +388,12 @@ namespace :redmine do
                 end
               end
 
+              # Pairing needs two different people: on a fresh installation the
+              # administrator is the only user, so the sessions are skipped instead
+              # of failing the whole demo on the driver != navigator rule.
               pairing_issue = open_pbis.first || closed_pbis.first
-              navigator = User.where(:status => 1).where.not(:id => author.id).order(:id).first || author
-              if pairing_issue
+              navigator = User.where(:status => 1).where.not(:id => author.id).order(:id).first
+              if pairing_issue && navigator
                 AgilePairSession.create!(:issue_id => pairing_issue.id, :driver_id => author.id,
                                          :navigator_id => navigator.id, :started_at => Time.current - 2.hours,
                                          :created_by_id => author.id)
@@ -449,7 +452,10 @@ namespace :redmine do
           say "sprints      : #{sprints.size} (2 closed, 1 open) plus a product backlog"
           say "PBIs / tasks : #{pbi_count} / #{task_count}"
           say 'boards       : 1 named Kanban board with 4 columns, WIP limits and a queue column'
-          say 'lean         : target 60%, 2 DoD lines, 3 pairing sessions, 2 build states'
+          demo_issue_ids = Issue.where(:project_id => project.id).select(:id)
+          say "lean         : target 60%, 2 DoD lines, " \
+              "#{AgilePairSession.where(:issue_id => demo_issue_ids).count} pairing session(s), " \
+              "#{AgileCiStatus.where(:issue_id => demo_issue_ids).count} build state(s)"
           say 'methodology  : scrum preset plus the Lean and XP extras'
           say 'board data   : class of service on two PBIs, one blocked task'
           say "xp           : #{demo_technical_issues} technical-work issues (spike / refactor) in the open sprint"

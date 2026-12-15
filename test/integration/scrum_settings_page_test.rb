@@ -52,6 +52,35 @@ class ScrumSettingsPageTest < Redmine::IntegrationTest
     assert_includes body, I18n.t(:label_agile_mcp_access)
   end
 
+  def test_the_mcp_box_offers_a_generate_token_button
+    body = settings_page
+
+    assert_includes body, 'id="agile_mcp_generate_token"'
+    assert_includes body, I18n.t(:label_agile_mcp_generate_token)
+    assert_includes body, '/agile_mcp/token'
+    assert_includes body, 'id="agile_mcp_token_status"'
+  end
+
+  def test_generating_a_token_answers_a_new_secret_without_saving_it
+    Setting.plugin_Agile_Redmine_plugin = (@previous || {}).merge('mcp_token' => 'old-token')
+
+    post '/agile_mcp/token', :xhr => true
+    assert_response :success
+
+    token = JSON.parse(response.body)['token'].to_s
+    assert_equal 48, token.length
+    assert_equal 'old-token', Scrum::Setting.mcp_token,
+                 'the button must not store the token: the settings form saves it'
+  end
+
+  def test_generating_a_token_is_admin_only
+    post '/logout'
+    log_user('jsmith', 'jsmith')
+
+    post '/agile_mcp/token', :xhr => true
+    assert_response :forbidden
+  end
+
   def test_enabling_mcp_generates_a_token_on_save
     Scrum::Setting.stubs(:mcp_enabled?).returns(true)
     Setting.plugin_Agile_Redmine_plugin = (@previous || {}).merge('mcp_enabled' => '1', 'mcp_token' => '')

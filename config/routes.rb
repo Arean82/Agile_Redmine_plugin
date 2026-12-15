@@ -106,6 +106,7 @@ resources :scrum_board_queries, :only => [:index, :create, :update, :destroy]
 resources :agile_chart_queries, :only => [:index, :create, :update, :destroy]
 post 'agile_mcp', to: 'agile_mcp#handle'
 get  'agile_mcp', to: 'agile_mcp#show'
+post 'agile_mcp/token', to: 'agile_mcp_token#create', :as => 'agile_mcp_token'
 get "agile", :controller => :agile_overview, :action => :index, :as => :agile_overview
 get "agile/manual", :controller => :agile_manual, :action => :show, :as => :agile_manual
 get    "projects/:project_id/agile_sprints",     :to => "agile_sprints#index",   :as => :project_agile_sprints

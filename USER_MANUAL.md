@@ -758,11 +758,14 @@ The **Agile (global)** tab has an **AI access (MCP)** box. Tick *Enable the MCP
 endpoint* and the plugin publishes `https://<your-redmine>/agile_mcp` (the address
 is generated from the installation, shown read-only) plus a generated **access
 token**; paste both into the MCP servers page of your AI client (transport HTTP,
-`Authorization: Bearer <token>`). The endpoint answers JSON-RPC 2.0 (`initialize`,
-`tools/list`, `tools/call`) and exposes read-only tools: project progress, sprint
-list, sprint velocity, release burndown, issue history, issues timeline — each
-limited to the projects the account issuing the token can see. Nothing through
-this endpoint writes; leave the checkbox off and the endpoint answers 403.
+`Authorization: Bearer <token>`). The **Generate new token** button next to the
+token field asks the server for a fresh one and fills the field with it — click
+**Apply** to keep it, so the token is only stored when the settings are saved. The
+endpoint answers JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`) and
+exposes read-only tools: project progress, sprint list, sprint velocity, release
+burndown, issue history, issues timeline — each limited to the projects the account
+issuing the token can see. Nothing through this endpoint writes; leave the
+checkbox off and the endpoint answers 403.
 
 ### Settings added in 1.4.0
 

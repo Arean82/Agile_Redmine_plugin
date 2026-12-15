@@ -9,4 +9,26 @@
         "#sprint_board_fields_tracker_" + tracker_id).css("display", visible ? "block" : "none");
     });
   });
+
+  $("#agile_mcp_generate_token").on("click", function() {
+    var button = $(this);
+    var status = $("#agile_mcp_token_status");
+    var csrf = $('meta[name="csrf-token"]').attr("content");
+    var headers = csrf ? { "X-CSRF-Token": csrf } : {};
+    $.ajax({
+      url: button.data("url"),
+      type: "POST",
+      dataType: "json",
+      headers: headers,
+      beforeSend: function() { button.prop("disabled", true); },
+      complete: function() { button.prop("disabled", false); },
+      success: function(data) {
+        $("#settings_mcp_token").val(data.token);
+        status.text(status.data("message")).removeClass("agile-mcp-token-failed");
+      },
+      error: function() {
+        status.text(button.data("failed")).addClass("agile-mcp-token-failed");
+      }
+    });
+  });
 <% end %>

@@ -602,7 +602,7 @@ What `demo:configure` chooses: the first tracker by sort order for PBIs, the sec
 | **Kanban** | a board named *Demo delivery board* with four columns, WIP limits, one column policy and the first column marked as a **queue** stage (`stage_type: waiting`) |
 | **Lean** | `AgileLeanSetting` with a flow-efficiency target of 60 %; the queue column above plus the journal stops make the Lean dashboard show flow efficiency, wait time and the value stream instead of zeros |
 | **Definition of Done** | two lines (*Tests pass* required, *Code reviewed* optional), both ticked on the first closed PBI |
-| **XP practices** | three pairing sessions on an open PBI (one running, two finished), two build states (one passed, one failed) with a build URL, and — once `demo:configure` has mapped a third and fourth tracker — one spike and one refactor issue in the open sprint |
+| **XP practices** | three pairing sessions on an open PBI (one running, two finished) — skipped when the installation has no second active user, because a session needs two different people — two build states (one passed, one failed) with a build URL, and — once `demo:configure` has mapped a third and fourth tracker — one spike and one refactor issue in the open sprint |
 | **Saved view** | a global-board view *Demo: expedite first* with a colour rule |
 
 Open `/projects/agile-demo` after the task completes: the backlog, board, WBS,
@@ -762,7 +762,7 @@ new-sprint defaults.
 | `project_progress_include_subtasks` | off | Count child issues as well as top-level issues |
 | `project_progress_show_in_sidebar` | on | Show the progress box in the project sidebar |
 | `mcp_enabled` | off | Expose the plugin's read-only MCP endpoint (`POST /agile_mcp`) for AI clients |
-| `mcp_token` | generated | Bearer token of the MCP endpoint; generated on first enable, blank disables the endpoint |
+| `mcp_token` | generated | Bearer token of the MCP endpoint; generated on first enable, replaced by the *Generate new token* button, blank disables the endpoint |
 
 ### Sprint Board & Trackers
 
@@ -1195,6 +1195,10 @@ checklist. Report vulnerabilities privately — never in a public issue.
   `scrum_runner_heartbeats` table, which the admin screen reads to warn when the
   OS cron entry is missing.
 - [license.txt](license.txt) — GNU General Public License v2 text.
+- [screenshot/](screenshot/) — before/after captures of the settings page's
+  **AI access (MCP)** box: `mcp-settings-before.png` (clipped hints, label column
+  off by 11px, no token button) and `mcp-settings-after.png` (hints wrap, columns
+  aligned, *Generate new token* button).
 
 ---
 
@@ -1207,7 +1211,8 @@ script. It is off by default.
 - **Enable it**: *Administration → Plugins → Agile Redmine plugin → Configure →
   Agile (global) → AI access (MCP)*. Tick *Enable the MCP endpoint*; the token is
   generated for you and shown in the same box, and the address is
-  `https://<your-redmine>/agile_mcp`.
+  `https://<your-redmine>/agile_mcp`. *Generate new token* replaces it with a fresh
+  one; the settings page fills the field and the form's **Apply** stores it.
 - **Connect**: put the address and the token into the MCP servers page of your AI
   client (transport HTTP, header `Authorization: Bearer <token>`). Nothing is
   hard-coded on either side: the endpoint speaks JSON-RPC 2.0 `initialize`,

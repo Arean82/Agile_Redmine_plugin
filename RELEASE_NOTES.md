@@ -323,6 +323,33 @@ administrator asks for it.
   seven places.
 - README CI section rewritten for four jobs and the real test counts (109 Ruby
   files, 7 JavaScript files), and the new rake job described.
+- The **AI access (MCP)** box has a *Generate new token* button next to the token
+  field: it asks `POST /agile_mcp/token` (admin only, `AgileMcpTokenController`,
+  `Scrum::Setting.generate_mcp_token`) for a fresh 48-character token, fills the
+  field and tells the administrator to click **Apply**, so the settings form is
+  still the only thing that stores it. No new permission: `require_admin` guards
+  the endpoint. 3 locale keys x14.
+
+### Fixed
+- **The settings page no longer clips its help text**: two `<nobr>` tags in
+  `settings/_scrum_settings.html.erb` (the doer and reviewer post-it colour rows)
+  were opened and never closed, so `white-space: nowrap` inherited into every row
+  below them and the AI-access hints were cut at the fieldset border instead of
+  wrapping. The two tags are now `</nobr>`.
+- **The AI access (MCP) box lines up with the rows above it**: as a nested
+  fieldset its own horizontal padding pushed its label column 11px right of the
+  outer one (measured 42..337 vs 53..348). A settings-scoped rule
+  (`#settings .tabular.settings fieldset.agile-mcp-box { padding-inline: 0 }`)
+  puts them on the same column; the fields, labels and hints now start where the
+  rows above start.
+- **`demo:create` no longer fails on a single-user installation**: the pairing
+  sessions took the administrator as the fallback navigator, so on a database
+  with no other active user the driver and the navigator were the same person
+  and the `driver != navigator` rule rolled the whole demo back
+  (`Validation failed: Navigator is invalid`). The navigator is now looked up
+  without that fallback and the three sessions are skipped when no second
+  active user exists; the `lean` summary line counts the sessions and build
+  states instead of printing a hardcoded `3 pairing sessions, 2 build states`.
 
 ### CI
 - New `rake-tasks` job in `.github/workflows/ci.yml`: migrates a clean SQLite

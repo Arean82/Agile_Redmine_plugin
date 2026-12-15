@@ -1305,3 +1305,18 @@ body.scrum-hide-closed .ak-card[data-closed="true"],
 body.scrum-hide-closed .global-board-card[data-closed="true"] {
   display: none !important;
 }
+
+/* Settings: the MCP box is a nested fieldset, so the fieldset's own horizontal
+   padding pushed its label column a few pixels right of the rows above it. Zeroing
+   that padding lines the two columns up; the border still frames the box. */
+#settings .tabular.settings fieldset.agile-mcp-box {
+  padding-inline: 0;
+}
+.agile-mcp-token-status {
+  margin-inline-start: 8px;
+  font-size: 90%;
+  color: var(--oc-green-9, #2b8a3e);
+}
+.agile-mcp-token-status.agile-mcp-token-failed {
+  color: var(--oc-red-9, #c92a2a);
+}
