@@ -9,6 +9,7 @@ module Scrum
 
         has_many :agile_pair_sessions, :dependent => :delete_all
         has_many :agile_dod_checks, :dependent => :delete_all
+        has_many :agile_ci_statuses, :dependent => :delete_all
         belongs_to :sprint
         has_many :pending_efforts, -> { order('date ASC') }, :dependent => :delete_all
 

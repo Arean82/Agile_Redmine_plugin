@@ -40,7 +40,8 @@ namespace :redmine do
         # clear instruction instead of a database error.
         def plugin_tables_present?
           required = %w[sprints sprint_efforts pending_efforts scrum_boards scrum_board_queries
-                        agile_demo_setting_snapshots]
+                        agile_demo_setting_snapshots agile_methodology_profiles agile_lean_settings
+                        agile_dod_items agile_dod_checks agile_pair_sessions agile_ci_statuses]
           missing = required.reject { |table| ActiveRecord::Base.connection.table_exists?(table) }
           return true if missing.empty?
 
@@ -66,6 +67,24 @@ namespace :redmine do
 
         def demo_priority
           IssuePriority.default_or_middle || IssuePriority.active.first
+        end
+
+        def demo_second_open_status(open_status)
+          IssueStatus.where(:is_closed => false).order(:position)
+                     .detect { |status| status.id != open_status.id }
+        end
+
+        # Moves an issue to another status through a journal, backdated, so the
+        # Lean metrics see a queue stage and a working stage instead of a status
+        # that was closed from birth.
+        def move_with_history(issue, new_status, at, author)
+          issue.reload
+          issue.init_journal(author)
+          issue.status = new_status
+          issue.save!
+          journal = issue.journals.order(:id).last
+          journal.update_columns(:created_on => at) if journal
+          issue
         end
 
         def assign_story_points(issue, points)
@@ -115,6 +134,13 @@ namespace :redmine do
           previous_user = User.current
           User.current = author
 
+          # Declared outside the transaction: a block-local variable would be gone
+          # by the time the summary below prints.
+          project = nil
+          sprints = []
+          pbi_count = 0
+          task_count = 0
+
           # Everything below runs in one transaction: a partial demo is worse than
           # none, because the project row would block the next run.
           begin
@@ -140,7 +166,6 @@ namespace :redmine do
               backlog = Sprint.create!(:name => 'Product backlog', :project => project, :user => author,
                                        :is_product_backlog => true, :status => 'open')
 
-              sprints = []
               [6, 4].each_with_index do |weeks_ago, index|
                 start_date = today - (weeks_ago * 7)
                 sprints << Sprint.create!(:name => "Demo sprint #{index + 1}", :project => project,
@@ -162,8 +187,9 @@ namespace :redmine do
                 end
               end
 
-              pbi_count = 0
-              task_count = 0
+              working_status = demo_second_open_status(open_status)
+              closed_pbis = []
+              open_pbis = []
 
               sprints.each_with_index do |sprint, sprint_index|
                 closed_sprint = sprint.status == 'closed'
@@ -211,7 +237,13 @@ namespace :redmine do
                     end
                   end
 
-                  close_with_history(pbi, closed_status, sprint.sprint_end_date, author) if closed_sprint
+                  if closed_sprint
+                    move_with_history(pbi, working_status, sprint.sprint_end_date - 2, author) if working_status
+                    close_with_history(pbi, closed_status, sprint.sprint_end_date, author)
+                    closed_pbis << pbi
+                  else
+                    open_pbis << pbi
+                  end
                 end
 
                 next unless closed_sprint
@@ -252,7 +284,44 @@ namespace :redmine do
               IssueStatus.sorted.first(4).each_with_index do |status, index|
                 ScrumBoardColumn.create!(:scrum_board => board, :status_id => status.id, :position => index,
                                          :wip_limit => index.zero? ? nil : 3,
-                                         :policy => index == 1 ? 'Pull only when the previous column is clear' : nil)
+                                         :policy => index == 1 ? 'Pull only when the previous column is clear' : nil,
+                                         :stage_type => index.zero? ? 'waiting' : 'working')
+              end
+
+              # Lean settings and the newer artefacts, so the Lean, DoD, pairing
+              # and build-status surfaces have data instead of zeros.
+              AgileLeanSetting.create!(:project => project, :flow_efficiency_target => 60)
+              AgileDodItem.create!(:project => project, :label => 'Tests pass', :position => 1, :required => true)
+              AgileDodItem.create!(:project => project, :label => 'Code reviewed', :position => 2, :required => false)
+              if closed_pbis.any?
+                ticked = closed_pbis.first
+                AgileDodItem.where(:project_id => project.id).each do |item|
+                  AgileDodCheck.create!(:issue_id => ticked.id, :agile_dod_item_id => item.id,
+                                        :checked_by_id => author.id, :checked_on => Time.current)
+                end
+              end
+
+              pairing_issue = open_pbis.first || closed_pbis.first
+              navigator = User.where(:status => 1).where.not(:id => author.id).order(:id).first || author
+              if pairing_issue
+                AgilePairSession.create!(:issue_id => pairing_issue.id, :driver_id => author.id,
+                                         :navigator_id => navigator.id, :started_at => Time.current - 2.hours,
+                                         :created_by_id => author.id)
+                AgilePairSession.create!(:issue_id => pairing_issue.id, :driver_id => author.id,
+                                         :navigator_id => navigator.id, :started_at => 1.day.ago,
+                                         :ended_at => 1.day.ago + 90.minutes, :created_by_id => author.id)
+                AgilePairSession.create!(:issue_id => pairing_issue.id, :driver_id => navigator.id,
+                                         :navigator_id => author.id, :started_at => 2.days.ago,
+                                         :ended_at => 2.days.ago + 45.minutes, :created_by_id => author.id)
+              end
+
+              if closed_pbis.any?
+                AgileCiStatus.record!(closed_pbis.first.id, 'passed', 'demo-1a2b3c',
+                                      'https://ci.example.com/builds/demo-1', Time.current - 1.day)
+              end
+              if open_pbis.any?
+                AgileCiStatus.record!(open_pbis.first.id, 'failed', 'demo-4d5e6f',
+                                      'https://ci.example.com/builds/demo-2', Time.current - 2.hours)
               end
 
               view = ScrumBoardQuery.new(:user => author, :name => demo_view_name)
@@ -273,7 +342,8 @@ namespace :redmine do
           say "project      : #{project.name} (#{project.identifier})"
           say "sprints      : #{sprints.size} (2 closed, 1 open) plus a product backlog"
           say "PBIs / tasks : #{pbi_count} / #{task_count}"
-          say 'boards       : 1 named Kanban board with 4 columns and WIP limits'
+          say 'boards       : 1 named Kanban board with 4 columns, WIP limits and a queue column'
+          say 'lean         : target 60%, 2 DoD lines, 3 pairing sessions, 2 build states'
           say "open it at   : /projects/#{project.identifier}"
           say 'remove with  : bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:remove'
         end
@@ -293,6 +363,14 @@ namespace :redmine do
           say "sprints  : #{sprints.count} (#{sprints.where(:status => 'closed').count} closed)"
           say "issues   : #{Issue.where(:project_id => project.id).count}"
           say "boards   : #{ScrumBoard.where(:project_id => project.id).count}"
+          queue_columns = ScrumBoardColumn.where(:scrum_board_id => ScrumBoard.where(:project_id => project.id).select(:id),
+                                                 :stage_type => 'waiting').count
+          issue_ids = Issue.where(:project_id => project.id).select(:id)
+          say "lean     : target #{AgileLeanSetting.target_for(project)}, queue columns #{queue_columns}, " \
+              "methodology #{AgileMethodologyProfile.methodology_for(project) || 'not set'}"
+          say "quality  : DoD lines #{AgileDodItem.where(:project_id => project.id).count}, " \
+              "pairing sessions #{AgilePairSession.where(:issue_id => issue_ids).count}, " \
+              "build states #{AgileCiStatus.where(:issue_id => issue_ids).count}"
           say "settings : #{AgileDemoSettingSnapshot.current ? 'configured by demo:configure' : 'not configured by the demo'}"
           say 'removal would delete exactly this project and its data'
         end
@@ -307,9 +385,14 @@ namespace :redmine do
             next
           end
 
+          issue_ids = Issue.where(:project_id => project.id).select(:id)
           counts = { :issues => Issue.where(:project_id => project.id).count,
                      :sprints => Sprint.where(:project_id => project.id).count,
-                     :boards => ScrumBoard.where(:project_id => project.id).count }
+                     :boards => ScrumBoard.where(:project_id => project.id).count,
+                     :lean_settings => AgileLeanSetting.where(:project_id => project.id).count,
+                     :dod_items => AgileDodItem.where(:project_id => project.id).count,
+                     :pairing_sessions => AgilePairSession.where(:issue_id => issue_ids).count,
+                     :ci_statuses => AgileCiStatus.where(:issue_id => issue_ids).count }
 
           ScrumPortfolioOrder.where(:project_id => project.id).delete_all
           # Saved views belong to a user, so remove only the one the demo created.

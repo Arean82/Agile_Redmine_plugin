@@ -15,6 +15,11 @@ module Scrum
                  :class_name => 'ScrumBoard', :dependent => :delete_all
         has_many :sprints_and_product_backlogs, -> { order('sprint_start_date ASC, name ASC') },
                  :class_name => 'Sprint', :dependent => :destroy
+        # Project-scoped plugin tables have no foreign key, so the project's own
+        # destroy callback must remove them or they outlive the project.
+        has_many :agile_methodology_profiles, :class_name => 'AgileMethodologyProfile', :dependent => :delete_all
+        has_many :agile_lean_settings, :class_name => 'AgileLeanSetting', :dependent => :delete_all
+        has_many :agile_dod_items, :class_name => 'AgileDodItem', :dependent => :delete_all
         has_many :open_sprints_and_product_backlogs, -> { where(:status => 'open').order('sprint_start_date ASC, name ASC') },
                  :class_name => 'Sprint'
 

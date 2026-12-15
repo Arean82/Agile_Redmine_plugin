@@ -33,6 +33,16 @@ class AgileCiStatusTest < ActiveSupport::TestCase
     assert_equal AgileCiStatus::KEEP_PER_ISSUE, AgileCiStatus.where(:issue_id => @issue.id).count
   end
 
+  def test_deleting_an_issue_removes_its_build_states
+    issue = Issue.create!(:project_id => 1, :author_id => 1, :tracker_id => 1,
+                          :status_id => 1, :subject => 'CI cleanup item')
+    AgileCiStatus.record!(issue.id, 'passed')
+
+    issue.destroy!
+
+    assert_equal 0, AgileCiStatus.where(:issue_id => issue.id).count
+  end
+
   def test_issue_ids_are_independent
     other = Issue.find(2)
     AgileCiStatus.where(:issue_id => other.id).delete_all

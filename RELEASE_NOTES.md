@@ -1,7 +1,7 @@
 Release notes
 =============
 
-## [1.3.1] - 2026-12-15
+## 1.3.1 - 2026-12-15
 
 Lean becomes a real methodology instead of a copy of Kanban, and the methodology
 profile is enforced by the server instead of only hiding the menu entries.
@@ -14,7 +14,13 @@ profile is enforced by the server instead of only hiding the menu entries.
 ### Added
 - **Lean module — backend**: `Scrum::LeanMetrics` computes flow efficiency (active work over lead time, or cycle over lead when no stage is classified), wait/queue time share with the queue statuses that produce it, WIP age (average, max, five oldest), rework rate (backward stage moves), Little's Law forecast and the value stream (stage dwell and share). New `agile_lean_settings` table and `AgileLeanSetting` (per project: `flow_efficiency_target` default 40, `waste_custom_field_id`). New `stage_type` column on `scrum_board_columns` (`working` default, `waiting` = queue). New `AgileLeanController` — Lean dashboard, Value stream page, settings update — at `/projects/:project_id/lean`, `/projects/:project_id/lean/value_stream`, `GET`/`PUT /projects/:project_id/lean.json` and `GET /projects/:project_id/lean/value_stream.json`; read under `view_kanban`, settings under `manage_agile_methodology`, no new project module and no new permission.
 - **Lean module — UI**: **Lean** project menu entry and dashboard (flow efficiency against target, wait share, WIP age, rework, forecast), **Value stream** page, **Project → Settings → Lean** tab (flow-efficiency target, waste reason field), board column editor **Stage type** select with a **Queue** badge in the column header, Lean panels on the board flow page (flow efficiency, wait time, WIP age, rework, forecast) and the same fields in the board flow JSON when the practices are enabled, age-in-status and blocked-days chips on cards, and an issue **flow history** panel (days per status, working or queue).
+- **Demo tasks cover the newer artefacts**: `demo:create` marks the first board column as a queue stage, sets a Lean flow-efficiency target of 60 %, adds two Definition of Done lines and ticks them on a closed PBI, three pairing sessions and two build states, and moves each closed PBI through a working status so the Lean metrics have a queue span to measure; `demo:status` reports the Lean target, queue columns, methodology, DoD lines, pairing sessions and build states; `demo:remove` prints the same counts before `project.destroy` removes them. README *What `demo:create` builds* documents the new rows.
 - **Translations**: 48 new keys per language — Lean labels, help dialogs for the Lean settings tab and the two Lean pages, stage types and metrics — in all seven locales (739 keys each at parity).
+
+### Fixed
+- **`demo:create` crashed after committing**: `project`, `sprints`, `pbi_count` and `task_count` were assigned inside the transaction block, so the summary lines after it raised `NameError` (leaving a committed demo project but a stack trace and no summary). The variables are declared before the transaction now.
+- **Deleting an issue left its build states behind**: `Issue` had `has_many :agile_pair_sessions` and `:agile_dod_checks` with `dependent: :delete_all` but no `has_many :agile_ci_statuses`; added with a test.
+- **Deleting a project left project-scoped plugin rows behind**: `agile_methodology_profiles`, `agile_lean_settings` and `agile_dod_items` have no foreign key and were not removed by `project.destroy`; `ProjectPatch` now deletes them, so `demo:remove` and ordinary project deletion leave no orphans.
 
 ### Tests
 - New `test/unit/lean_metrics_test.rb`, `test/unit/agile_lean_setting_test.rb`, `test/functional/agile_lean_test.rb`, `test/integration/practice_gate_test.rb` and `test/integration/project_methodology_settings_test.rb` (403 by profile for page and JSON, 200 without a profile, boards and flow still reachable); `agile_methodology_profile_test` covers the Lean set and extra practices, `agile_kanban_boards_test` the column stage type and the Lean flow JSON, and the OpenAPI, permission, docs and locale guards are updated.

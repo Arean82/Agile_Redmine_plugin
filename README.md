@@ -453,11 +453,14 @@ What `demo:configure` chooses: the first tracker by sort order for PBIs, the sec
 | **Sprints** | one product backlog, **two closed** sprints and **one open** sprint, all dated relative to today |
 | **Work items** | 3 PBIs per sprint with 2 child tasks each, plus 8 product-backlog PBIs |
 | **Story points** | written to the custom field selected by `demo:configure`; skipped silently when no field is configured |
-| **History** | closed items are closed **through a journal** and backdated inside their sprint window, so burndown, cumulative flow and cycle time have real data rather than a status closed from birth |
+| **History** | closed items are closed **through a journal** and backdated inside their sprint window, so burndown, cumulative flow and cycle time have real data rather than a status closed from birth; each closed PBI passes through a working status first, so the Lean metrics see a queue span and a working span |
 | **Efforts** | one `SprintEffort` per project member per sprint; `PendingEffort` rows for open tasks so capacity and effort charts render |
 | **Retrospectives** | filled in on both closed sprints |
 | **Dependencies** | a `precedes` chain in the open sprint, so the Gantt **critical path** and the dependency graph have edges to draw |
-| **Kanban** | a board named *Demo delivery board* with four columns, WIP limits and one column policy |
+| **Kanban** | a board named *Demo delivery board* with four columns, WIP limits, one column policy and the first column marked as a **queue** stage (`stage_type: waiting`) |
+| **Lean** | `AgileLeanSetting` with a flow-efficiency target of 60 %; the queue column above plus the journal stops make the Lean dashboard show flow efficiency, wait time and the value stream instead of zeros |
+| **Definition of Done** | two lines (*Tests pass* required, *Code reviewed* optional), both ticked on the first closed PBI |
+| **XP practices** | three pairing sessions on an open PBI (one running, two finished) and two build states (one passed, one failed) with a build URL |
 | **Saved view** | a global-board view *Demo: expedite first* with a colour rule |
 
 Open `/projects/agile-demo` after the task completes: the backlog, board, WBS,

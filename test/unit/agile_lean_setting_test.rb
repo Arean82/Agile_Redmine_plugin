@@ -43,6 +43,19 @@ class AgileLeanSettingTest < ActiveSupport::TestCase
     assert_nil AgileLeanSetting.waste_custom_field_id_for(@project)
   end
 
+  def test_destroying_a_project_removes_its_lean_rows
+    project = Project.create!(:name => 'Lean cleanup', :identifier => 'lean-cleanup')
+    AgileLeanSetting.create!(:project_id => project.id, :flow_efficiency_target => 50)
+    AgileMethodologyProfile.create!(:project_id => project.id, :methodology => 'lean')
+    AgileDodItem.create!(:project_id => project.id, :label => 'Reviewed', :position => 1)
+
+    project.destroy!
+
+    assert_equal 0, AgileLeanSetting.where(:project_id => project.id).count
+    assert_equal 0, AgileMethodologyProfile.where(:project_id => project.id).count
+    assert_equal 0, AgileDodItem.where(:project_id => project.id).count
+  end
+
   def test_for_project_is_nil_without_a_project
     assert_nil AgileLeanSetting.for_project(nil)
   end
