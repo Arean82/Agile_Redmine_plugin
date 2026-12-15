@@ -82,7 +82,7 @@ administrator asks for it.
   *n open, m done*. 10 locale keys x7.
 - Demo: two actions per closed sprint (one done); `demo:status` prints the counts and
   `demo:remove` reports them. `openapi/scrum.yml` + `scrum.md` document the three new
-  operations (83 -> 86; with the WS4 board probe the tree is at 87).
+  operations (83 at 1.3.2; the tree is at 96 at the end of this release).
 
 #### WS7 — Definition of Ready
 - **`agile_dor_items`** and **`agile_dor_checks`** (migrations `20261215090600`,
@@ -141,9 +141,10 @@ administrator asks for it.
 - **`issues_timeline`** — new `Scrum::IssuesTimeline` and
   `AgileTimelineController#index` at `/agile/issues_timeline`: `issue_ids[]`,
   `fields[...]` (13 fields, `status_id` and `assigned_to_id` by default),
-  `from`/`to`, `mode=events|durations`, `count_only` not implemented, paging, refs,
-  initial/events/final, durations with `span`, `in_status`, `transitions` and
-  `sprint_enters`. `Issue` now journals every `sprint_id` change into the newest
+  `from`/`to`, `mode=events|durations`, paging, refs, initial/events/final, durations
+  with `span`, `in_status`, `transitions` and `sprint_enters` (the contract gaps —
+  `count_only`, `include[]`, real paging, assignee breakdowns, `sprint_member` — are
+  closed later in this release, see *Contract and surface gaps closed*). `Issue` now journals every `sprint_id` change into the newest
   journal, which is a prerequisite for the sprint events (no backfill).
 - OpenAPI and `scrum.md` document the seven new operations; 3 SECURITY rows;
   7 locale keys x7.
@@ -220,6 +221,51 @@ administrator asks for it.
   agile_dor_*, agile_version_burndown, agile_issue_history and agile_manual
   controllers.
 
+#### Board, chart and AI-access gaps closed
+- **Card selection on every board**: the Kanban board and the global board now
+  carry the same `ids[]` checkboxes, `form#…-board-form[data-cm-url]` wrapper, check-all
+  box and context-menu trigger as the sprint board, so Redmine's bulk actions work
+  there too. Sprint cards show the thumbnail of their newest image attachment.
+- **Hide closed cards**: one checkbox on each board toolbar toggles a
+  `scrum-hide-closed` body class (cards carry `data-closed`), remembered in the
+  browser.
+- **Saved chart views**: migration `20261215091000`, model `AgileChartQuery`,
+  `AgileChartQueriesController` (`/agile_chart_queries`, personal, options JSON),
+  apply/save/delete controls in the chart options form, 5 locale keys x7.
+- **XML answers** on the three agile REST endpoints: `agile_sprints` (list, show,
+  create), `agile_data` and `issues_timeline` answer `Accept: application/xml` as
+  well as JSON.
+- **Demo parity**: `demo:create` adds a planned sprint that overlaps the one in
+  flight (only while `allow_sprint_overlap` is on) and `demo:status` prints the
+  overlapping pair count next to the cadence line.
+- **AI access (MCP)**: new *AI access (MCP)* box on the **Agile (global)** tab with
+  an enable checkbox, the auto-generated endpoint address (`POST /agile_mcp`) and
+  a generated access token (`mcp_enabled`, `mcp_token`; generated on the first save
+  by `Scrum::SettingsControllerPatch`). New `AgileMcpController` (JSON-RPC 2.0:
+  `initialize`, `tools/list`, `tools/call`, notifications, `ping`) and
+  `Scrum::McpTools` with six read-only tools over existing code
+  (`agile_project_progress`, `agile_sprint_list`, `agile_sprint_velocity`,
+  `agile_release_burndown`, `agile_issue_history`, `agile_issue_timeline`), each
+  scoped through `Project.visible`; bearer token compared in constant time; no
+  vendor name anywhere — any MCP client connects by URL + token.
+- Tests: `test/functional/agile_mcp_test.rb` (disabled, bad token, initialize,
+  tools/list, tools/call, unknown tool, hidden project, notification, GET 405),
+  `test/functional/agile_chart_queries_test.rb`, the selection markup case in
+  `scrum_pages_test`, and the permission guard covering the two new controllers.
+
+#### Translations: seven more locales
+- New locale files `cs`, `hu`, `it`, `ko`, `pt`, `ru`, `zh-TW`, each carrying the
+  full 902-key set. The boards, sprint, backlog, charts, settings labels and the
+  new 1.4.0 features are translated (165/163/157/176/162/292/176 keys, counted from
+  the files); the remaining keys carry the English text and fall back to English, so
+  nothing is faked. Each file states its real translated count in a header comment.
+- `test/unit/locale_completeness_test.rb` now checks all fourteen locales and fails
+  if a partial locale's stated count drifts from the file (a key identical to
+  English counts as untranslated); `test/unit/scrum_settings_tabs_test.rb` expects 14
+  locale files.
+- README and architecture document which seven are complete and which seven are
+  partial.
+
 #### Settings page, help dialog and manual for 1.4.0
 - The four settings that shipped without a control now have one on the **General &
   Spillover** tab: *Allow overlapping sprint dates* (`allow_sprint_overlap`) and a
@@ -256,7 +302,7 @@ administrator asks for it.
 - `test/unit/scrum_docs_consistency_test.rb` now also holds the README CI paragraph
   to the workflow: it reads `.github/workflows/ci.yml`, counts the jobs and the test
   files in the tree, and fails when the stated numbers drift (they had, at 3 jobs /
-  60 Ruby files / 6 JavaScript files against 4 / 101 / 7).
+  60 Ruby files / 6 JavaScript files against 4 / 109 / 7).
 - New `test/integration/scrum_settings_page_test.rb` renders the real plugin
   settings page, checks the four previously missing fields and their help dialog
   sections, and saves them through the page. New `test/unit/sprint_close_guard_test.rb` (close refused with an open issue,
@@ -272,11 +318,13 @@ administrator asks for it.
   (`allow_sprint_overlap` and the three `project_progress_*` keys) were declared and
   documented but had no control, so an administrator could not change them.
 
+- `test/integration/agile_menu_test.rb` asserts the admin-menu entry by its link and icon (`a[href="/agile"]` + `#icon--agile`) instead of the admin page's `#admin-menu` wrapper and the menu item's class, so it holds whether Redmine's own admin layout or a plugin that replaces it (for example a card-grid admin page) draws the page; a non-admin case pins that the `admin_menu` location stays administrators-only.
+
 ### Documentation
 - README WIP bullet and settings table, USER_MANUAL section 19, the settings help
   dialog, architecture (lib row), SECURITY 1.4.0 surfaces, version 1.4.0 in the
   seven places.
-- README CI section rewritten for four jobs and the real test counts (107 Ruby
+- README CI section rewritten for four jobs and the real test counts (109 Ruby
   files, 7 JavaScript files), and the new rake job described.
 
 ### CI

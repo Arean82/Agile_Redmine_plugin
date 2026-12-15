@@ -57,6 +57,19 @@
 <%- if @sprints.empty? -%>
   <p class="nodata"><%= l(:label_no_data) %></p>
 <%- else -%>
+  <% context_menu %>
+  <%= form_tag({}, :id => 'global-board-form', :data => {:cm_url => issues_context_menu_path}) do %>
+    <%= hidden_field_tag 'back_url', url_for(:params => request.query_parameters), :id => nil %>
+    <div class="scrum-filters-toolbar" style="margin-bottom: 8px;">
+      <%= check_box_tag 'check_all', '', false, :class => 'toggle-selection', :id => nil,
+                        :title => "#{l(:button_check_all)} / #{l(:button_uncheck_all)}" %>
+      <%= link_to_context_menu %>
+      <label class="scrum-filter-btn" title="<%= l(:text_hide_closed_cards_help) %>">
+        <%= check_box_tag 'hide_closed', '1', false, :id => 'global-hide-closed',
+                          :class => 'scrum-hide-closed-toggle' %>
+        <%= l(:label_hide_closed_cards) %>
+      </label>
+    </div>
   <%- @sprints.each do |sprint| -%>
     <div class="box global-sprint-group" data-project-id="<%= sprint.project_id %>"
          data-sprint-id="<%= sprint.id %>"
@@ -92,7 +105,7 @@
             <div class="global-lane-body">
               <%- issues.each do |issue| -%>
                 <%- editable = User.current.allowed_to?(:edit_issues, issue.project) -%>
-                <div class="global-board-card"
+                <div class="global-board-card hascontextmenu"
                      id="global_card_<%= issue.id %>"
                      data-issue-id="<%= issue.id %>"
                      data-project-id="<%= issue.project_id %>"
@@ -105,9 +118,12 @@
                      data-priority-id="<%= issue.priority_id %>"
                      data-tracker-id="<%= issue.tracker_id %>"
                      data-assignee="<%= h(issue.assigned_to ? issue.assigned_to.name : '') %>"
+                     data-closed="<%= issue.closed? %>"
                      <%- if editable -%>draggable="true" tabindex="0" role="button" aria-roledescription="<%= l(:label_draggable_card) %>"<%- end -%>
                      style="background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px;">
                   <div>
+                    <%= check_box_tag 'ids[]', issue.id, false, :id => nil, :class => 'scrum-card-check',
+                                      :title => l(:label_select_card) %>
                     <%- if issue.scrum_expedite? -%>
                       <span class="scrum-cos-badge"><%= l(:label_cos_expedite) %></span>
                     <%- end -%>
@@ -125,4 +141,5 @@
     </div>
   <%- end -%>
   <p id="scrum-announcer" class="scrum-sr-only" aria-live="polite" role="status"></p>
+  <%- end -%>
 <%- end -%>

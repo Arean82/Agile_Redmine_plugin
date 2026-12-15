@@ -260,6 +260,8 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
                                  :project_progress_include_subtasks => '0',
                                  :project_progress_show_in_sidebar => '1',
                                  :auto_create_next_sprint => '0',
+                                 :mcp_enabled => '0',
+                                 :mcp_token => '',
                                  :max_report_deliveries => '200',
                                  :scheduler_interval_seconds => '60',
                                  :webhook_secret => '',

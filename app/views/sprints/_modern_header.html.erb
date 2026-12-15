@@ -62,6 +62,12 @@
       <option value="category"><%= l(:label_swimlane_category) %></option>
     </select>
 
+    <label class="scrum-filter-btn" title="<%= l(:text_hide_closed_cards_help) %>">
+      <%= check_box_tag 'hide_closed', '1', false, :id => 'scrum-hide-closed',
+                        :class => 'scrum-hide-closed-toggle' %>
+      <%= l(:label_hide_closed_cards) %>
+    </label>
+
     <!-- Card Color-By Mode -->
     <select id="scrum-color-mode" class="scrum-search-input" style="min-width: 130px;">
       <option value="tracker"><%= l(:label_color_tracker) %></option>

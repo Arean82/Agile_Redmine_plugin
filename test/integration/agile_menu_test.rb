@@ -38,12 +38,27 @@ class AgileMenuTest < Redmine::IntegrationTest
     assert_select '#top-menu .general-menu a.scrum-agile-menu', :count => 0
   end
 
+  # The admin page may be drawn by Redmine's own layout (#admin-menu) or by a
+  # plugin that replaces it with a card grid; the entry is the link and its icon,
+  # not the wrapper around them.
   def test_admin_menu_location
     set_agile_menu('admin_menu')
     get '/admin'
     assert_response :success
-    assert_select '#admin-menu a.scrum-agile-menu'
-    assert_select '#top-menu a.scrum-agile-menu', :count => 0
+    assert_select 'a[href="/agile"]'
+    assert_select 'a[href="/agile"] use[href*="icon--agile"]'
+    assert_select '#top-menu a[href="/agile"]', :count => 0
+  end
+
+  def test_admin_menu_location_is_admin_only
+    set_agile_menu('admin_menu')
+    post '/logout'
+    log_user('jsmith', 'jsmith')
+    get '/admin'
+    assert_select 'a[href="/agile"]', :count => 0
+    get '/projects'
+    assert_response :success
+    assert_select '#top-menu a[href="/agile"]', :count => 0
   end
 
   def test_icon_is_always_shown

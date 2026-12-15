@@ -8,13 +8,17 @@ class AgileDataController < ApplicationController
   before_action :authorize
 
   def show
-    render :json => {
+    payload = {
       :id => @issue.id,
       :issue_id => @issue.id,
       :position => @issue.position,
       :story_points => @issue.story_points,
       :agile_sprint_id => @issue.sprint_id
     }
+    respond_to do |format|
+      format.json { render :json => payload }
+      format.xml { render :xml => payload.to_xml(:root => 'agile_data') }
+    end
   end
 
   private

@@ -73,7 +73,8 @@ module Scrum
        allow_sprint_overlap
        project_progress_include_subtasks
        project_progress_show_in_sidebar
-       auto_create_next_sprint).each do |setting|
+       auto_create_next_sprint
+       mcp_enabled).each do |setting|
       src = <<-END_SRC
     def self.#{setting}
         setting_or_default_boolean(:#{setting})
@@ -101,7 +102,8 @@ module Scrum
        ci_token
        wip_limit_policy
        sprint_overdue_action
-       project_progress_method).each do |setting|
+       project_progress_method
+       mcp_token).each do |setting|
       src = <<-END_SRC
     def self.#{setting}
         setting_or_default(:#{setting})
@@ -217,6 +219,19 @@ module Scrum
   def self.setting_or_default(setting)
       ::Setting.plugin_Agile_Redmine_plugin[setting.to_s] || Redmine::Plugin::registered_plugins[:Agile_Redmine_plugin].settings[:default][setting]
     end
+
+  # The MCP endpoint token is generated, never typed by hand: enabling the endpoint
+  # with no token stored creates one and writes it, so the settings page and the
+  # endpoint always carry the same secret.
+  def self.ensure_mcp_token!
+    token = mcp_token.to_s
+    return token unless token.empty?
+
+    token = SecureRandom.hex(24)
+    current = ::Setting.plugin_Agile_Redmine_plugin || {}
+    ::Setting.plugin_Agile_Redmine_plugin = current.merge('mcp_token' => token)
+    token
+  end
 
   def self.setting_or_default_boolean(setting)
       setting_or_default(setting) == '1'

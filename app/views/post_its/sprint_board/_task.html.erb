@@ -5,6 +5,7 @@
                                          :draggable => true) %> hascontextmenu"
        old-status="<%= task.status.id %>"
        data-allowed-status-ids="<%= task.new_statuses_allowed_to(User.current).map(&:id).to_json %>"
+       data-closed="<%= task.closed? %>"
        data-priority-id="<%= task.priority_id %>"
        data-project-id="<%= task.project_id %>"
        data-pbi-id="<%= task.parent_id %>"

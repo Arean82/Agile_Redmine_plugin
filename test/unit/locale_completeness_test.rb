@@ -7,7 +7,12 @@ require File.expand_path('../../test_helper', __FILE__)
 # parity so a new English key forces a translation decision.
 class LocaleCompletenessTest < ActiveSupport::TestCase
 
-  LOCALES = %w(en es fr zh de pt-BR ja).freeze
+  # Seven complete locales plus seven partial ones whose untranslated keys carry
+  # the English text (Redmine falls back to English anyway). Every locale file
+  # holds the same key set, so parity holds for all of them; the partial ones say
+  # how many keys are really translated in their header comment.
+  LOCALES = %w(en es fr zh de pt-BR ja cs hu it ko pt ru zh-TW).freeze
+  BASE_LOCALES = %w(en es fr zh de pt-BR ja).freeze
 
   def locale_path(code)
     File.join(File.dirname(__FILE__), '..', '..', 'config', 'locales', "#{code}.yml")
@@ -32,6 +37,26 @@ class LocaleCompletenessTest < ActiveSupport::TestCase
       keys = keys_for(code).keys.sort
       assert_equal [], reference - keys, "#{code} is missing keys"
       assert_equal [], keys - reference, "#{code} defines keys English does not"
+    end
+  end
+
+  def header_translated_count(code)
+    path = locale_path(code)
+    File.readlines(path, encoding: 'utf-8').first(5).join[/Partially translated: (\d+) of (\d+)/, 1]
+  end
+
+  def actual_translated_count(code)
+    english = keys_for('en')
+    keys_for(code).count { |key, value| value != english[key] }
+  end
+
+  def test_partial_locales_state_their_real_translated_count
+    (LOCALES - BASE_LOCALES).each do |code|
+      stated = header_translated_count(code)
+      assert_not_nil stated, "#{code}.yml does not state how many keys are translated"
+      actual = actual_translated_count(code)
+      assert_equal stated.to_i, actual,
+                   "#{code}.yml claims #{stated} translated keys but #{actual} differ from English"
     end
   end
 

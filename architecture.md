@@ -20,8 +20,8 @@ everything is added through Redmine's own extension points.
 | Patch layer | `lib/scrum/*_patch.rb`, `lib/scrum/patches.rb` | Adds columns, associations, validations and helpers to core classes |
 | Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective`, `ScrumReportSchedule` / `ScrumReportDelivery` / `ScrumReportOptout`, `ScrumRunnerHeartbeat`, `ScrumSchedulerLease`, `ScrumWebhookDelivery`, `ScrumPokerVote`, `ScrumBlockerAlert`, `AgileGanttBaseline`, `ScrumBoard` / `ScrumBoardColumn`, `ScrumBoardQuery`, `ScrumGanttReschedule`, `ScrumPortfolioOrder`, `AgileDemoSettingSnapshot`, `AgileMethodologyProfile`, `AgilePairSession`, `AgileCiStatus`, `AgileDodItem`, `AgileDodCheck`, `AgileDorItem`, `AgileDorCheck`, `AgileRetroAction` and `AgileLeanSetting` |
 | Behaviour mixins | `lib/scrum/sprint_*.rb`, `lib/scrum/sprint_board_actions.rb` | Board, burndown, statistics, effort planning and board actions, mixed into controllers |
-| Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb`, `board_flow_metrics.rb`, `lean_metrics.rb`, `xp_metrics.rb`, `wip_guard.rb`, `chart_options.rb`, `trend.rb`, `sprint_history.rb`, `scope_burndown.rb`, `readiness.rb`, `project_progress.rb`, `issues_timeline.rb`, `scope_lock.rb`, `version_burndown.rb`, `issue_history.rb` | Scheduling, dependency layout, flow, Lean and XP metrics and parsing with no Rails state, so they are unit-testable in isolation |
-| Controllers | `app/controllers/` | Thirty controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban (with the board flow page), Portfolio, the single Agile hub, the program board, the per-user saved board views, the methodology profile, the Definition of Done lines, the Definition of Done ticks, the Definition of Ready lines, the Definition of Ready ticks, retrospective actions, pairing sessions, the inbound build status, the Lean pages, the XP pages, the user manual window, the agile_sprints API, agile_data, the issues timeline and the delivered progress endpoint and the release burndown of a version and the issue agile history |
+| Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb`, `board_flow_metrics.rb`, `lean_metrics.rb`, `xp_metrics.rb`, `wip_guard.rb`, `chart_options.rb`, `trend.rb`, `sprint_history.rb`, `scope_burndown.rb`, `readiness.rb`, `project_progress.rb`, `issues_timeline.rb`, `scope_lock.rb`, `version_burndown.rb`, `issue_history.rb`, `mcp_tools.rb` | Scheduling, dependency layout, flow, Lean and XP metrics and parsing with no Rails state, so they are unit-testable in isolation |
+| Controllers | `app/controllers/` | Thirty-two controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban (with the board flow page), Portfolio, the single Agile hub, the program board, the per-user saved board views, the methodology profile, the Definition of Done lines, the Definition of Done ticks, the Definition of Ready lines, the Definition of Ready ticks, retrospective actions, pairing sessions, the inbound build status, the Lean pages, the XP pages, the user manual window, the agile_sprints API, agile_data, the issues timeline and the delivered progress endpoint and the release burndown of a version and the issue agile history, the saved chart views and the MCP endpoint |
 | Views | `app/views/` | Board, backlog, roadmap, epics, stats, retrospectives, reports, settings, help |
 | Help text | `app/views/help/`, `config/locales/` | Markup only in the partials; every sentence is a `help_*` locale key, so a dialog is translated by editing the locale files and a test fails if prose is hardcoded again |
 | Assets | `assets/` | One plugin stylesheet, the board script, and plugin-owned SVG charts (`charts.js`); no build step and no third-party libraries |
@@ -258,8 +258,11 @@ Excel, Sheets and LibreOffice rather than a formula.
 
 ## 7. Internationalisation
 
-- Seven locales in `config/locales/`, at exact key parity (691 keys each).
-  `test/unit/locale_completeness_test.rb` fails if any locale drifts.
+- Fourteen locales in `config/locales/`, at exact key parity (902 keys each): seven
+  complete (`en es fr de pt-BR ja zh`) and seven partial (`cs hu it ko pt ru zh-TW`)
+  whose untranslated keys carry the English text; each partial file states its real
+  translated count in a header comment. `test/unit/locale_completeness_test.rb`
+  fails if any locale drifts or a stated count is wrong.
 - No user-facing string is hardcoded in views or scripts; text reaches the browser
   through `data-*` attributes and `l()` / `I18n.t`.
 - Help dialogs are markup only (`app/views/help/**`), every sentence a `help_*`

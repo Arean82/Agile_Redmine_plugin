@@ -33,6 +33,20 @@ namespace :redmine do
           Project.find_by(:identifier => demo_identifier)
         end
 
+        # Pairs of the project's sprints whose date ranges overlap; 0 when none do.
+        def demo_overlapping_pairs(project)
+          rows = Sprint.where(:project_id => project.id, :is_product_backlog => false).to_a
+          pairs = 0
+          rows.combination(2) do |left, right|
+            next if left.sprint_start_date.nil? || right.sprint_start_date.nil?
+
+            overlap = left.sprint_start_date <= right.sprint_end_date &&
+                      right.sprint_start_date <= left.sprint_end_date
+            pairs += 1 if overlap
+          end
+          pairs
+        end
+
         def say(message)
           puts "[scrum demo] #{message}"
         end
@@ -209,6 +223,17 @@ namespace :redmine do
                                         :sprint_end_date => current_start + 12,
                                         :sprint_goal => goals[sprints.size],
                                         :description => 'Sprint in flight')
+
+              # A planned sprint that overlaps the one in flight, so the overlap
+              # rule is visible: allowed while allow_sprint_overlap is on (the
+              # default), refused when an administrator switched it off.
+              if Scrum::Setting.allow_sprint_overlap
+                sprints << Sprint.create!(:name => "Demo sprint #{sprints.size + 1} (planned)",
+                                          :project => project, :user => author, :status => 'open',
+                                          :sprint_start_date => current_start + 10,
+                                          :sprint_end_date => current_start + 19,
+                                          :description => 'Planned sprint, overlapping the one in flight')
+              end
 
               # Efforts are per day, not per sprint: one row per member per working
               # day, which is what the capacity screen and the effort charts read.
@@ -449,6 +474,8 @@ namespace :redmine do
               "#{sprints.where(:scope_locked => true).count} scope locked)"
           say "goals    : #{sprints.where.not(:sprint_goal => [nil, '']).count} sprint(s) with a goal, " \
               "cadence auto-create #{Scrum::Setting.auto_create_next_sprint ? 'on' : 'off'}"
+          say "overlap  : #{demo_overlapping_pairs(project)} overlapping pair(s), allow_sprint_overlap " \
+              "#{Scrum::Setting.allow_sprint_overlap ? 'on' : 'off'}"
           say "issues   : #{Issue.where(:project_id => project.id).count}"
           say "boards   : #{ScrumBoard.where(:project_id => project.id).count}"
           queue_columns = ScrumBoardColumn.where(:scrum_board_id => ScrumBoard.where(:project_id => project.id).select(:id),

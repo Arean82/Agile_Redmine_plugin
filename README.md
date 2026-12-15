@@ -14,7 +14,7 @@
 | --- | --- |
 | **Compatibility** | Redmine 6.0 – 7.x · Ruby 3.3+ · Rails 7.2+ · MySQL, PostgreSQL, SQLite |
 | **Licence** | GNU General Public License v2 or later |
-| **Stability** | 1.4.0 — 96 documented API operations, 107 Ruby test files, 7 JavaScript test files |
+| **Stability** | 1.4.0 — 96 documented API operations, 109 Ruby test files, 7 JavaScript test files, 14 locales |
 
 ---
 
@@ -227,6 +227,11 @@ built from journal history, not estimates:
 - **Chart options** — every sprint chart takes `unit` (`issues`, `hours`,
   `story_points`) and `interval` (`day`, `week`, `month`, `quarter`, `year`,
   `auto`); non-working days from the Redmine setting are shown next to the form.
+- **Saved chart views** — the chart options form also stores a named combination
+  of unit, interval and cycle statuses per user (`agile_chart_queries`, one click
+  to apply it again). JSON surface: `/agile_chart_queries`.
+- The three REST endpoints that speak agile data (`agile_sprints`, `agile_data`,
+  `issues_timeline`) answer JSON and XML.
 - **Flow metrics** — throughput per working day, a control chart of per-PBI cycle
   time with its mean, and flow efficiency (cycle ÷ lead time), all measured from
   issue timestamps and exposed in the stats JSON.
@@ -236,11 +241,15 @@ built from journal history, not estimates:
   the account) with **colour rules** that highlight cards by class of service,
   priority, tracker or assignee.
 - Project statistics page at `/projects/:project_id/scrum/stats`.
-- **Card selection and the standard context menu** — every board card carries a
-  checkbox (`ids[]`) and the board is wrapped in the form Redmine's context menu
-  expects, so cards are selected (click, Ctrl/Shift-click or the *check all* box)
-  and acted on with the ordinary *Bulk edit*, status, assignee, priority and
-  delete actions; a card shows the thumbnail of its newest image attachment.
+- **Card selection and the standard context menu** — on the sprint board, the
+  Kanban board and the global board every card carries a checkbox (`ids[]`) and
+  the board is wrapped in the form Redmine's context menu expects, so cards are
+  selected (click, Ctrl/Shift-click or the *check all* box) and acted on with the
+  ordinary *Bulk edit*, status, assignee, priority and delete actions; sprint
+  cards show the thumbnail of their newest image attachment.
+- **Hide closed cards** — one checkbox on every board toolbar adds
+  `scrum-hide-closed` to the body and hides cards whose status is closed; the
+  choice is kept in the browser so a reload keeps it.
 - **Issue agile history** — `/issues/:issue_id/history` lists every journaled
   change of the issue's status, assignee, sprint, done ratio, estimate and story
   points with its date and author, plus the time spent in each status; CSV export
@@ -389,12 +398,22 @@ the checklist posts on Save.
 
 ### Internationalisation
 
-English, Spanish, French, German, Brazilian Portuguese, Japanese and Chinese
-translation files are shipped at exact key parity, enforced by a test: every key
-exists in all seven. Help-dialog prose lives in the locale files as `help_*` keys
-and is translated in all seven languages, so each dialog and each settings help
-tab reads in the user's language. A test fails the build if any help partial
-carries hardcoded prose again.
+Fourteen locale files ship at exact key parity, enforced by a test: every key
+exists in all of them.
+
+| Locales | Coverage |
+| --- | --- |
+| `en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `zh` | **complete** — every key translated |
+| `cs`, `hu`, `it`, `ko`, `pt`, `ru`, `zh-TW` | **partial** — the boards, sprint, backlog, charts and settings labels are translated; the remaining keys carry the English text, so Redmine simply shows English for them |
+
+A partial locale says in its header comment how many keys are really translated
+(`# Partially translated: N of 902 keys …`), and `test/unit/locale_completeness_test.rb`
+fails if that number drifts from the file. Nothing is machine-copied to fake
+coverage: a key identical to the English text counts as untranslated.
+
+Help-dialog prose lives in the locale files as `help_*` keys; it is translated in
+the seven complete locales and falls back to English in the others. A test fails
+the build if any help partial carries hardcoded prose again.
 
 ---
 
@@ -742,6 +761,8 @@ new-sprint defaults.
 | `project_progress_method` | `story_points` | How project progress is measured: `story_points`, `issue_count`, `estimate_hours` or `weighted_priority` |
 | `project_progress_include_subtasks` | off | Count child issues as well as top-level issues |
 | `project_progress_show_in_sidebar` | on | Show the progress box in the project sidebar |
+| `mcp_enabled` | off | Expose the plugin's read-only MCP endpoint (`POST /agile_mcp`) for AI clients |
+| `mcp_token` | generated | Bearer token of the MCP endpoint; generated on first enable, blank disables the endpoint |
 
 ### Sprint Board & Trackers
 
@@ -1095,7 +1116,7 @@ All four jobs run in CI on every push and pull request — see
 [.github/workflows/ci.yml](.github/workflows/ci.yml). The Ruby job runs against
 Redmine 6.0 and 7.0 across SQLite, MySQL and PostgreSQL, applies the plugin
 migrations, then runs every file under `test/unit`, `test/functional` and
-`test/integration` (107 files) — **all of them, even when one fails**, so a single
+`test/integration` (109 files) — **all of them, even when one fails**, so a single
 run lists every broken file instead of stopping at the first; the JavaScript job
 syntax-checks `assets/javascripts/*.js` and runs `node --test` over the 7 files in
 `test/javascript`; the lint job runs the rake task above plus Rubocop; the rake
@@ -1176,6 +1197,27 @@ checklist. Report vulnerabilities privately — never in a public issue.
 - [license.txt](license.txt) — GNU General Public License v2 text.
 
 ---
+
+## AI access (MCP)
+
+The plugin can expose its numbers to any AI client that speaks **MCP** (Model
+Context Protocol) — an AI plugin such as Redmine Sensei, a desktop assistant or a
+script. It is off by default.
+
+- **Enable it**: *Administration → Plugins → Agile Redmine plugin → Configure →
+  Agile (global) → AI access (MCP)*. Tick *Enable the MCP endpoint*; the token is
+  generated for you and shown in the same box, and the address is
+  `https://<your-redmine>/agile_mcp`.
+- **Connect**: put the address and the token into the MCP servers page of your AI
+  client (transport HTTP, header `Authorization: Bearer <token>`). Nothing is
+  hard-coded on either side: the endpoint speaks JSON-RPC 2.0 `initialize`,
+  `tools/list`, `tools/call`.
+- **Tools** (all read-only, each scoped to `Project.visible`):
+  `agile_project_progress`, `agile_sprint_list`, `agile_sprint_velocity`,
+  `agile_release_burndown`, `agile_issue_history`, `agile_issue_timeline`.
+- **Not exposed**: nothing through this endpoint writes. Writes stay on the REST
+  API and a human approval.
+- Off means `403`; a missing or wrong token answers `401`; a GET answers `405`.
 
 ## Support
 

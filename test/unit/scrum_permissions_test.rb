@@ -17,6 +17,8 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
     'agile_portfolio' => %w(index update_status),
     # Personal saved views: login only, every record scoped to its owner.
     'scrum_board_queries' => %w(index create update destroy),
+    # Saved chart views are personal data, like the saved board views.
+    'agile_chart_queries' => %w(index create update destroy),
     'agile_program' => %w(index),
     # Ticking a Definition of Done line is an issue edit (edit_issues).
     'agile_dod_checks' => %w(update),
@@ -28,7 +30,10 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
     # The timeline API checks the login and filters every issue through Issue.visible.
     'agile_timeline' => %w(index),
     # The manual window is login only.
-    'agile_manual' => %w(show)
+    'agile_manual' => %w(show),
+    # The MCP endpoint authenticates with the generated mcp_token setting, not a
+    # user account, and answers read-only tools only.
+    'agile_mcp' => %w(handle show)
   }.freeze
 
   CONTROLLERS = {
@@ -59,7 +64,9 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
     'agile_dor_checks' => AgileDorChecksController,
     'agile_version_burndown' => AgileVersionBurndownController,
     'agile_issue_history' => AgileIssueHistoryController,
-    'agile_manual' => AgileManualController
+    'agile_manual' => AgileManualController,
+    'agile_mcp' => AgileMcpController,
+    'agile_chart_queries' => AgileChartQueriesController
   }.freeze
 
   # The project settings tabs are filtered with allowed_to?(tab[:action]), and an

@@ -20,3 +20,19 @@
   <%- end -%>
   <%= submit_tag l(:button_apply), :name => nil, :class => 'button-small' %>
 <% end %>
+<%- saved = @project ? AgileChartQuery.for_user(User.current, @project).order(:name) : [] -%>
+<div class="scrum-chart-queries" id="scrum-chart-queries">
+  <label for="scrum-chart-query"><%= l(:label_saved_chart_views) %></label>
+  <select id="scrum-chart-query" class="scrum-search-input">
+    <option value=""><%= l(:label_choose) %></option>
+    <%- saved.each do |query| -%>
+      <option value="<%= query.id %>"
+              data-options="<%= h(JSON.generate(query.options)) %>"><%= h(query.name) %></option>
+    <%- end -%>
+  </select>
+  <button type="button" id="scrum-chart-query-apply" class="scrum-filter-btn"><%= l(:button_apply) %></button>
+  <button type="button" id="scrum-chart-query-save" class="scrum-filter-btn"
+          data-url="<%= agile_chart_queries_path(:format => 'json') %>"
+          data-project-id="<%= @project && @project.id %>"><%= l(:label_save_chart_view) %></button>
+  <button type="button" id="scrum-chart-query-delete" class="scrum-filter-btn"><%= l(:button_delete) %></button>
+</div>

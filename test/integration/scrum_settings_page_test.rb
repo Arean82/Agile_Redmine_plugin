@@ -43,6 +43,27 @@ class ScrumSettingsPageTest < Redmine::IntegrationTest
     assert_includes body, I18n.t(:help_settings_progress_title)
   end
 
+  def test_the_mcp_box_sits_on_the_agile_global_tab_with_a_generated_address
+    body = settings_page
+
+    assert_includes body, 'settings[mcp_enabled]'
+    assert_includes body, 'settings[mcp_token]'
+    assert_includes body, '/agile_mcp'
+    assert_includes body, I18n.t(:label_agile_mcp_access)
+  end
+
+  def test_enabling_mcp_generates_a_token_on_save
+    Scrum::Setting.stubs(:mcp_enabled?).returns(true)
+    Setting.plugin_Agile_Redmine_plugin = (@previous || {}).merge('mcp_enabled' => '1', 'mcp_token' => '')
+
+    post '/settings/plugin/Agile_Redmine_plugin', :params => { :settings => { 'mcp_enabled' => '1' } }
+    assert_response :redirect
+
+    assert Scrum::Setting.mcp_token.to_s.length >= 32, 'no token was generated when the endpoint was enabled'
+  ensure
+    Scrum::Setting.unstub(:mcp_enabled?)
+  end
+
   def test_progress_and_overlap_settings_are_saved_through_the_page
     post '/settings/plugin/Agile_Redmine_plugin', :params => {
       :settings => {

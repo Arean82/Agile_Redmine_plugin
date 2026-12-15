@@ -997,6 +997,92 @@ function scrumDodCheckedIds(checkboxes) {
     if (document.getElementById('scrum-preset-select')) { refreshPresetList(); }
   }
 
+  // "Hide closed cards": one checkbox on each board adds a class to the body, so
+  // the sprint board, the Kanban board and the global board all honour the same
+  // switch from one CSS rule. The choice is kept in the browser so a reload does
+  // not bring the closed cards back.
+  var HIDE_CLOSED_KEY = 'scrum-hide-closed-cards';
+
+  function bindHideClosedToggle() {
+    var boxes = document.querySelectorAll('input.scrum-hide-closed-toggle');
+    if (!boxes.length) { return; }
+    var stored = null;
+    try { stored = window.localStorage.getItem(HIDE_CLOSED_KEY); } catch (error) { stored = null; }
+    var initial = stored === '1';
+    Array.prototype.forEach.call(boxes, function (box) {
+      box.checked = initial;
+      box.addEventListener('change', function () {
+        Array.prototype.forEach.call(boxes, function (other) { other.checked = box.checked; });
+        document.body.classList.toggle(scrumHideClosedClass(true), box.checked);
+        try {
+          window.localStorage.setItem(HIDE_CLOSED_KEY, box.checked ? '1' : '0');
+        } catch (error) { /* private mode */ }
+      });
+    });
+    document.body.classList.toggle(scrumHideClosedClass(true), initial);
+  }
+
+  // Saved chart views: apply a stored unit/interval combination by reloading the
+  // page with its options, or store the current ones under a name.
+  function bindChartQueries() {
+    var select = document.getElementById('scrum-chart-query');
+    if (!select) { return; }
+    var apply = document.getElementById('scrum-chart-query-apply');
+    var save = document.getElementById('scrum-chart-query-save');
+    var remove = document.getElementById('scrum-chart-query-delete');
+
+    if (apply) {
+      apply.addEventListener('click', function () {
+        var option = select.options[select.selectedIndex];
+        if (!option || !option.value) { return; }
+        var options = {};
+        try { options = JSON.parse(option.getAttribute('data-options') || '{}'); } catch (error) { options = {}; }
+        var params = new URLSearchParams(window.location.search);
+        ['unit', 'interval', 'from', 'to'].forEach(function (key) {
+          if (options[key]) { params.set(key, options[key]); }
+        });
+        params.delete('cycle_status_ids[]');
+        (options.cycle_status_ids || []).forEach(function (id) { params.append('cycle_status_ids[]', id); });
+        window.location.search = params.toString();
+      });
+    }
+
+    if (save) {
+      save.addEventListener('click', function () {
+        var name = window.prompt(scrumText('chart-view-name', 'Name for this chart view:'));
+        if (!name) { return; }
+        var params = new URLSearchParams(window.location.search);
+        var options = {
+          unit: params.get('unit') || '',
+          interval: params.get('interval') || '',
+          from: params.get('from') || '',
+          to: params.get('to') || '',
+          cycle_status_ids: params.getAll('cycle_status_ids[]')
+        };
+        var projectId = save.getAttribute('data-project-id');
+        fetch(save.getAttribute('data-url'), {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json',
+                    'X-CSRF-Token': csrfToken()},
+          body: JSON.stringify({name: name, project_id: projectId, options: options})
+        }).then(function (response) { return response.json(); }).then(function (payload) {
+          if (payload.ok) { window.location.reload(); }
+        });
+      });
+    }
+
+    if (remove) {
+      remove.addEventListener('click', function () {
+        var id = select.value;
+        if (!id) { return; }
+        fetch('/agile_chart_queries/' + id + '.json', {
+          method: 'DELETE',
+          headers: {'Accept': 'application/json', 'X-CSRF-Token': csrfToken()}
+        }).then(function () { window.location.reload(); });
+      });
+    }
+  }
+
   function bindColumnToggles() {
     document.querySelectorAll('th.sprint-board[data-scrum-column-index]').forEach(function (header) {
       header.addEventListener('click', function () {
@@ -1073,6 +1159,8 @@ function scrumDodCheckedIds(checkboxes) {
     document.addEventListener('DOMContentLoaded', function () {
       bindBoardHeader();
       bindColumnToggles();
+      bindHideClosedToggle();
+      bindChartQueries();
       bindKeyboardShortcuts();
       bindGlobalBoard();
       bindGlobalBoardDrag();
@@ -1086,6 +1174,11 @@ function scrumDodCheckedIds(checkboxes) {
     });
   }
 })();
+
+// The body class that hides closed cards; top-level so the node tests can call it.
+function scrumHideClosedClass(checked) {
+  return checked ? 'scrum-hide-closed' : '';
+}
 
 // Board polling: the server reports a version string (newest issue update plus the
 // newest journal of the sprint's issues). When it changes and the user is not in
@@ -1140,6 +1233,7 @@ if (typeof module !== 'undefined' && module.exports) {
     scrumCountsTowardsWip: scrumCountsTowardsWip,
     scrumColorFor: scrumColorFor,
     scrumDodCheckedIds: scrumDodCheckedIds,
-    scrumPollVersionChanged: scrumPollVersionChanged
+    scrumPollVersionChanged: scrumPollVersionChanged,
+    scrumHideClosedClass: scrumHideClosedClass
   };
 }

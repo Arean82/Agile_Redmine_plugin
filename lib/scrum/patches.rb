@@ -21,6 +21,7 @@ module Scrum
       :Journal => 'Scrum::JournalPatch',
       :Project => 'Scrum::ProjectPatch',
       :ProjectQuery => 'Scrum::ProjectQueryPatch',
+      :SettingsController => 'Scrum::SettingsControllerPatch',
       :ProjectsHelper => 'Scrum::ProjectsHelperPatch',
       :Query => 'Scrum::QueryPatch',
       :Tracker => 'Scrum::TrackerPatch',

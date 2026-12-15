@@ -1298,3 +1298,10 @@ div.global-board-column.scrum-drop-blocked {
   height: auto;
   border-radius: 4px;
 }
+
+/* Hide closed cards: one body class set by the board toggles */
+body.scrum-hide-closed .post-it[data-closed="true"],
+body.scrum-hide-closed .ak-card[data-closed="true"],
+body.scrum-hide-closed .global-board-card[data-closed="true"] {
+  display: none !important;
+}

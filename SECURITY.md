@@ -181,6 +181,8 @@ user id submitted by the browser is not trusted.
 | Board card selection and context menu | cards carry `ids[]` checkboxes for Redmine's own issue context menu, which applies the user's usual permissions to every action; nothing new is writable |
 | Delivered progress column (`ProjectQuery` `agile_progress`) | no new permission; the column is printed only for projects that run the agile module and counts only issues visible to the current user |
 | Timeline options (`count_only`, `include[]`, `sprint_member`) | same `view_sprint_board` scope as the endpoint; `include[]` only trims the answer, and the event cap refuses oversized requests with 422 |
+| MCP endpoint (`POST /agile_mcp`) | off unless `mcp_enabled`; the generated `mcp_token` is compared in constant time from an `Authorization: Bearer` header and a blank token refuses every call; read-only tools only, each scoped through `Project.visible`; a browser GET answers 405 |
+| Saved chart views (`/agile_chart_queries`) | login required; every row is read and written through `user_id = User.current.id`, so a foreign id answers 404; the project id is accepted only when the project is visible |
 
 ## Hardening Checklist
 

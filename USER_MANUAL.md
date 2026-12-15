@@ -205,9 +205,13 @@ permission.
 Every card has a checkbox, and the board header has *check all*: click a card,
 Ctrl/Shift-click more, or tick the boxes, then use the **Actions** menu next to
 the check-all box for the ordinary Redmine bulk actions (status, assignee,
-priority, bulk edit, delete) on the selected cards. A card also shows a
-thumbnail of its newest image attachment, and each card has a **+ Note** link
-for a quick journal note.
+priority, bulk edit, delete) on the selected cards. The same works on the Kanban
+board and the global board. A sprint card also shows a thumbnail of its newest
+image attachment, and each card has a **+ Note** link for a quick journal note.
+
+**Hide closed cards** on any board toolbar hides every card whose status is
+closed; the choice is remembered in the browser, so a reload keeps the board
+clean.
 
 ### Inline editing
 
@@ -665,6 +669,10 @@ hours, story points) and *Interval* (day, week, month, quarter, year, Auto). Aut
 picks day for a month, week up to half a year, month up to three years, quarter up
 to ten, then year. Non-working days from the Redmine setting are listed next to it.
 
+The same form keeps **saved chart views** (unit, interval and cycle statuses) per
+user: *Save this view* asks for a name, the choose list applies it again with one
+click and *Delete* removes it.
+
 Behind it the page adds: **issues burndown** by count (actual, total, ideal),
 **created vs closed**, **tracker cumulative flow** (closed items included),
 **trend lines** (created and closed averages per bucket), the **sprints velocity**
@@ -743,6 +751,18 @@ that uses the plugin.
 | **Sprint Board & Trackers** | Post-it appearance, the statuses that act as board and verification columns, clearing the assignee on new tasks, card fields per tracker, speed thresholds, inheriting PBI attributes and project totals |
 | **Charts & PBI Display** | Sprint burndown day-zero option, product backlog journaling and dependency check on reordering, the columns and values shown on the product backlog, and the product burndown range |
 | **Agile (global)** | The single Agile entry, the global board link and the User Manual button, not project scoped |
+
+### AI access (MCP)
+
+The **Agile (global)** tab has an **AI access (MCP)** box. Tick *Enable the MCP
+endpoint* and the plugin publishes `https://<your-redmine>/agile_mcp` (the address
+is generated from the installation, shown read-only) plus a generated **access
+token**; paste both into the MCP servers page of your AI client (transport HTTP,
+`Authorization: Bearer <token>`). The endpoint answers JSON-RPC 2.0 (`initialize`,
+`tools/list`, `tools/call`) and exposes read-only tools: project progress, sprint
+list, sprint velocity, release burndown, issue history, issues timeline — each
+limited to the projects the account issuing the token can see. Nothing through
+this endpoint writes; leave the checkbox off and the endpoint answers 403.
 
 ### Settings added in 1.4.0
 

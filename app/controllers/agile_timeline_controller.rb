@@ -45,7 +45,10 @@ class AgileTimelineController < ApplicationController
     result = payload(builder, issues, total, count_only)
     return if performed?
 
-    render :json => { :issues_timeline => result }
+    respond_to do |format|
+      format.json { render :json => { :issues_timeline => result } }
+      format.xml { render :xml => { :issues_timeline => result }.to_xml(:root => 'timeline') }
+    end
   end
 
   private

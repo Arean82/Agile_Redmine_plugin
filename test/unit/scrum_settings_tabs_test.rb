@@ -93,7 +93,7 @@ class ScrumSettingsTabsTest < ActiveSupport::TestCase
 
   def test_tab_label_exists_in_every_locale
     files = Dir[File.expand_path('../../../config/locales/*.yml', __FILE__)]
-    assert_equal 7, files.size
+    assert_equal 14, files.size
     files.each do |file|
       keys = YAML.load_file(file).values.first
       assert keys.key?('label_setting_tab_agile_global'), "missing tab label in #{File.basename(file)}"

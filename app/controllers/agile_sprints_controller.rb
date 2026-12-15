@@ -44,27 +44,27 @@ class AgileSprintsController < ApplicationController
     offset = [params[:offset].to_i, 0].max
     rows = sprints.order(:sprint_start_date, :id).limit(limit).offset(offset)
 
-    render :json => {
+    render_payload({
       :project_id => @project.id,
       :project_name => @project.name,
       :sprints => rows.map { |sprint| sprint_json(sprint) },
       :total_count => total,
       :offset => offset,
       :limit => limit
-    }
+    }, 'sprints')
   end
 
   def show
     payload = sprint_json(@sprint).merge(:sprint => sums_json(@sprint))
     payload[:issues] = issue_rows(@sprint) if params[:include].to_s == 'issues'
-    render :json => payload
+    render_payload(payload, 'sprint')
   end
 
   def create
     sprint = @project.sprints.build(:user => User.current)
     apply_attributes(sprint)
     if sprint.save
-      render :json => sprint_json(sprint), :status => :created
+      render_payload(sprint_json(sprint), 'sprint', :status => :created)
     else
       render_api_errors(sprint.errors.full_messages.join(', '))
     end
@@ -120,6 +120,15 @@ class AgileSprintsController < ApplicationController
     return value.to_s if Sprint::SHARING.include?(value.to_s)
 
     SHARING_BY_CODE.fetch(value.to_i, 'none')
+  end
+
+  # The same payload as JSON or as XML, so a client that speaks either format
+  # reads the same fields.
+  def render_payload(payload, root, options = {})
+    respond_to do |format|
+      format.json { render({:json => payload}.merge(options)) }
+      format.xml { render({:xml => payload.to_xml(:root => root)}.merge(options)) }
+    end
   end
 
   def sprint_json(sprint)

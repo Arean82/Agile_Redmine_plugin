@@ -639,6 +639,28 @@
                 :onclick => "window.open(this.href, 'Agile_Redmine_plugin_manual', " \
                             "'width=1100,height=850,scrollbars=yes,resizable=yes'); return false;" %>
   </p>
+  <fieldset class="box">
+    <legend><%= l(:label_agile_mcp_access) %></legend>
+    <p>
+      <%= label_tag 'settings_mcp_enabled', l(:label_setting_mcp_enabled) %>
+      <%= hidden_field_tag 'settings[mcp_enabled]', '0' %>
+      <%= check_box_tag 'settings[mcp_enabled]', '1', Scrum::Setting.mcp_enabled,
+                        :id => 'settings_mcp_enabled' %>
+      <em><%= l(:text_mcp_enabled_help) %></em>
+    </p>
+    <p>
+      <label><%= l(:label_setting_mcp_url) %></label>
+      <%= text_field_tag 'agile_mcp_url', "#{request.base_url}#{agile_mcp_path}", :readonly => true,
+                         :id => 'agile_mcp_url', :size => 60, :onclick => 'this.select();' %>
+      <em><%= l(:text_mcp_url_help) %></em>
+    </p>
+    <p>
+      <label for="settings_mcp_token"><%= l(:label_setting_mcp_token) %></label>
+      <%= text_field_tag 'settings[mcp_token]', Scrum::Setting.mcp_token, :size => 60,
+                         :autocomplete => 'off', :id => 'settings_mcp_token' %>
+      <em><%= l(:text_mcp_token_help) %></em>
+    </p>
+  </fieldset>
 </fieldset>
 
 <%= render :partial => 'common/scrum_footer' %>

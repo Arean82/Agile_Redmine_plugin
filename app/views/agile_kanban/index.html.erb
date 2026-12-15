@@ -25,6 +25,11 @@
     <option value="assignee"><%= l(:label_swimlane_assignee) %></option>
     <option value="priority"><%= l(:label_swimlane_priority) %></option>
   </select>
+  <label class="ak-btn" title="<%= l(:text_hide_closed_cards_help) %>">
+    <%= check_box_tag 'hide_closed', '1', false, :id => 'ak-hide-closed',
+                      :class => 'scrum-hide-closed-toggle' %>
+    <%= l(:label_hide_closed_cards) %>
+  </label>
   <span class="ak-summary"><%= @issues_by_status.values.flatten.size %> <%= l(:label_issue_plural) %></span>
   <% if can_edit %>
     <button type="button" id="ak-new-issue-btn" class="ak-btn active">+ <%= l(:label_issue_new) %></button>
@@ -34,6 +39,14 @@
 
 <div id="agile-kanban-warning" class="flash warning" style="display:none;"></div>
 
+<% context_menu %>
+<%= form_tag({}, :id => 'kanban-board-form', :data => {:cm_url => issues_context_menu_path}) do %>
+  <%= hidden_field_tag 'back_url', url_for(:params => request.query_parameters), :id => nil %>
+  <div class="ak-toolbar ak-selection">
+    <%= check_box_tag 'check_all', '', false, :class => 'toggle-selection', :id => nil,
+                      :title => "#{l(:button_check_all)} / #{l(:button_uncheck_all)}" %>
+    <%= link_to_context_menu %>
+  </div>
 <div class="ak-board">
   <% @statuses.each_with_index do |st, idx| %>
     <%
@@ -64,14 +77,17 @@
           <%
             initials = issue.assigned_to ? issue.assigned_to.name.split.map { |w| w[0] }.join.upcase[0, 2] : ''
           %>
-          <div class="ak-card agile-kanban-card"
+          <div class="ak-card agile-kanban-card hascontextmenu"
                draggable="<%= can_edit %>"
                data-issue-id="<%= issue.id %>"
                data-assignee-id="<%= issue.assigned_to_id %>"
                data-assignee="<%= h(issue.assigned_to&.name || 'Unassigned') %>"
                data-priority="<%= h(issue.priority&.name || '') %>"
-               data-class-of-service="<%= h(issue.scrum_class_of_service) %>">
+               data-class-of-service="<%= h(issue.scrum_class_of_service) %>"
+               data-closed="<%= issue.closed? %>">
             <div class="ak-card-top">
+              <%= check_box_tag 'ids[]', issue.id, false, :id => nil, :class => 'scrum-card-check',
+                                :title => l(:label_select_card) %>
               <span class="ak-tracker"><%= h(issue.tracker&.name&.upcase) %></span>
               <%- if issue.scrum_expedite? -%>
                 <span class="scrum-cos-badge"><%= l(:label_cos_expedite) %></span>
@@ -108,6 +124,7 @@
     </div>
   <% end %>
 </div>
+<%- end -%>
 
 <style>
   .ak-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px; }
