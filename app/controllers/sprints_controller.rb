@@ -29,6 +29,7 @@ class SprintsController < ApplicationController
                 :only => [:burndown]
   before_action :calculate_stats, :only => [:show, :burndown, :stats]
   before_action :authorize
+  before_action :require_sprints_practice
 
   accept_api_auth :index, :show, :create, :update, :destroy, :spillover, :change_issue_status,
                   :user_stats, :burndown_data, :quick_note,

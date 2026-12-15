@@ -137,6 +137,15 @@ Effort logged from the board is recorded against the signed-in user unless the
 user holds the `edit_time_entries` permission for other users' entries; the
 user id submitted by the browser is not trusted.
 
+## Newer surfaces (1.3.1)
+
+| Surface | Authentication and authorisation |
+| --- | --- |
+| `GET /projects/:id/lean(.json)`, `GET /projects/:id/lean/value_stream(.json)` | `view_kanban` permission and a Lean practice enabled by the methodology profile; the board is looked up through `project.scrum_boards` |
+| `PUT /projects/:id/lean(.json)` | `manage_agile_methodology` permission; the target is validated to 1-100 |
+| Board column `stage_type` (`create_column`, `update_column`) | `edit_kanban`; the value is restricted to `working` or `waiting` |
+| Practice gate (`Scrum::PracticeGate`) | a practice the profile does not enable answers 403 to the page and to the JSON API, on top of the permission check |
+
 ## Hardening Checklist
 
 - Keep Redmine and Ruby patched; the plugin follows Redmine's supported matrix.

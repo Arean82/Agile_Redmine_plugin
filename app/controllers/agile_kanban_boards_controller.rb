@@ -8,6 +8,8 @@ class AgileKanbanBoardsController < ApplicationController
 
   before_action :find_project_by_project_id
   before_action :authorize
+  before_action :require_boards_practice, :except => [:flow]
+  before_action :require_flow_metrics_practice, :only => [:flow]
 
   helper :scrum
   before_action :find_board, :only => [:show, :update, :destroy, :flow,
@@ -25,23 +27,33 @@ class AgileKanbanBoardsController < ApplicationController
     @from = parse_date(params[:from]) || (Date.today - 30)
     @to = parse_date(params[:to]) || Date.today
     @to = @from if @to < @from
-    issues = @project.issues.visible.where(:status_id => board_status_ids(@board).presence || nil).to_a
+    issues = flow_issues
     metrics = Scrum::BoardFlowMetrics.new(issues, @from, @to)
+
+    lean = lean_metrics(issues)
 
     respond_to do |format|
       format.html do
         @series = metrics.series
         @cycle = metrics.cycle_time
         @cfd = metrics.cumulative_flow(board_status_ids(@board))
+        @lean = lean
       end
       format.api do
-        render :json => {
+        payload = {
           :board_id => @board.id,
           :from => @from, :to => @to,
           :throughput => metrics.throughput,
           :wip => metrics.wip,
           :cycle_time => metrics.cycle_time
         }
+        payload[:flow_efficiency] = lean.flow_efficiency if practice?(:flow_efficiency)
+        payload[:wait_time] = lean.wait_time if practice?(:wait_times)
+        payload[:wip_age] = lean.wip_age if practice?(:wip_age)
+        payload[:rework] = lean.rework if practice?(:rework)
+        payload[:forecast] = lean.forecast if practice?(:flow_efficiency)
+        payload[:value_stream] = lean.value_stream if practice?(:value_stream)
+        render :json => payload
       end
     end
   end
@@ -100,6 +112,7 @@ class AgileKanbanBoardsController < ApplicationController
                                   :position => @board.columns.count,
                                   :wip_limit => params[:wip_limit].presence,
                                   :policy => params[:policy].presence)
+    column.stage_type = params[:stage_type] if ScrumBoardColumn::STAGE_TYPES.include?(params[:stage_type].to_s)
     if column.save
       render :json => { :ok => true, :column => column_json(column) }
     else
@@ -116,6 +129,7 @@ class AgileKanbanBoardsController < ApplicationController
     column.wip_limit = params[:wip_limit].presence
     column.policy = params[:policy].presence
     column.position = params[:position].to_i if params[:position].present?
+    column.stage_type = params[:stage_type] if ScrumBoardColumn::STAGE_TYPES.include?(params[:stage_type].to_s)
     if column.save
       render :json => { :ok => true, :column => column_json(column) }
     else
@@ -134,6 +148,30 @@ class AgileKanbanBoardsController < ApplicationController
   end
 
   private
+
+  def practice?(name)
+    ::AgileMethodologyProfile.practice?(@project, name)
+  end
+
+  # The issues the flow metrics cover: the board's columns plus every closed
+  # issue. Throughput, cycle time and the cumulative flow need closed items, and a
+  # closed status is normally not a board column.
+  def flow_issues
+    scope = @project.issues.visible
+    status_ids = board_status_ids(@board)
+    return scope.to_a if status_ids.empty?
+
+    scope.where('issues.status_id IN (?) OR issues.closed_on IS NOT NULL', status_ids).to_a
+  end
+
+  # Lean reads the board's stage classification: the column order is the value
+  # stream and a column marked waiting is a queue.
+  def lean_metrics(issues)
+    columns = @board.ordered_columns
+    Scrum::LeanMetrics.new(issues, @from, @to,
+                           :order => columns.map(&:status_id),
+                           :waiting_status_ids => columns.select(&:waiting?).map(&:status_id))
+  end
 
   # Keep the issues whose newest build result is the requested state. Rows are
   # already newest first, so the first row per issue is its current state.
@@ -180,6 +218,7 @@ class AgileKanbanBoardsController < ApplicationController
       :position => column.position,
       :wip_limit => column.wip_limit_or_default,
       :policy => column.policy_or_default,
+      :stage_type => column.stage_type,
       :persisted => column.persisted? }
   end
 end

@@ -1,0 +1,110 @@
+<% html_title(l(:label_agile_lean)) %>
+
+<div class="contextual scrum-menu">
+  <%= render_scrum_help %>
+  <%= link_to l(:label_agile_lean_value_stream), project_agile_lean_value_stream_path(@project), :class => 'icon icon-stats' %>
+  <%= link_to l(:label_kanban_boards), project_kanban_boards_path(@project), :class => 'icon icon-list' %>
+</div>
+
+<h2><%= h(@project.name) %> &mdash; <%= l(:label_agile_lean) %></h2>
+
+<%= form_tag(project_agile_lean_path(@project), :method => :get) do %>
+  <p>
+    <label for="lean_from"><%= l(:field_start_date) %></label>
+    <%= date_field_tag 'from', @from, :id => 'lean_from' %>
+    <label for="lean_to"><%= l(:field_end_date) %></label>
+    <%= date_field_tag 'to', @to, :id => 'lean_to' %>
+    <%- boards = @project.scrum_boards.sorted.to_a -%>
+    <%- if boards.size > 1 -%>
+      <label for="lean_board"><%= l(:label_board) %></label>
+      <%= select_tag 'board_id',
+                     options_for_select(boards.map { |board| [board.name, board.id] }, @board&.id),
+                     :id => 'lean_board' %>
+    <%- end -%>
+    <%= submit_tag l(:button_apply) %>
+  </p>
+<%- end -%>
+
+<div class="scrum-kpi-grid" id="lean-kpis">
+  <div class="scrum-kpi" id="lean-flow-efficiency">
+    <span class="scrum-kpi-label"><%= l(:label_flow_efficiency) %></span>
+    <strong class="scrum-kpi-value"><%= @flow_efficiency[:ratio] %>%</strong>
+    <span class="scrum-kpi-note">
+      <%= l(:label_target) %>: <%= @target %>%
+      &middot;
+      <%= l(:label_days, :count => @flow_efficiency[:active_days]) %> <%= l(:label_work_time) %> /
+      <%= l(:label_days, :count => @flow_efficiency[:lead_days]) %> <%= l(:label_lead_time) %>
+    </span>
+  </div>
+  <div class="scrum-kpi" id="lean-wait-time">
+    <span class="scrum-kpi-label"><%= l(:label_wait_time) %></span>
+    <strong class="scrum-kpi-value"><%= @wait_time[:share_pct] %>%</strong>
+    <span class="scrum-kpi-note"><%= l(:label_days, :count => @wait_time[:total_days]) %></span>
+  </div>
+  <div class="scrum-kpi" id="lean-wip-age">
+    <span class="scrum-kpi-label"><%= l(:label_wip_age) %></span>
+    <strong class="scrum-kpi-value"><%= l(:label_days, :count => @wip_age[:avg_days]) %></strong>
+    <span class="scrum-kpi-note"><%= l(:label_max) %>: <%= l(:label_days, :count => @wip_age[:max_days]) %></span>
+  </div>
+  <div class="scrum-kpi" id="lean-rework">
+    <span class="scrum-kpi-label"><%= l(:label_rework) %></span>
+    <strong class="scrum-kpi-value"><%= @rework[:rate_pct].nil? ? '-' : "#{@rework[:rate_pct]}%" %></strong>
+    <span class="scrum-kpi-note"><%= l(:label_rework_note, :backward => @rework[:backward], :transitions => @rework[:transitions]) %></span>
+  </div>
+  <div class="scrum-kpi" id="lean-forecast">
+    <span class="scrum-kpi-label"><%= l(:label_forecast) %></span>
+    <strong class="scrum-kpi-value">
+      <%= @forecast[:days] ? l(:label_days, :count => @forecast[:days]) : '-' %>
+    </strong>
+    <span class="scrum-kpi-note">
+      <%= l(:label_avg_wip) %>: <%= @forecast[:avg_wip] %> &middot;
+      <%= l(:label_throughput) %>: <%= @forecast[:throughput_per_day] %>/<%= l(:label_day) %>
+    </span>
+  </div>
+</div>
+
+<h3><%= l(:label_wait_time) %></h3>
+<%- if @wait_time[:by_status].empty? -%>
+  <p class="nodata"><%= l(:text_lean_no_wait_stages) %></p>
+<%- else -%>
+  <table class="list" id="lean-wait-by-status">
+    <thead>
+      <tr>
+        <th><%= l(:field_status) %></th>
+        <th class="num"><%= l(:label_days) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @wait_time[:by_status].each do |row| -%>
+        <tr>
+          <td><%= h(@statuses[row[:status_id]]&.name.to_s) %></td>
+          <td class="num"><%= row[:days] %></td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+<%- end -%>
+
+<h3><%= l(:label_wip_age) %></h3>
+<%- if @wip_age[:oldest].empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <table class="list" id="lean-wip-oldest">
+    <thead>
+      <tr>
+        <th><%= l(:label_issue) %></th>
+        <th><%= l(:field_status) %></th>
+        <th class="num"><%= l(:label_days) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @wip_age[:oldest].each do |row| -%>
+        <tr>
+          <td><%= link_to_issue(Issue.find_by(:id => row[:issue_id]), :tracker => false) rescue "##{row[:issue_id]}" %></td>
+          <td><%= h(@statuses[row[:status_id]]&.name.to_s) %></td>
+          <td class="num"><%= row[:days] %></td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+<%- end -%>

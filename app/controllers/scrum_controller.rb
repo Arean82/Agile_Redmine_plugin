@@ -37,6 +37,7 @@ class ScrumController < ApplicationController
                           :move_to_product_backlog]
   before_action :authorize_log_time,
                 :only => [:new_time_entry, :create_time_entry]
+  before_action :require_sprints_practice, :only => [:stats]
 
   helper :custom_fields
   helper :projects

@@ -55,5 +55,32 @@
     <strong><%= practices.map { |practice| l("label_agile_practice_#{practice}") }.join(', ') %></strong>
   </p>
 
+  <%- profile = AgileMethodologyProfile.for_project(@project)
+      current_extras = profile ? profile.extra_practices : [] -%>
+  <fieldset class="box" id="agile-extra-practices">
+    <legend><%= l(:label_agile_methodology_extras) %></legend>
+    <em class="info"><%= l(:text_agile_methodology_extras_hint) %></em>
+    <%= hidden_field_tag 'agile_methodology_profile[extra_practices][]', '' %>
+    <table class="list">
+      <tbody>
+        <%- AgileMethodologyProfile::ALL_PRACTICES.each_slice(3) do |slice| -%>
+          <tr>
+            <%- slice.each do |practice| -%>
+              <td>
+                <%= check_box_tag 'agile_methodology_profile[extra_practices][]', practice,
+                                  current_extras.include?(practice),
+                                  :id => "extra_practice_#{practice}" %>
+                <%= label_tag "extra_practice_#{practice}", l("label_agile_practice_#{practice}") %>
+              </td>
+            <%- end -%>
+            <%- (3 - slice.size).times do -%><td></td><%- end -%>
+          </tr>
+        <%- end -%>
+      </tbody>
+    </table>
+  </fieldset>
+
+  <p class="info" id="agile-methodology-modules-note"><%= l(:text_agile_methodology_modules_note) %></p>
+
   <%= submit_tag l(:button_save) %>
 <%- end -%>

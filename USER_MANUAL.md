@@ -1,6 +1,6 @@
 # Agile Redmine plugin — User Manual
 
-Version 1.3.0 · Redmine 6.0+ · GPLv2 licence
+Version 1.3.1 · Redmine 6.0+ · GPLv2 licence
 
 This manual is for the people who use the plugin day to day: product owners
 running the backlog, scrum masters running the board, Kanban teams working a
@@ -39,7 +39,8 @@ project that is already set up.
 22. [Methodology profile](#22-methodology-profile)
 23. [XP practices](#23-xp-practices)
 24. [Definition of Done](#24-definition-of-done)
-25. [FAQ](#25-faq)
+25. [Lean flow](#25-lean-flow)
+26. [FAQ](#26-faq)
 
 ---
 
@@ -657,12 +658,18 @@ Leave the field empty to keep every artefact, which is the behaviour of earlier
 versions. Changing the methodology never deletes work items, sprints or boards; it
 only changes which screens the project offers, and setting it back restores them.
 
+Under the matrix, **Extra practices** adds individual practices on top of the
+preset — for example Scrum plus the Lean metrics, or Kanban plus XP pairing. Extras
+never remove anything the preset enables. WBS and Agile Gantt are independent
+project modules and are not governed by this profile; untick them on the project's
+**Modules** tab if the project does not want them.
+
 | Methodology | What it turns on |
 | --- | --- |
 | Scrum | Sprints, product backlog, boards, WIP limits, flow metrics, release plan, retrospectives |
 | Kanban | Boards, WIP limits, flow metrics |
 | Scrumban | Sprints, product backlog, boards, WIP limits, flow metrics, release plan |
-| Lean | Boards, WIP limits, flow metrics |
+| Lean | Boards, WIP limits, flow metrics, plus flow efficiency, wait time, WIP age, rework and the value stream |
 | XP | Everything in Scrum, plus pairing sessions and build status |
 
 ---
@@ -752,7 +759,46 @@ The same list is available to administrators at
 
 ---
 
-## 25. FAQ
+## 25. Lean flow
+
+A project whose methodology is Lean (or that has the Lean practices as extras) gets
+two pages and a set of panels. They measure the flow from real status history —
+nothing is estimated.
+
+### The Lean page
+
+**Lean** in the project menu opens the dashboard, with a date range to apply and a
+board select when the project runs several boards:
+
+| Metric | What it answers |
+| --- | --- |
+| **Flow efficiency** | Share of the lead time that was active work (or cycle time over lead time when no stage is classified), shown next to the project target |
+| **Wait time** | Share of the lead time spent in queue stages, and the queue statuses that produce it |
+| **WIP age** | How long the open items have been in their current status: average, max and the five oldest |
+| **Rework** | How many stage moves went backwards, out of all moves |
+| **Forecast** | Little's Law: average WIP divided by throughput, in days |
+| **Value stream** | The board's stages in column order with average dwell time and share of time (its own page, linked from the dashboard) |
+
+### Stage types
+
+The wait/work classification lives on the board column: the column editor on a
+Kanban board offers a **Stage type** select — *Working* or *Queue*. A queue column
+prints a **Queue** badge in its header. Without a queue column no wait time is
+reported and the dashboard says so.
+
+### Settings
+
+**Project → Settings → Lean** holds the **Flow efficiency target** and an optional
+**Waste reason field** (a list custom field). The settings are per project and are
+also at `GET`/`PUT /projects/:project_id/lean.json`.
+
+### On cards and on the issue
+
+Cards show the **age in status** chip and, when the issue is marked blocked, the
+**blocked** chip with its days. The issue page shows the issue's **flow history**:
+the days it spent in each status, marked as working or queue.
+
+## 26. FAQ
 
 **The board is empty.**
 No trackers or statuses are mapped, so the board filters on empty lists and

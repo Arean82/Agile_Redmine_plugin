@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Agile Redmine plugin API
-  version: 1.3.0
+  version: 1.3.1
   description: |
     REST surface of the Scrum plugin. Every path accepts the `.json` suffix and
     authenticates with `X-Redmine-API-Key` or HTTP Basic; the API must be enabled
@@ -642,6 +642,23 @@ paths:
       responses:
         '200': {description: Stored items}
         '422': {description: No labels given}
+  /projects/{project_id}/lean:
+    get:
+      summary: Lean flow metrics of a project (flow efficiency, wait time, WIP age, rework, forecast and value stream)
+      responses:
+        '200': {description: Lean metrics JSON}
+        '403': {description: Lean practice not enabled for this project}
+    put:
+      summary: Update the per-project Lean settings (flow efficiency target, waste reason field)
+      responses:
+        '200': {description: Stored settings JSON}
+        '422': {description: Invalid target}
+  /projects/{project_id}/lean/value_stream:
+    get:
+      summary: Value stream of the project board (stage order, average dwell time and share)
+      responses:
+        '200': {description: Value stream JSON}
+        '403': {description: Value stream practice not enabled for this project}
   /agile/program:
     get:
       summary: Program board of epics against the open sprints

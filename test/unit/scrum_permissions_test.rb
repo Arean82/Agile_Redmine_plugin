@@ -41,7 +41,8 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
     'agile_dod_items' => AgileDodItemsController,
     'agile_pair_sessions' => AgilePairSessionsController,
     'agile_dod_checks' => AgileDodChecksController,
-    'agile_ci_statuses' => AgileCiStatusesController
+    'agile_ci_statuses' => AgileCiStatusesController,
+    'agile_lean' => AgileLeanController
   }.freeze
 
   # The project settings tabs are filtered with allowed_to?(tab[:action]), and an

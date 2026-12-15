@@ -1,6 +1,27 @@
 Release notes
 =============
 
+## [1.3.1] - 2026-12-15
+
+Lean becomes a real methodology instead of a copy of Kanban, and the methodology
+profile is enforced by the server instead of only hiding the menu entries.
+
+### Changed
+- **The methodology profile is enforced, not only hidden**: a practice the profile does not enable now answers 403 to the page and to the JSON API. `Scrum::PracticeGate` (mixed into `ApplicationController`) guards `SprintsController` (`:sprints`), `ProductBacklogController` (`:backlog`), `ScrumController#stats` (`:sprints`) and `AgileKanbanBoardsController` (`:boards`, the flow page `:flow_metrics`). A project without a profile keeps every practice.
+- **Preset plus extra practices**: `agile_methodology_profiles.extra_practices` (comma-separated, unknown names dropped on assignment) lets any preset be extended — Scrum plus the Lean metrics, Lean plus XP pairing — from the Methodology tab checkboxes and through `agile_methodology_profile[extra_practices][]` on the API. `PUT` replaces the profile, so an omitted extra list clears it.
+- **Lean is no longer identical to Kanban**: the Lean preset is the Kanban board plus `flow_efficiency`, `wait_times`, `wip_age`, `rework` and `value_stream`.
+
+### Added
+- **Lean module — backend**: `Scrum::LeanMetrics` computes flow efficiency (active work over lead time, or cycle over lead when no stage is classified), wait/queue time share with the queue statuses that produce it, WIP age (average, max, five oldest), rework rate (backward stage moves), Little's Law forecast and the value stream (stage dwell and share). New `agile_lean_settings` table and `AgileLeanSetting` (per project: `flow_efficiency_target` default 40, `waste_custom_field_id`). New `stage_type` column on `scrum_board_columns` (`working` default, `waiting` = queue). New `AgileLeanController` — Lean dashboard, Value stream page, settings update — at `/projects/:project_id/lean`, `/projects/:project_id/lean/value_stream`, `GET`/`PUT /projects/:project_id/lean.json` and `GET /projects/:project_id/lean/value_stream.json`; read under `view_kanban`, settings under `manage_agile_methodology`, no new project module and no new permission.
+- **Lean module — UI**: **Lean** project menu entry and dashboard (flow efficiency against target, wait share, WIP age, rework, forecast), **Value stream** page, **Project → Settings → Lean** tab (flow-efficiency target, waste reason field), board column editor **Stage type** select with a **Queue** badge in the column header, Lean panels on the board flow page (flow efficiency, wait time, WIP age, rework, forecast) and the same fields in the board flow JSON when the practices are enabled, age-in-status and blocked-days chips on cards, and an issue **flow history** panel (days per status, working or queue).
+- **Translations**: 48 new keys per language — Lean labels, help dialogs for the Lean settings tab and the two Lean pages, stage types and metrics — in all seven locales (739 keys each at parity).
+
+### Tests
+- New `test/unit/lean_metrics_test.rb`, `test/unit/agile_lean_setting_test.rb`, `test/functional/agile_lean_test.rb`, `test/integration/practice_gate_test.rb` and `test/integration/project_methodology_settings_test.rb` (403 by profile for page and JSON, 200 without a profile, boards and flow still reachable); `agile_methodology_profile_test` covers the Lean set and extra practices, `agile_kanban_boards_test` the column stage type and the Lean flow JSON, and the OpenAPI, permission, docs and locale guards are updated.
+
+### Documentation
+- README (Lean section, Choosing a methodology, Lean settings, board flow and API rows), USER_MANUAL section 25 *Lean flow* (FAQ becomes section 26), architecture (models, lib, controllers, tables), SECURITY.md newer surfaces, CHANGELOG and RELEASE_NOTES. Version is 1.3.1.
+
 ## 1.3.0 - 2026-12-14
 
 Agile delivery over one installation: a working global board, lean flow metrics,

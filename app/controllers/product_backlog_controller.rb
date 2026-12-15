@@ -26,6 +26,7 @@ class ProductBacklogController < ApplicationController
   before_action :check_issue_positions, :only => [:show]
   before_action :calculate_stats, :only => [:show, :burndown, :release_plan]
   before_action :authorize
+  before_action :require_backlog_practice
 
   helper :scrum
 

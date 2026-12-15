@@ -1,6 +1,10 @@
 <% html_title(l(:label_board_flow)) %>
 
 <div class="contextual">
+  <%- if agile_practice?(:value_stream) -%>
+    <%= link_to l(:label_agile_lean_value_stream), project_agile_lean_value_stream_path(@project), :class => 'icon icon-stats' %>
+    <%= link_to l(:label_agile_lean), project_agile_lean_path(@project), :class => 'icon icon-stats' %>
+  <%- end -%>
   <%= link_to l(:label_kanban_boards), project_kanban_boards_path(@project), :class => 'icon icon-list' %>
   <%= link_to h(@board.name), project_kanban_board_path(@project, @board), :class => 'icon icon-kanban' %>
 </div>
@@ -68,6 +72,73 @@
     </div>
   <%- end -%>
 </div>
+
+<%- if @lean -%>
+  <%- if agile_practice?(:flow_efficiency) -%>
+    <h3><%= l(:label_flow_efficiency) %></h3>
+    <div class="box scrum-chart-box" id="flow-flow-efficiency">
+      <span class="scrum-metric-pill">
+        <strong><%= @lean.flow_efficiency[:ratio] %>%</strong>
+        <%= l(:label_work_time) %>: <%= l(:label_days, :count => @lean.flow_efficiency[:active_days]) %> |
+        <%= l(:label_lead_time) %>: <%= l(:label_days, :count => @lean.flow_efficiency[:lead_days]) %>
+      </span>
+    </div>
+  <%- end -%>
+
+  <%- if agile_practice?(:wait_times) -%>
+    <h3><%= l(:label_wait_time) %></h3>
+    <div class="box scrum-chart-box" id="flow-wait-time">
+      <%- wait_time = @lean.wait_time -%>
+      <%- if wait_time[:by_status].empty? -%>
+        <p class="nodata"><%= l(:text_lean_no_wait_stages) %></p>
+      <%- else -%>
+        <span class="scrum-metric-pill">
+          <strong><%= wait_time[:share_pct] %>%</strong>
+          <%= l(:label_days, :count => wait_time[:total_days]) %>
+        </span>
+      <%- end -%>
+    </div>
+  <%- end -%>
+
+  <%- if agile_practice?(:wip_age) -%>
+    <h3><%= l(:label_wip_age) %></h3>
+    <div class="box scrum-chart-box" id="flow-wip-age">
+      <%- wip_age = @lean.wip_age -%>
+      <span class="scrum-metric-pill">
+        <%= l(:label_average) %>: <%= l(:label_days, :count => wip_age[:avg_days]) %> |
+        <%= l(:label_max) %>: <%= l(:label_days, :count => wip_age[:max_days]) %> |
+        <%= l(:label_issue_plural) %>: <%= wip_age[:count] %>
+      </span>
+    </div>
+  <%- end -%>
+
+  <%- if agile_practice?(:rework) -%>
+    <h3><%= l(:label_rework) %></h3>
+    <div class="box scrum-chart-box" id="flow-rework">
+      <%- rework = @lean.rework -%>
+      <%- if rework[:rate_pct].nil? -%>
+        <p class="nodata"><%= l(:text_lean_no_wait_stages) %></p>
+      <%- else -%>
+        <span class="scrum-metric-pill">
+          <strong><%= rework[:rate_pct] %>%</strong>
+          <%= l(:label_rework_note, :backward => rework[:backward], :transitions => rework[:transitions]) %>
+        </span>
+      <%- end -%>
+    </div>
+  <%- end -%>
+
+  <%- if agile_practice?(:flow_efficiency) -%>
+    <h3><%= l(:label_forecast) %></h3>
+    <div class="box scrum-chart-box" id="flow-forecast">
+      <%- forecast = @lean.forecast -%>
+      <span class="scrum-metric-pill">
+        <%= forecast[:days] ? l(:label_days, :count => forecast[:days]) : '-' %>
+        ( <%= l(:label_avg_wip) %>: <%= forecast[:avg_wip] %>,
+          <%= l(:label_throughput) %>: <%= forecast[:throughput_per_day] %>/<%= l(:label_day) %> )
+      </span>
+    </div>
+  <%- end -%>
+<%- end -%>
 
 <h3><%= l(:label_daily_counts) %></h3>
 <table class="list" id="flow-series">

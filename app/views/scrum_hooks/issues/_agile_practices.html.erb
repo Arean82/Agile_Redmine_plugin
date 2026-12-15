@@ -95,6 +95,33 @@
   </div>
 <%- end -%>
 
+<%- if AgileMethodologyProfile.practice?(project, :wait_times) -%>
+  <%- spans = agile_issue_status_spans(@issue) -%>
+  <%- unless spans.empty? -%>
+    <div class="box scrum-flow-history" id="scrum-flow-history">
+      <h3><%= l(:label_issue_flow_history) %></h3>
+      <table class="list">
+        <thead>
+          <tr>
+            <th><%= l(:field_status) %></th>
+            <th><%= l(:label_stage_type) %></th>
+            <th class="num"><%= l(:label_days) %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <%- spans.each do |row| -%>
+            <tr class="<%= row[:waiting] ? 'scrum-stage-waiting' : 'scrum-stage-working' %>">
+              <td><%= h(IssueStatus.find_by(:id => row[:status_id])&.name.to_s) %></td>
+              <td><%= row[:waiting] ? l(:label_stage_waiting) : l(:label_stage_working) %></td>
+              <td class="num"><%= row[:days] %></td>
+            </tr>
+          <%- end -%>
+        </tbody>
+      </table>
+    </div>
+  <%- end -%>
+<%- end -%>
+
 <%- if AgileMethodologyProfile.practice?(project, :ci_status) -%>
   <%- ci_status = AgileCiStatus.latest_for(@issue.id) -%>
   <%- if ci_status -%>

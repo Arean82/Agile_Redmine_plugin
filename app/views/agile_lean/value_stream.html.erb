@@ -1,0 +1,60 @@
+<% html_title(l(:label_agile_lean_value_stream)) %>
+
+<div class="contextual scrum-menu">
+  <%= render_scrum_help %>
+  <%= link_to l(:label_agile_lean), project_agile_lean_path(@project), :class => 'icon icon-stats' %>
+</div>
+
+<h2><%= h(@project.name) %> &mdash; <%= l(:label_agile_lean_value_stream) %></h2>
+
+<%= form_tag(project_agile_lean_value_stream_path(@project), :method => :get) do %>
+  <p>
+    <label for="lean_vs_from"><%= l(:field_start_date) %></label>
+    <%= date_field_tag 'from', @from, :id => 'lean_vs_from' %>
+    <label for="lean_vs_to"><%= l(:field_end_date) %></label>
+    <%= date_field_tag 'to', @to, :id => 'lean_vs_to' %>
+    <%- boards = @project.scrum_boards.sorted.to_a -%>
+    <%- if boards.size > 1 -%>
+      <label for="lean_vs_board"><%= l(:label_board) %></label>
+      <%= select_tag 'board_id',
+                     options_for_select(boards.map { |board| [board.name, board.id] }, @board&.id),
+                     :id => 'lean_vs_board' %>
+    <%- end -%>
+    <%= submit_tag l(:button_apply) %>
+  </p>
+<%- end -%>
+
+<%- stages = @value_stream[:stages] -%>
+<%- if stages.empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <table class="list" id="lean-value-stream">
+    <thead>
+      <tr>
+        <th><%= l(:label_stage) %></th>
+        <th><%= l(:label_stage_type) %></th>
+        <th class="num"><%= l(:label_issue_plural) %></th>
+        <th class="num"><%= l(:label_avg_dwell) %></th>
+        <th class="num"><%= l(:label_share_of_time) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- stages.each do |stage| -%>
+        <tr class="<%= stage[:waiting] ? 'scrum-stage-waiting' : 'scrum-stage-working' %>"
+            data-status-id="<%= stage[:status_id] %>">
+          <td><%= h(@statuses[stage[:status_id]]&.name.to_s) %></td>
+          <td><%= stage[:waiting] ? l(:label_stage_waiting) : l(:label_stage_working) %></td>
+          <td class="num"><%= stage[:count] %></td>
+          <td class="num"><%= l(:label_days, :count => stage[:avg_dwell_days]) %></td>
+          <td class="num"><%= stage[:share_pct] %>%</td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+  <div class="scrum-chart-box" id="lean-value-stream-chart">
+    <%= scrum_line_chart([{:name => l(:label_share_of_time), :color => '#0ea5e9',
+                           :values => stages.map { |stage|
+                             [@statuses[stage[:status_id]]&.name.to_s, stage[:share_pct]]
+                           }}]) %>
+  </div>
+<%- end -%>

@@ -11,7 +11,7 @@ module Scrum
   module Patches
 
     PATCHES = {
-      :ApplicationController => 'Scrum::SchedulerHook',
+      :ApplicationController => ['Scrum::SchedulerHook', 'Scrum::PracticeGate'],
       :ApplicationHelper => 'Scrum::ApplicationHelperPatch',
       :CalendarsController => 'Scrum::CalendarsControllerPatch',
       :Issue => 'Scrum::IssuePatch',
@@ -27,11 +27,13 @@ module Scrum
     }.freeze
 
     def self.apply!
-      PATCHES.each do |constant_name, patch_name|
+      PATCHES.each do |constant_name, patch_names|
         target = constant_name.to_s.constantize
-        patch = patch_name.constantize
-        next if target.ancestors.include?(patch)
-        target.send(:include, patch)
+        Array(patch_names).each do |patch_name|
+          patch = patch_name.constantize
+          next if target.ancestors.include?(patch)
+          target.send(:include, patch)
+        end
       end
       true
     end

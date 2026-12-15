@@ -194,6 +194,17 @@ module Scrum
           self.tracker.is_pbi?
         end
 
+        # Days the issue has been in its current status: the newest status change
+        # in its journals, or its creation when it never moved. One query, because
+        # this runs for every card on a board.
+        def days_in_status(now = Time.zone.now)
+          last = journals.joins(:details)
+                         .where(:journal_details => { :property => 'attr', :prop_key => 'status_id' })
+                         .maximum('journals.created_on')
+          started = last || created_on
+          started ? [((now - started) / 86_400.0), 0.0].max.round(1) : 0.0
+        end
+
         def is_spike?
           ::Scrum::Setting.spike_tracker_ids.include?(tracker_id)
         end

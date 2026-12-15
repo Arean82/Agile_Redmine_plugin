@@ -1,0 +1,27 @@
+<div class="contextual scrum-menu">
+  <%= render_scrum_help('lean') %>
+</div>
+
+<p><%= l(:text_lean_settings_help) %></p>
+
+<%= form_tag(project_agile_lean_path(@project), :method => :patch) do %>
+  <div class="box tabular">
+    <p>
+      <label for="lean_flow_efficiency_target"><%= l(:label_flow_efficiency_target) %></label>
+      <%= number_field_tag 'flow_efficiency_target',
+                           AgileLeanSetting.target_for(@project),
+                           :id => 'lean_flow_efficiency_target', :min => 1, :max => 100 %>
+      <em class="info"><%= l(:text_flow_efficiency_target_help) %></em>
+    </p>
+    <p>
+      <label for="lean_waste_custom_field"><%= l(:label_waste_custom_field) %></label>
+      <%- fields = IssueCustomField.where(:field_format => 'list', :is_for_all => true).sorted.to_a -%>
+      <%= select_tag 'waste_custom_field_id',
+                     options_for_select([[l(:label_none), '']] + fields.map { |cf| [cf.name, cf.id] },
+                                        AgileLeanSetting.waste_custom_field_id_for(@project)),
+                     :id => 'lean_waste_custom_field' %>
+      <em class="info"><%= l(:text_waste_custom_field_help) %></em>
+    </p>
+  </div>
+  <%= submit_tag l(:button_save) %>
+<%- end -%>

@@ -136,6 +136,62 @@ class AgileKanbanBoardsTest < Redmine::ControllerTest
     assert payload['cycle_time'].key?('p85')
   end
 
+  def test_column_stage_type_is_stored_and_returned
+    post :create_column, :params => { :project_id => @project.identifier, :id => @board.id,
+                                      :status_id => 2, :stage_type => 'waiting' }
+    assert_response :success
+    payload = JSON.parse(response.body)
+    assert_equal 'waiting', payload['column']['stage_type']
+    column_id = payload['column']['id']
+    assert ScrumBoardColumn.find(column_id).waiting?
+
+    patch :update_column, :params => { :project_id => @project.identifier, :id => @board.id,
+                                       :column_id => column_id, :stage_type => 'working' }
+    assert_response :success
+    assert_equal 'working', JSON.parse(response.body)['column']['stage_type']
+  end
+
+  def test_flow_metrics_include_closed_issues_whose_status_is_not_a_column
+    Setting.rest_api_enabled = '1'
+    token = Token.create!(:user => User.find(1), :action => 'api')
+    ScrumBoardColumn.create!(:scrum_board => @board, :status_id => 1, :position => 1)
+    closed_status = IssueStatus.where(:is_closed => true).first
+    closed_issue = Issue.create!(:project_id => @project.id, :author_id => 1, :tracker_id => 1,
+                                 :status_id => closed_status.id, :subject => 'Closed not on the board',
+                                 :closed_on => Date.today)
+
+    get :flow, :params => { :project_id => @project.identifier, :id => @board.id,
+                            :format => 'json', :key => token.value,
+                            :from => (Date.today - 3).to_s, :to => Date.today.to_s }
+
+    assert_response :success
+    payload = JSON.parse(response.body)
+    closed_today = payload['throughput'].find { |row| row['date'] == Date.today.to_s }
+    assert_not_nil closed_today
+    assert_operator closed_today['count'], :>=, 1
+  ensure
+    Issue.where(:id => closed_issue&.id).destroy_all
+  end
+
+  def test_flow_json_reports_lean_metrics_for_a_lean_project
+    Setting.rest_api_enabled = '1'
+    token = Token.create!(:user => User.find(1), :action => 'api')
+    ScrumBoardColumn.create!(:scrum_board => @board, :status_id => 1, :position => 1)
+    ScrumBoardColumn.create!(:scrum_board => @board, :status_id => 2, :position => 2, :stage_type => 'waiting')
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'lean')
+
+    get :flow, :params => { :project_id => @project.identifier, :id => @board.id,
+                            :format => 'json', :key => token.value }
+
+    assert_response :success
+    payload = JSON.parse(response.body)
+    %w[flow_efficiency wait_time wip_age rework forecast value_stream].each do |key|
+      assert payload.key?(key), "lean flow JSON is missing #{key}"
+    end
+  ensure
+    AgileMethodologyProfile.where(:project_id => @project.id).delete_all
+  end
+
   def test_board_filters_cards_by_newest_build_state
     ScrumBoardColumn.create!(:scrum_board => @board, :status_id => 1)
     failing = Issue.create!(:project => @project, :author_id => 1, :tracker_id => 1,

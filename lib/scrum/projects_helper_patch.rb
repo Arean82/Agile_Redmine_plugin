@@ -44,6 +44,13 @@ module Scrum
                         {:name => 'methodology', :action => :manage_agile_methodology,
                          :partial => 'projects/settings/methodology',
                          :label => :label_agile_methodology})
+            if ::AgileMethodologyProfile.practice?(@project, :flow_efficiency)
+              index = tabs.index {|tab| tab[:name] == 'versions'} || tabs.size
+              tabs.insert(index,
+                          {:name => 'lean', :action => :manage_agile_methodology,
+                           :partial => 'projects/settings/lean',
+                           :label => :label_agile_lean})
+            end
           end
           return(tabs)
         end

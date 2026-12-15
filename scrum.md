@@ -443,6 +443,9 @@ GET /issues/:id/tasks.json
 | `POST` | `/issues/:issue_id/pair_sessions.json` | Start a pairing session (`driver_id`, `navigator_id`, `started_at`) |
 | `POST` | `/issues/:issue_id/pair_sessions/:id/stop.json` | Stop a pairing session (`ended_at`) |
 | `POST` | `/agile/ci_status.json` | Report a build state (`issue_id`, `state`, `token`, `ref`, `url`) |
+| `GET` | `/projects/:project_id/lean.json` | Lean flow metrics of the project: flow efficiency, wait time, WIP age, rework, forecast, value stream |
+| `PUT` | `/projects/:project_id/lean.json` | Update the per-project Lean settings (`flow_efficiency_target`, `waste_custom_field_id`) |
+| `GET` | `/projects/:project_id/lean/value_stream.json` | Value stream of the project board: stage dwell time and share |
 | `GET` | `/agile/program.json` | Program board: epics with per-sprint progress |
 | `GET` | `/scrum_board_queries.json` | The current user's saved board views |
 | `POST` | `/scrum_board_queries.json` | Create a saved view (`name`, `filters`, `color_rules`) |

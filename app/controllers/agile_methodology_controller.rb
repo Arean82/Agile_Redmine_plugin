@@ -21,9 +21,12 @@ class AgileMethodologyController < ApplicationController
       @profile.destroy if @profile && @profile.persisted?
       @profile = nil
     else
-      methodology = (params[:agile_methodology_profile] || {})[:methodology].to_s
+      values = params[:agile_methodology_profile] || {}
+      methodology = values[:methodology].to_s
       @profile = AgileMethodologyProfile.for_project(@project) || AgileMethodologyProfile.new(:project => @project)
       @profile.methodology = methodology
+      # PUT replaces the profile: an omitted or empty list clears the extras.
+      @profile.extra_practices = values[:extra_practices]
       unless @profile.save
         flash[:error] = @profile.errors.full_messages.join(', ')
       end
@@ -54,6 +57,7 @@ class AgileMethodologyController < ApplicationController
     {
       :project_id => @project.id,
       :methodology => AgileMethodologyProfile.methodology_for(@project),
+      :extra_practices => (AgileMethodologyProfile.for_project(@project)&.extra_practices || []),
       :practices => AgileMethodologyProfile.practices_for(@project),
       :available_methodologies => AgileMethodologyProfile::METHODOLOGIES
     }

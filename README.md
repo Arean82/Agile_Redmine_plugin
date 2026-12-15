@@ -2,7 +2,7 @@
 
 **Methodology-neutral agile delivery for Redmine: Scrum, Kanban, Scrumban, Lean and XP on one plugin — pick a methodology per project and the screens follow.**
 
-[![Version](https://img.shields.io/badge/version-1.3.0-green.svg)](https://github.com/Arean82/Agile_Redmine_plugin/releases)
+[![Version](https://img.shields.io/badge/version-1.3.1-green.svg)](https://github.com/Arean82/Agile_Redmine_plugin/releases)
 [![Redmine](https://img.shields.io/badge/redmine->=6.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
 [![Ruby](https://img.shields.io/badge/ruby->=3.3-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
 [![License: GPLv2](https://img.shields.io/badge/License-GPLv2-blue.svg)](license.txt)
@@ -14,7 +14,7 @@
 | --- | --- |
 | **Compatibility** | Redmine 6.0 – 7.x · Ruby 3.3+ · Rails 7.2+ · MySQL, PostgreSQL, SQLite |
 | **Licence** | GNU General Public License v2 or later |
-| **Stability** | 1.3.0 — 76 documented API operations, 73 Ruby test files, 6 JavaScript test files |
+| **Stability** | 1.3.1 — 79 documented API operations, 78 Ruby test files, 6 JavaScript test files |
 
 ---
 
@@ -77,7 +77,7 @@ active for the project at that moment.
 | Scrum | Sprints, product backlog, boards, WIP limits and column policies, flow metrics, release plan, retrospectives |
 | Kanban | Boards, WIP limits and column policies, flow metrics |
 | Scrumban | Sprints, product backlog, boards, WIP limits and column policies, flow metrics, release plan |
-| Lean | Boards, WIP limits and column policies, flow metrics |
+| Lean | Boards, WIP limits and column policies, flow metrics, plus flow efficiency, wait time, WIP age, rework and the value stream |
 | XP | Everything in Scrum, plus spike/refactor trackers, pairing sessions, build status and the technical-work slice of the statistics |
 
 What the profile gates: the **Sprint**, **Product backlog** and **Kanban** project
@@ -213,6 +213,14 @@ modules, so a project can enable any combination without enabling Sprints.
   the global Agile settings.
 - **Program board** — `/agile/program` lays epics against the open sprints and
   shows each epic's progress per sprint, for planning above a single sprint.
+- **Lean** — a project that runs Lean gets its own **Lean** page and a **Value
+  stream** page, plus Lean panels on the board flow page: flow efficiency against
+  a per-project target, wait/queue time share, WIP age (average, max and the
+  oldest items), rework rate (backward stage moves) and a Little's Law forecast.
+  A board column carries a **stage type** (Working or Queue) so waiting time is
+  classified per stage; the Lean settings tab holds the flow-efficiency target and
+  an optional waste reason field. Cards show the age in status and the blocked
+  days, and the issue page shows the issue's flow history (days per status).
 - **One Agile menu** — a single configurable entry opens an Agile hub that lists
   every global board and every project's Scrum, WBS, Gantt and Kanban links.
 
@@ -534,7 +542,7 @@ methodology needs. It never hides data and never changes permissions.
 | Scrum | Sprints, product backlog, boards, WIP limits and column policies, flow metrics, release plan, retrospectives |
 | Kanban | Boards, WIP limits and column policies, flow metrics |
 | Scrumban | Sprints, product backlog, boards, WIP limits and column policies, flow metrics, release plan |
-| Lean | Boards, WIP limits and column policies, flow metrics |
+| Lean | Boards, WIP limits and column policies, flow metrics, plus flow efficiency, wait time, WIP age, rework and the value stream |
 | XP | Everything in Scrum plus pairing sessions and build status |
 
 What the profile gates: the **Sprint**, **Product backlog** and **Kanban** project
@@ -545,6 +553,16 @@ Agile Gantt are independent project modules and are not governed by the profile.
 never hides data, never toggles a Redmine module and never changes permissions. The
 same data is available over the API at
 `GET`/`PUT /projects/:project_id/agile_methodology.json`.
+
+### Lean settings (per project, not in the plugin settings)
+
+**Project → Settings → Lean** (shown when the project's methodology enables the
+Lean practices) holds the **flow-efficiency target** (percent) and an optional
+**waste reason field** (a list custom field). The wait/queue classification is
+not a global setting: each board column carries a **stage type** — *Working* or
+*Queue* — set in the column editor on the Kanban board, so the same status can be
+a queue on one board and active work on another. The same settings are available
+at `GET`/`PUT /projects/:project_id/lean.json`.
 
 ### General & Spillover
 
@@ -772,10 +790,13 @@ document cannot advertise an endpoint a client cannot call.
 | `POST` | `/issues/:issue_id/pair_sessions.json` | Start a pairing session (`driver_id`, `navigator_id`, `started_at`) |
 | `POST` | `/issues/:issue_id/pair_sessions/:id/stop.json` | Stop a pairing session (`ended_at`) |
 | `POST` | `/agile/ci_status.json` | Report a build state (`issue_id`, `state`, `token`, `ref`, `url`) |
+| `GET` | `/projects/:project_id/lean.json` | Lean flow metrics: flow efficiency, wait time, WIP age, rework, forecast, value stream |
+| `PUT` | `/projects/:project_id/lean.json` | Update the per-project Lean settings (`flow_efficiency_target`, `waste_custom_field_id`) |
+| `GET` | `/projects/:project_id/lean/value_stream.json` | Value stream of the project board: stage dwell time and share |
 | `GET` | `/agile/program.json` | Program board: epics with per-sprint progress |
 | `GET` | `/projects/:project_id/kanban_boards.json` | List the project's Kanban boards |
 | `GET` | `/projects/:project_id/kanban_boards/:id.json` | One board with columns, WIP limits and policies |
-| `GET` | `/projects/:project_id/kanban_boards/:id/flow.json` | Flow metrics of a board over a date range: throughput, WIP, cycle time with p50/p85 |
+| `GET` | `/projects/:project_id/kanban_boards/:id/flow.json` | Flow metrics of a board over a date range: throughput, WIP, cycle time with p50/p85; plus flow efficiency, wait time, WIP age, rework, forecast and value stream when the Lean practices are enabled |
 | `GET` | `/scrum_board_queries.json` | The current user's saved board views |
 | `POST` | `/scrum_board_queries.json` | Create a saved view (`name`, `filters`, `color_rules`) |
 | `PUT` | `/scrum_board_queries/:id.json` | Replace a saved view's filters or colour rules |
@@ -968,7 +989,7 @@ checklist. Report vulnerabilities privately — never in a public issue.
 
 ## Documentation
 
-- [CHANGELOG.md](CHANGELOG.md) — release history for 1.3.0, 1.2.0, 1.1.0 and
+- [CHANGELOG.md](CHANGELOG.md) — release history for 1.3.1, 1.3.0, 1.2.0, 1.1.0 and
   1.0.0, plus the sections kept from earlier releases.
 - [RELEASE_NOTES.md](RELEASE_NOTES.md) — the same history as release bodies, so
   `gh release create --notes-file` publishes the full record.

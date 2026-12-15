@@ -79,6 +79,10 @@ resources :projects do
   post   "kanban_boards/:id/columns",    :to => "agile_kanban_boards#create_column",  :as => :kanban_board_columns
   patch  "kanban_boards/:id/columns/:column_id",  :to => "agile_kanban_boards#update_column",  :as => :kanban_board_column
   delete "kanban_boards/:id/columns/:column_id",  :to => "agile_kanban_boards#destroy_column"
+  get   "lean",               :to => "agile_lean#index",        :as => :agile_lean
+  get   "lean/value_stream",  :to => "agile_lean#value_stream", :as => :agile_lean_value_stream
+  patch "lean",               :to => "agile_lean#update"
+  put   "lean",               :to => "agile_lean#update"
 end
 
 get  "issues/:issue_id/pair_sessions", :to => "agile_pair_sessions#index", :as => :issue_pair_sessions

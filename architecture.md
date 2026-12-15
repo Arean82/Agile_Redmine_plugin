@@ -18,10 +18,10 @@ everything is added through Redmine's own extension points.
 | --- | --- | --- |
 | Registration | `init.rb` | Plugin metadata, four project modules (`scrum`, `wbs`, `agile_gantt`, `kanban`), permissions, the configurable single Agile menu, settings defaults, `require`s |
 | Patch layer | `lib/scrum/*_patch.rb`, `lib/scrum/patches.rb` | Adds columns, associations, validations and helpers to core classes |
-| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective`, `ScrumReportSchedule` / `ScrumReportDelivery` / `ScrumReportOptout`, `ScrumRunnerHeartbeat`, `ScrumSchedulerLease`, `ScrumWebhookDelivery`, `ScrumPokerVote`, `ScrumBlockerAlert`, `AgileGanttBaseline`, `ScrumBoard` / `ScrumBoardColumn`, `ScrumBoardQuery`, `ScrumGanttReschedule`, `ScrumPortfolioOrder`, `AgileDemoSettingSnapshot`, `AgileMethodologyProfile`, `AgilePairSession`, `AgileCiStatus`, `AgileDodItem` and `AgileDodCheck` |
+| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective`, `ScrumReportSchedule` / `ScrumReportDelivery` / `ScrumReportOptout`, `ScrumRunnerHeartbeat`, `ScrumSchedulerLease`, `ScrumWebhookDelivery`, `ScrumPokerVote`, `ScrumBlockerAlert`, `AgileGanttBaseline`, `ScrumBoard` / `ScrumBoardColumn`, `ScrumBoardQuery`, `ScrumGanttReschedule`, `ScrumPortfolioOrder`, `AgileDemoSettingSnapshot`, `AgileMethodologyProfile`, `AgilePairSession`, `AgileCiStatus`, `AgileDodItem`, `AgileDodCheck` and `AgileLeanSetting` |
 | Behaviour mixins | `lib/scrum/sprint_*.rb`, `lib/scrum/sprint_board_actions.rb` | Board, burndown, statistics, effort planning and board actions, mixed into controllers |
-| Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb`, `board_flow_metrics.rb` | Scheduling, dependency layout, flow metrics and parsing with no Rails state, so they are unit-testable in isolation |
-| Controllers | `app/controllers/` | Eighteen controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban (with the board flow page), Portfolio, the single Agile hub, the program board, the per-user saved board views, the methodology profile, the Definition of Done lines, the Definition of Done ticks, pairing sessions and the inbound build status |
+| Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb`, `board_flow_metrics.rb`, `lean_metrics.rb` | Scheduling, dependency layout, flow and Lean metrics and parsing with no Rails state, so they are unit-testable in isolation |
+| Controllers | `app/controllers/` | Nineteen controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban (with the board flow page), Portfolio, the single Agile hub, the program board, the per-user saved board views, the methodology profile, the Definition of Done lines, the Definition of Done ticks, pairing sessions, the inbound build status and the Lean pages |
 | Views | `app/views/` | Board, backlog, roadmap, epics, stats, retrospectives, reports, settings, help |
 | Help text | `app/views/help/`, `config/locales/` | Markup only in the partials; every sentence is a `help_*` locale key, so a dialog is translated by editing the locale files and a test fails if prose is hardcoded again |
 | Assets | `assets/` | One plugin stylesheet, the board script, and plugin-owned SVG charts (`charts.js`); no build step and no third-party libraries |
@@ -97,6 +97,7 @@ because they live on core tables.
 | `agile_ci_statuses` | Newest build states reported for an issue (50 kept) | `issue_id`, `state`, `ref`, `reported_at` |
 | `agile_dod_items` | Definition of Done lines of a project | `project_id`, `position`, `label`, `required` |
 | `agile_dod_checks` | One tick per issue and line | `issue_id`, `agile_dod_item_id` (unique together), `checked_by_id` |
+| `agile_lean_settings` | Per-project Lean settings | `project_id` (unique), `flow_efficiency_target` (default 40), `waste_custom_field_id` |
 
 Columns added to Redmine tables:
 
@@ -275,6 +276,8 @@ Excel, Sheets and LibreOffice rather than a formula.
 | CI status inbound | `POST /agile/ci_status.json` skips the login check and the CSRF token and authenticates with the `ci_token` setting, compared byte by byte; an empty token rejects every call |
 | Pairing sessions | Listing, starting and stopping need `log_pair_session`; the issue is loaded through `Issue.visible`, so another project's issue is a 404 |
 | Methodology profile | Reading follows the project module; writing needs `manage_agile_methodology`. A profile only hides artefacts — it never hides data and never changes permissions, and a project without a profile keeps every artefact |
+| Practice gate | `Scrum::PracticeGate` (in `ApplicationController`) answers 403 to the page and the JSON API for a practice the profile does not enable, on top of the permission check; a project without a profile keeps every practice |
+| Lean stage classification | A queue/working classification lives on the board column (`stage_type`), not on the issue status, so the same status can be a queue on one board and active work on another |
 | Gantt reschedule | Requires `edit_agile_gantt`; every write goes through the issue's own save, so workflow and attribute guards still apply, and a refused save answers 422 instead of silently moving nothing |
 
 See [SECURITY.md](SECURITY.md) for the full policy.

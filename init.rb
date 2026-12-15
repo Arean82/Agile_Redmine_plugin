@@ -20,6 +20,7 @@ require_dependency File.dirname(__FILE__) + '/lib/scrum/wbs_actions'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/wbs_rollup'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/blocker_escalator'
 
+require_dependency File.dirname(__FILE__) + '/lib/scrum/practice_gate'
 require_dependency File.dirname(__FILE__) + '/lib/scrum/patches'
 
 # Applied immediately (Redmine loads plugins after the initial prepare pass, so
@@ -36,14 +37,15 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
   name              'Agile Redmine plugin'
   author            'Arean Narrayan'
   description       'Methodology-neutral agile delivery for Redmine: Scrum, Kanban, Scrumban, Lean or XP per project — sprints and product backlog, Kanban boards with WIP limits and classes of service, board flow metrics, WBS, Agile Gantt with critical path, program and portfolio boards, retrospectives, planning poker, XP pairing and build status, Definition of Done, reports and webhooks'
-  version           '1.3.0'
+  version           '1.3.1'
   url               'https://github.com/Arean82/Agile_Redmine_plugin'
   author_url        'https://github.com/Arean82'
   requires_redmine  :version_or_higher => '6.0.0'
 
   project_module    :scrum do
     permission      :manage_agile_methodology,
-                {:agile_methodology => [:show, :update]},
+                {:agile_methodology => [:show, :update],
+                 :agile_lean => [:update]},
                 :require => :member
     permission      :manage_dod_items,
                 {:agile_dod_items => [:show, :update]},
@@ -117,7 +119,8 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
   project_module    :kanban do
     permission      :view_kanban,
                     {:agile_kanban => [:index],
-                     :agile_kanban_boards => [:index, :show, :flow]}, :read => true
+                     :agile_kanban_boards => [:index, :show, :flow],
+                     :agile_lean => [:index, :value_stream]}, :read => true
     permission      :edit_kanban,
                     {:agile_kanban => [:move],
                      :agile_kanban_boards => [:create, :update, :destroy,
@@ -175,6 +178,9 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
   menu              :project_menu, :agile_kanban, {:controller => :agile_kanban, :action => :index},
                     :caption => :label_agile_kanban, :after => :agile_gantt, :param => :project_id,
                     :if => Proc.new {|project| ::AgileMethodologyProfile.practice?(project, :boards)}
+  menu              :project_menu, :agile_lean, {:controller => :agile_lean, :action => :index},
+                    :caption => :label_agile_lean, :after => :agile_kanban, :param => :project_id,
+                    :if => Proc.new {|project| ::AgileMethodologyProfile.practice?(project, :flow_efficiency)}
 
   settings          :default => {:create_journal_on_pbi_position_change => '0',
                                  :class_of_service_custom_field_id => nil,

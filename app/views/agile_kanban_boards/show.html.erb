@@ -44,6 +44,10 @@
         <%- if policy -%>
           <div class="scrum-column-policy" title="<%= h(policy) %>"><%= h(policy) %></div>
         <%- end -%>
+        <%- if column.waiting? -%>
+          <div class="scrum-stage-badge scrum-stage-badge-waiting"
+               title="<%= l(:label_stage_waiting_hint) %>"><%= l(:label_stage_waiting) %></div>
+        <%- end -%>
         <%- if can_edit -%>
           <div class="ak-col-edit">
             <%= form_tag(project_kanban_board_column_path(@project, @board, 'COLUMN'),
@@ -52,6 +56,10 @@
                                    :placeholder => l(:label_setting_wip_limit) %>
               <%= text_field_tag 'policy', column.policy, :size => 18,
                                  :placeholder => l(:label_setting_column_policies) %>
+              <%= select_tag 'stage_type',
+                             options_for_select([[l(:label_stage_working), 'working'],
+                                                 [l(:label_stage_waiting), 'waiting']],
+                                                column.stage_type) %>
               <%= submit_tag l(:button_save) %>
             <% end %>
           </div>

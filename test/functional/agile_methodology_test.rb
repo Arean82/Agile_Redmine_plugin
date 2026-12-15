@@ -67,6 +67,32 @@ class AgileMethodologyTest < Redmine::ControllerTest
     assert_nil AgileMethodologyProfile.methodology_for(@project)
   end
 
+  def test_update_stores_extra_practices_on_top_of_the_preset
+    put :update, :params => api_params(:agile_methodology_profile => {
+                                         :methodology => 'kanban', :extra_practices => ['pairing']
+                                       })
+
+    assert_response :success
+    payload = JSON.parse(response.body)
+    assert_equal ['pairing'], payload['extra_practices']
+    assert_includes payload['practices'], 'pairing'
+    assert_includes payload['practices'], 'boards'
+    assert_not_includes payload['practices'], 'sprints'
+  end
+
+  def test_update_clears_the_extra_practices_when_an_empty_list_is_sent
+    AgileMethodologyProfile.create!(:project_id => @project.id, :methodology => 'kanban',
+                                    :extra_practices => %w[pairing])
+
+    put :update, :params => api_params(:agile_methodology_profile => {
+                                         :methodology => 'kanban', :extra_practices => []
+                                       })
+
+    assert_response :success
+    assert_equal [], JSON.parse(response.body)['extra_practices']
+    assert_not_includes JSON.parse(response.body)['practices'], 'pairing'
+  end
+
   def test_update_requires_the_manage_permission
     # jsmith is a member of the project but holds no plugin permission.
     token = Token.create!(:user => User.find(2), :action => 'api')

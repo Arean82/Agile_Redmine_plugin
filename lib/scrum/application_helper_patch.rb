@@ -275,12 +275,68 @@ module Scrum
                                   :navigator => session.navigator&.name.to_s))
         end
 
-        # All XP chips for one issue, in a single span so a card can drop them in.
+        def agile_age_chip(issue)
+          return nil unless ::AgileMethodologyProfile.practice?(issue.project, :wip_age)
+
+          days = issue.days_in_status
+          content_tag(:span, l(:label_age_in_status, :days => days),
+                      :class => 'scrum-xp-badge scrum-age-badge',
+                      :title => l(:label_age_in_status_hint))
+        end
+
+        def agile_blocked_chip(issue)
+          return nil unless ::AgileMethodologyProfile.practice?(issue.project, :wip_age)
+          return nil unless issue.scrum_blocked?
+
+          content_tag(:span, l(:label_blocked_for, :days => issue.blocked_days),
+                      :class => 'scrum-xp-badge scrum-blocked-badge',
+                      :title => l(:label_blocked_for_hint))
+        end
+
+        # All chips for one issue, in a single span so a card can drop them in.
         def render_agile_badges(issue)
-          badges = [agile_work_type_badge(issue), agile_ci_badge(issue), agile_pairing_badge(issue)].compact
+          badges = [agile_work_type_badge(issue), agile_ci_badge(issue), agile_pairing_badge(issue),
+                    agile_blocked_chip(issue), agile_age_chip(issue)].compact
           return ''.html_safe if badges.empty?
 
           content_tag(:span, safe_join(badges, ' '), :class => 'scrum-xp-badges')
+        end
+
+        # Days the issue spent in each status with its wait/work classification
+        # taken from the project's first board. Empty until it has a journal.
+        def agile_issue_status_spans(issue)
+          classification = agile_stage_classification(issue.project)
+          spans = []
+          current = issue.status_id
+          current_time = issue.created_on
+          issue.journals.reorder(:created_on, :id).each do |journal|
+            journal.details.each do |detail|
+              next unless detail.property == 'attr' && detail.prop_key == 'status_id'
+              next unless journal.created_on && detail.value
+
+              spans << [current, current_time, journal.created_on] if current_time
+              current = detail.value.to_i
+              current_time = journal.created_on
+            end
+          end
+          finish = issue.closed_on || Time.zone.now
+          spans << [current, current_time, finish] if current_time && finish && finish > current_time
+          rows = {}
+          spans.each do |status_id, from, to|
+            days = (to - from) / 86_400.0
+            entry = (rows[status_id] ||= {:status_id => status_id, :days => 0.0,
+                                          :waiting => classification[status_id] == 'waiting'})
+            entry[:days] += days
+          end
+          rows.values.each { |row| row[:days] = row[:days].round(1) }
+                .sort_by { |row| -row[:days] }
+        end
+
+        def agile_stage_classification(project)
+          board = project.scrum_boards.sorted.first
+          return {} if board.nil?
+
+          board.ordered_columns.each_with_object({}) { |column, map| map[column.status_id] = column.stage_type }
         end
 
         # Which artefacts the current project's methodology enables. A project
@@ -329,9 +385,18 @@ module Scrum
                 template = 'dod/items'
               elsif unique_id == 'methodology'
                 template = 'project_settings/methodology'
+              elsif unique_id == 'lean'
+                template = 'lean/settings'
               elsif unique_id == 'product_backlogs'
                 template = 'project_settings/product_backlogs'
               end
+            end
+          when :agile_lean
+            case params[:action].to_sym
+            when :index
+              template = 'lean/dashboard'
+            when :value_stream
+              template = 'lean/value_stream'
             end
           when :settings
             case params[:action].to_sym
