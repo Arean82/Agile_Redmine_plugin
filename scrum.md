@@ -435,6 +435,19 @@ GET /issues/:id/tasks.json
 | `GET` | `/projects/:project_id/kanban_boards.json` | List the project's Kanban boards |
 | `GET` | `/projects/:project_id/kanban_boards/:id.json` | One board with its columns, WIP limits and policies |
 | `GET` | `/projects/:project_id/kanban_boards/:id/flow.json` | Flow metrics of a board over a date range: throughput, WIP, cycle time with p50/p85 |
+| `GET` | `/projects/:project_id/progress.json` | Delivered progress of the project with breakdowns |
+| `GET` | `/projects/:project_id/versions/:version_id/burndown.json` | Release burndown of a version: `days`, `remaining` and `ideal` per day, `total` and `closed` (`unit=issues` switches from story points) |
+| `GET` | `/projects/:project_id/agile_sprints.json` | List sprints (`name`, `status`, `from`, `to`, `include_shared`, paging) |
+| `POST` | `/projects/:project_id/agile_sprints.json` | Create a sprint (`status` 0/1/2, `sharing` 0-4) |
+| `GET` | `/projects/:project_id/agile_sprints/:id.json` | Sprint with sums and `include=issues` |
+| `PATCH` | `/projects/:project_id/agile_sprints/:id.json` | Update a sprint (204) |
+| `DELETE` | `/projects/:project_id/agile_sprints/:id.json` | Delete a sprint and unlink its issues |
+| `GET` | `/issues/:issue_id/agile_data.json` | Agile fields of one issue |
+| `GET` | `/agile/issues_timeline.json` | Issue history: events or durations; `count_only=1` answers the event counts only, `include[]` trims the sections (`initial`, `events`, `final`, `refs` in events mode; `initial`, `span`, `in_status`, `by_assignee`, `in_status_by_assignee`, `transitions`, `sprint_enters`, `final`, `refs` in durations mode), `limit`/`offset` page over issues with `has_more`/`next_offset`, `fields[agile_sprint_id][values][]` selects every issue ever in those sprints and reports `sprint_member` |
+| `GET` | `/sprints/:id/board_check.json` | Version probe for the board poller: newest issue update plus newest journal, and the issue count |
+| `GET` | `/sprints/:id/retro_actions.json` | Retrospective action items of a sprint with their open/done stats |
+| `POST` | `/sprints/:id/retro_actions.json` | Add a retrospective action item (`description`, `owner_id`, `due_date`) |
+| `PATCH` | `/retro_actions/:id.json` | Update a retrospective action item (`done` 0/1, description, owner, due date) |
 | `GET` | `/projects/:project_id/agile_dod_items.json` | Definition of Done lines of the project |
 | `PUT` | `/projects/:project_id/agile_dod_items.json` | Replace the Definition of Done lines (`labels[]`, `required[]`) |
 | `GET` | `/projects/:project_id/agile_methodology.json` | Methodology profile and the artefacts it enables |

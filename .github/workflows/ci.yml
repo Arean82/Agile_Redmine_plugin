@@ -132,6 +132,88 @@ jobs:
           fi
           echo "All plugin test files passed"
 
+  # The rake tasks are the plugin's scheduled surface: sprint deadlines, the
+  # reports and the demo. No unit test calls them as rake tasks, so without this
+  # job a broken task name, a missing .rake file or a demo task that crashes on a
+  # clean database would only be found by the user running it.
+  rake-tasks:
+    name: Rake tasks
+    runs-on: ubuntu-latest
+    env:
+      RAILS_ENV: test
+      DB: sqlite3
+      BUNDLE_WITHOUT: development
+    steps:
+      - name: Checkout Redmine
+        uses: actions/checkout@v6
+        with:
+          repository: redmine/redmine
+          ref: '7.0-stable'
+          path: redmine
+
+      - name: Checkout plugin
+        uses: actions/checkout@v6
+        with:
+          path: redmine/plugins/Agile_Redmine_plugin
+
+      - name: Install Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: redmine
+
+      - name: Configure database
+        working-directory: redmine
+        run: |
+          ruby -ryaml -e '
+            File.write("config/database.yml",
+                       {"test" => {"adapter" => "sqlite3", "database" => "db/test.sqlite3"}}.to_yaml)
+          '
+          cat config/database.yml
+
+      - name: Install dependencies
+        working-directory: redmine
+        run: |
+          bundle config set without 'development'
+          bundle install --jobs 4 --retry 3
+
+      # db:migrate seeds the administrator account (login "admin"); the default
+      # data adds the trackers, statuses, roles and workflows demo:configure and
+      # demo:create need, because a migrated-only database has none of them and
+      # demo:configure would refuse to run.
+      - name: Prepare database
+        working-directory: redmine
+        run: |
+          bundle exec rake db:migrate
+          bundle exec rake redmine:load_default_data REDMINE_LANG=en
+          bundle exec rake redmine:plugins:migrate
+
+      - name: Run the plugin rake tasks
+        working-directory: redmine
+        run: |
+          set -e
+
+          out=$(bundle exec rake redmine:plugins:Agile_Redmine_plugin:sprint_deadlines)
+          echo "$out"
+          echo "$out" | grep -q 'Sprint reminders:'
+
+          bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:configure
+          bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:create
+
+          out=$(bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:status)
+          echo "$out"
+          echo "$out" | grep -q '\[scrum demo\] project'
+          echo "$out" | grep -q '\[scrum demo\] practices'
+          echo "$out" | grep -q '\[scrum demo\] ready'
+
+          bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:remove
+          bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:unconfigure
+
+          out=$(bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:status)
+          echo "$out"
+          echo "$out" | grep -q 'no demo project'
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

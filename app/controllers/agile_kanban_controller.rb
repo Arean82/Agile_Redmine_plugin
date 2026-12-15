@@ -54,10 +54,16 @@ class AgileKanbanController < ApplicationController
       return render(:json => { :ok => false, :error => l(:error_new_status_no_allowed, :status_from => issue.status, :status_to => new_status) }, :status => :unprocessable_entity)
     end
 
+    project_scope = @project.issues
+    if Scrum::WipGuard.blocked?(project_scope, new_status.id, issue)
+      return render(:json => { :ok => false, :error => Scrum::WipGuard.limit_message(new_status.id) },
+                    :status => :unprocessable_entity)
+    end
+
     wip_warning = nil
-    if (limit = Scrum::Setting.wip_limit_for(new_status.id))
-      count = @project.issues.where(:status_id => new_status.id).where.not(:id => issue.id).count
-      wip_warning = l(:warning_wip_limit_exceeded, :status => new_status.name, :limit => limit) if count >= limit
+    if Scrum::WipGuard.exceeded?(project_scope, new_status.id, issue)
+      wip_warning = l(:warning_wip_limit_exceeded, :status => new_status.name,
+                                                     :limit => Scrum::Setting.wip_limit_for(new_status.id))
     end
 
     issue.init_journal(User.current)

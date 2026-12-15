@@ -25,15 +25,17 @@ module Scrum
 
       # Manage case where new status is allowed
       if new_status && @issue.new_statuses_allowed_to.include?(new_status)
+        sprint_scope = @issue.sprint ? Issue.where(:sprint_id => @issue.sprint_id) : nil
         if new_status.is_closed? && Scrum::Setting.dod_enforce && @issue.children.any? { |c| !c.closed? }
           @error_message = 'Definition of Done: All child tasks must be closed first.'
+        elsif new_status.is_closed? && Scrum::XpMetrics.close_blocked?(@issue)
+          @error_message = Scrum::XpMetrics.close_blocked_message(@issue)
+        elsif sprint_scope && Scrum::WipGuard.blocked?(sprint_scope, new_status.id, @issue)
+          @error_message = Scrum::WipGuard.limit_message(new_status.id)
         else
-          if @issue.sprint && (wip_limit = Scrum::Setting.wip_limit_for(new_status.id))
-            current_count = Issue.where(:sprint_id => @issue.sprint_id, :status_id => new_status.id)
-                                 .where.not(:id => @issue.id).count
-            if current_count >= wip_limit
-              @wip_warning = l(:warning_wip_limit_exceeded, :status => new_status.name, :limit => wip_limit)
-            end
+          if sprint_scope && Scrum::WipGuard.exceeded?(sprint_scope, new_status.id, @issue)
+            @wip_warning = l(:warning_wip_limit_exceeded, :status => new_status.name,
+                                                           :limit => Scrum::Setting.wip_limit_for(new_status.id))
           end
           @issue.init_journal(User.current)
           @issue.status = new_status

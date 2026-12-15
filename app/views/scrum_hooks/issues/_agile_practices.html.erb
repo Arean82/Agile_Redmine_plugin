@@ -36,6 +36,36 @@
   </div>
 <%- end -%>
 
+<%- dor_items = AgileDorItem.for_project(project) -%>
+<%- unless dor_items.empty? -%>
+  <%- dor_checked = AgileDorCheck.checked_item_ids(@issue.id) -%>
+  <%- dor_done = dor_items.count { |item| dor_checked.include?(item.id) } -%>
+  <div class="scrum-dor box" id="scrum-dor">
+    <h3>
+      <%= l(:label_dor) %>
+      <span class="scrum-dor-progress"><%= l(:label_dor_progress, :done => dor_done, :total => dor_items.size) %></span>
+    </h3>
+    <%= form_tag(issue_dor_checks_path(@issue), :method => :patch, :id => 'scrum-dor-form') do %>
+      <ul class="scrum-dor-list">
+        <%- dor_items.each do |item| -%>
+          <li>
+            <%= check_box_tag 'item_ids[]', item.id, dor_checked.include?(item.id),
+                              :id => "dor_check_#{item.id}", :class => 'scrum-dor-check',
+                              :disabled => !can_tick %>
+            <%= label_tag "dor_check_#{item.id}", item.label %>
+            <%- if item.required -%>
+              <em class="scrum-dor-required"><%= l(:label_dor_required) %></em>
+            <%- end -%>
+          </li>
+        <%- end -%>
+      </ul>
+      <%- if can_tick -%>
+        <p><%= submit_tag l(:button_save), :class => 'scrum-dor-save' %></p>
+      <%- end -%>
+    <% end %>
+  </div>
+<%- end -%>
+
 <%- if AgileMethodologyProfile.practice?(project, :pairing) &&
       User.current.allowed_to?(:log_pair_session, project) -%>
   <%- sessions = @issue.agile_pair_sessions.recent.to_a -%>
@@ -162,4 +192,10 @@
       <%- end -%>
     </div>
   <%- end -%>
+<%- end -%>
+
+<%- if project and project.module_enabled?(:scrum) and User.current.allowed_to?(:view_sprint_board, project) -%>
+  <div class="scrum-issue-history-link box" id="scrum-issue-history-link">
+    <%= link_to l(:label_issue_history), issue_agile_history_path(@issue), :class => 'icon icon-list' %>
+  </div>
 <%- end -%>

@@ -18,15 +18,15 @@ everything is added through Redmine's own extension points.
 | --- | --- | --- |
 | Registration | `init.rb` | Plugin metadata, four project modules (`scrum`, `wbs`, `agile_gantt`, `kanban`), permissions, the configurable single Agile menu, settings defaults, `require`s |
 | Patch layer | `lib/scrum/*_patch.rb`, `lib/scrum/patches.rb` | Adds columns, associations, validations and helpers to core classes |
-| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective`, `ScrumReportSchedule` / `ScrumReportDelivery` / `ScrumReportOptout`, `ScrumRunnerHeartbeat`, `ScrumSchedulerLease`, `ScrumWebhookDelivery`, `ScrumPokerVote`, `ScrumBlockerAlert`, `AgileGanttBaseline`, `ScrumBoard` / `ScrumBoardColumn`, `ScrumBoardQuery`, `ScrumGanttReschedule`, `ScrumPortfolioOrder`, `AgileDemoSettingSnapshot`, `AgileMethodologyProfile`, `AgilePairSession`, `AgileCiStatus`, `AgileDodItem`, `AgileDodCheck` and `AgileLeanSetting` |
+| Domain models | `app/models/` | `Sprint`, `SprintEffort`, `PendingEffort`, `SprintRetrospective`, `ScrumReportSchedule` / `ScrumReportDelivery` / `ScrumReportOptout`, `ScrumRunnerHeartbeat`, `ScrumSchedulerLease`, `ScrumWebhookDelivery`, `ScrumPokerVote`, `ScrumBlockerAlert`, `AgileGanttBaseline`, `ScrumBoard` / `ScrumBoardColumn`, `ScrumBoardQuery`, `ScrumGanttReschedule`, `ScrumPortfolioOrder`, `AgileDemoSettingSnapshot`, `AgileMethodologyProfile`, `AgilePairSession`, `AgileCiStatus`, `AgileDodItem`, `AgileDodCheck`, `AgileDorItem`, `AgileDorCheck`, `AgileRetroAction` and `AgileLeanSetting` |
 | Behaviour mixins | `lib/scrum/sprint_*.rb`, `lib/scrum/sprint_board_actions.rb` | Board, burndown, statistics, effort planning and board actions, mixed into controllers |
-| Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb`, `board_flow_metrics.rb`, `lean_metrics.rb`, `xp_metrics.rb` | Scheduling, dependency layout, flow, Lean and XP metrics and parsing with no Rails state, so they are unit-testable in isolation |
-| Controllers | `app/controllers/` | Twenty-one controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban (with the board flow page), Portfolio, the single Agile hub, the program board, the per-user saved board views, the methodology profile, the Definition of Done lines, the Definition of Done ticks, pairing sessions, the inbound build status, the Lean pages, the XP pages and the user manual window |
+| Pure computation | `lib/scrum/working_calendar.rb`, `gantt_critical_path.rb`, `gantt_rescheduler.rb`, `dependency_graph.rb`, `cron_expression.rb`, `csv_sanitizer.rb`, `board_flow_metrics.rb`, `lean_metrics.rb`, `xp_metrics.rb`, `wip_guard.rb`, `chart_options.rb`, `trend.rb`, `sprint_history.rb`, `scope_burndown.rb`, `readiness.rb`, `project_progress.rb`, `issues_timeline.rb`, `scope_lock.rb`, `version_burndown.rb`, `issue_history.rb` | Scheduling, dependency layout, flow, Lean and XP metrics and parsing with no Rails state, so they are unit-testable in isolation |
+| Controllers | `app/controllers/` | Thirty controllers: sprint board, backlog, board actions, reports, schedules, the WBS, Gantt, Kanban, multi-board Kanban (with the board flow page), Portfolio, the single Agile hub, the program board, the per-user saved board views, the methodology profile, the Definition of Done lines, the Definition of Done ticks, the Definition of Ready lines, the Definition of Ready ticks, retrospective actions, pairing sessions, the inbound build status, the Lean pages, the XP pages, the user manual window, the agile_sprints API, agile_data, the issues timeline and the delivered progress endpoint and the release burndown of a version and the issue agile history |
 | Views | `app/views/` | Board, backlog, roadmap, epics, stats, retrospectives, reports, settings, help |
 | Help text | `app/views/help/`, `config/locales/` | Markup only in the partials; every sentence is a `help_*` locale key, so a dialog is translated by editing the locale files and a test fails if prose is hardcoded again |
 | Assets | `assets/` | One plugin stylesheet, the board script, and plugin-owned SVG charts (`charts.js`); no build step and no third-party libraries |
-| Background work | `lib/scrum/*job.rb`, `lib/scrum/sidekiq_ticker.rb` | Report delivery, webhook delivery, the schedule tick |
-| Rake tasks | `lib/tasks/` | `lint` (syntax, ERB, locale and API contract checks), `monthly_report`, `run_schedules`, and the five `demo:*` tasks that configure the settings a demo needs, build the demo project, report it and undo both |
+| Background work | `lib/scrum/*job.rb`, `lib/scrum/sidekiq_ticker.rb`, `lib/scrum/sprint_deadline.rb` | Report delivery, webhook delivery, the schedule tick, and the sprint due reminder / overdue action it runs |
+| Rake tasks | `lib/tasks/` | `lint` (syntax, ERB, locale and API contract checks), `monthly_report`, `run_schedules`, `sprint_deadlines`, and the five `demo:*` tasks that configure the settings a demo needs, build the demo project, report it and undo both |
 | Exports | `lib/scrum/pdf_export.rb`, `lib/scrum/csv_sanitizer.rb` | Shared PDF table builder and CSV cell hardening |
 
 ---
@@ -73,10 +73,13 @@ because they live on core tables.
 
 | Table | Purpose | Key columns |
 | --- | --- | --- |
-| `sprints` | Sprints **and** product backlogs (`is_product_backlog`) | `project_id`, `name`, `status`, start/end dates, `shared` |
+| `sprints` | Sprints **and** product backlogs (`is_product_backlog`) | `project_id`, `name`, `status`, start/end dates, `shared`, `sharing`, `scope_locked`, `due_reminder_sent_on`, `overdue_notified_on`, `sprint_goal` |
 | `sprint_efforts` | Declared team effort per sprint and member | `sprint_id`, `user_id`, `effort` |
 | `pending_efforts` | Remaining effort per issue per day | `issue_id`, `date`, `effort` |
 | `sprint_retrospectives` | One row per sprint: went well / didn't / actions | `sprint_id` (unique) |
+| `agile_retro_actions` | Tracked retrospective action items | `sprint_id`, `project_id`, `description`, `owner_id`, `due_date`, `done_on` |
+| `agile_dor_items` | Definition of Ready lines per project | `project_id`, `label`, `position`, `required` |
+| `agile_dor_checks` | Ticked readiness lines per issue | `issue_id`, `agile_dor_item_id`, `checked_by_id`, `checked_on` |
 | `scrum_report_schedules` | Cron, scope, audience, delivery state, `lock_version` | `cron`, `timezone`, `scope_type`, `audience`, `next_run_at` |
 | `scrum_report_deliveries` | One row per delivery attempt, newest 50 kept per schedule | `schedule_id`, `project_id`, `status_code` |
 | `scrum_report_optouts` | Users who refused scheduled reports | `user_id` (unique) |
@@ -227,6 +230,13 @@ Sidekiq server process
 - **Blocker escalation** runs from the same tick at most every ten minutes
   (`Rails.cache` gate); `Scrum::BlockerEscalator` posts the webhook and,
   optionally, emails project members once per issue per day.
+- **Sprint deadlines** run at the end of `SchedulerTickJob`, after the schedules:
+  `Scrum::SprintDeadline.run!` mails the project members *sprint_due_reminder_days*
+  before a sprint ends and, when a sprint passed its end date, either notifies the
+  members or closes it with spillover (`sprint_overdue_action`). The two date
+  columns `due_reminder_sent_on` and `overdue_notified_on` make each sprint handled
+  once. The same call backs
+  `redmine:plugins:Agile_Redmine_plugin:sprint_deadlines` for an OS scheduler.
 
 `redmine:plugins:Agile_Redmine_plugin:run_schedules` remains available for an OS scheduler and
 routes through the same lease and claim logic.
@@ -291,8 +301,8 @@ See [SECURITY.md](SECURITY.md) for the full policy.
 | Suite | Covers |
 | --- | --- |
 | `test/unit/` | Models, WBS rollup, the cron parser, scheduling (calendar, critical path, rescheduler), dependency-graph layout, flow metrics, class of service, portfolio ordering, saved views, the demo settings snapshot/restore plan, PDF and CSV helpers, permissions, locale parity, the settings tab structure, the OpenAPI contract (route + API-key coverage, both directions), document consistency (settings keys documented, manual TOC anchors, rake tasks documented, settings labels translated), regressions |
-| `test/functional/` | Controllers, JSON contracts, admin and self-service report screens, poker authorization, the Agile hub, program board, global board, multi-board Kanban, saved views, WBS filters, and the Gantt and Portfolio screens |
-| `test/integration/` | Board round trips, the schedules page, and the Agile menu/hub rendering |
+| `test/functional/` | Controllers, JSON contracts, admin and self-service report screens, the agile_sprints / agile_data / issues_timeline API, retrospective actions, Definition of Ready lines, the sprint review page, poker authorization, the Agile hub, program board, global board, multi-board Kanban, saved views, WBS filters, and the Gantt and Portfolio screens |
+| `test/integration/` | Board round trips, the schedules page, the plugin settings page, and the Agile menu/hub rendering |
 | `test/javascript/` | Board logic, chart helpers, settings-tab selection, global swimlanes, class-of-service WIP rule and colour-rule matching with `node --test` |
 | `redmine:plugins:Agile_Redmine_plugin:lint` | `ruby -c` on every Ruby file, ERB compile on every template, YAML parse on every locale |
 

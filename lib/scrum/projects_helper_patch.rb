@@ -32,6 +32,11 @@ module Scrum
             end
           end
           if User.current.allowed_to?(:manage_dod_items, @project)
+            tabs << {:name => 'dor', :action => :manage_dod_items,
+                     :partial => 'projects/settings/dor',
+                     :label => :label_dor}
+          end
+          if User.current.allowed_to?(:manage_dod_items, @project)
             index = tabs.index {|tab| tab[:name] == 'versions'} || tabs.size
             tabs.insert(index,
                         {:name => 'dod', :action => :manage_dod_items,

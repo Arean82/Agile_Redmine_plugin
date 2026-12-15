@@ -22,7 +22,13 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
     'agile_dod_checks' => %w(update),
     # Inbound build results authenticate with the shared ci_token setting, not a
     # user account.
-    'agile_ci_statuses' => %w(create)
+    'agile_ci_statuses' => %w(create),
+    # Ticking a Definition of Ready line is an issue edit (edit_issues).
+    'agile_dor_checks' => %w(update),
+    # The timeline API checks the login and filters every issue through Issue.visible.
+    'agile_timeline' => %w(index),
+    # The manual window is login only.
+    'agile_manual' => %w(show)
   }.freeze
 
   CONTROLLERS = {
@@ -43,7 +49,17 @@ class ScrumPermissionsTest < ActiveSupport::TestCase
     'agile_dod_checks' => AgileDodChecksController,
     'agile_ci_statuses' => AgileCiStatusesController,
     'agile_lean' => AgileLeanController,
-    'agile_xp' => AgileXpController
+    'agile_xp' => AgileXpController,
+    'agile_sprints' => AgileSprintsController,
+    'agile_data' => AgileDataController,
+    'agile_timeline' => AgileTimelineController,
+    'agile_progress' => AgileProgressController,
+    'agile_retro_actions' => AgileRetroActionsController,
+    'agile_dor_items' => AgileDorItemsController,
+    'agile_dor_checks' => AgileDorChecksController,
+    'agile_version_burndown' => AgileVersionBurndownController,
+    'agile_issue_history' => AgileIssueHistoryController,
+    'agile_manual' => AgileManualController
   }.freeze
 
   # The project settings tabs are filtered with allowed_to?(tab[:action]), and an

@@ -13,10 +13,12 @@ class SprintsController < ApplicationController
   before_action :find_model_object,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
                           :stats, :sort, :spillover, :retrospective, :save_retrospective, :roadmap, :epics,
+                          :board_check, :review,
                           :user_stats, :burndown_data, :wbs, :wbs_reparent, :wbs_create_child]
   before_action :find_project_from_association,
                 :only => [:show, :edit, :update, :destroy, :edit_effort, :update_effort, :burndown,
                           :stats, :sort, :spillover, :retrospective, :save_retrospective, :roadmap, :epics,
+                          :board_check, :review,
                           :user_stats, :burndown_data, :wbs, :wbs_reparent, :wbs_create_child]
   before_action :find_quick_note_issue, :only => [:quick_note]
   before_action :find_project_by_project_id,
@@ -32,7 +34,7 @@ class SprintsController < ApplicationController
   before_action :require_sprints_practice
 
   accept_api_auth :index, :show, :create, :update, :destroy, :spillover, :change_issue_status,
-                  :user_stats, :burndown_data, :quick_note,
+                  :user_stats, :burndown_data, :quick_note, :board_check,
                   :retrospective, :save_retrospective, :roadmap, :epics, :stats,
                   :wbs, :wbs_reparent, :wbs_create_child
 
@@ -193,6 +195,7 @@ class SprintsController < ApplicationController
               :start_date => @sprint.sprint_start_date,
               :end_date => @sprint.sprint_end_date,
               :shared => @sprint.shared,
+              :scope_locked => @sprint.scope_locked?,
               :description => @sprint.description
             }
           }, :status => :created
@@ -215,9 +218,22 @@ class SprintsController < ApplicationController
   def update
     was_open = @sprint.status == 'open'
     @sprint.safe_attributes = params[:sprint]
+    notice_msg = l(:notice_successful_update)
+
+    # A sprint cannot be closed while unfinished work is still in it, so in
+    # automatic spillover mode the work leaves first and the close then passes
+    # the model's own check; in manual mode the check refuses the close and the
+    # user runs spillover from its page.
+    if was_open && @sprint.status == 'closed' && Scrum::Setting.spillover_mode == 'automatic' &&
+       @sprint.open_issues.any?
+      result = @sprint.spillover_incomplete_issues(User.current)
+      if result[:success] && result[:moved_count].to_i > 0
+        notice_msg = "#{l(:notice_successful_update)} #{result[:message]}"
+      end
+    end
+
     if @sprint.save
       # Check if automated sprint spillover is enabled and sprint was just closed
-      notice_msg = l(:notice_successful_update)
       if was_open && @sprint.status == 'closed'
         webhook_url = Scrum::Setting.webhook_url.to_s.strip
         if webhook_url.present?
@@ -238,13 +254,6 @@ class SprintsController < ApplicationController
                 Rails.logger.error("Scrum sprint report email failed: #{inner.class}: #{inner.message}")
               end
             end
-          end
-        end
-
-        if Scrum::Setting.spillover_mode == 'automatic'
-          result = @sprint.spillover_incomplete_issues(User.current)
-          if result[:success] && result[:moved_count] > 0
-            notice_msg = "#{l(:notice_successful_update)} #{result[:message]}"
           end
         end
       end
@@ -303,6 +312,30 @@ class SprintsController < ApplicationController
         redirect_to settings_project_path(@project, :tab => 'sprints')
       }
       format.api { render_api_errors(e.message) }
+    end
+  end
+
+  # Sprint review: completed work, carry-over, improvement loop and build state,
+  # all read from the sprint itself.
+  def review
+    @summary = @sprint.review_summary
+    respond_to do |format|
+      format.html
+    end
+  end
+
+  # Version probe for the board poller: the member list and the newest journal of
+  # the sprint's issues change whenever a card moves or is edited.
+  def board_check
+    issues = Issue.where(:sprint_id => @sprint.id)
+    version = [issues.maximum(:updated_on), Journal.where(:journalized_type => 'Issue', :journalized_id => issues.select(:id)).maximum(:created_on)]
+    respond_to do |format|
+      format.json {
+        render :json => {
+          :version => version.compact.max.to_s,
+          :count => issues.count
+        }
+      }
     end
   end
 
@@ -401,7 +434,7 @@ class SprintsController < ApplicationController
   end
 
   def spillover
-    result = @sprint.spillover_incomplete_issues(User.current)
+    result = Scrum::ScopeLock.unlocked { @sprint.spillover_incomplete_issues(User.current) }
     respond_to do |format|
       format.html {
         if result[:success]

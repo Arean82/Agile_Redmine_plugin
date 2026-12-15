@@ -171,6 +171,8 @@
 
 <%- end -%>
 
+<%= render :partial => 'sprints/chart_suite' %>
+
 <%= render :partial => 'common/scrum_footer' %>
 
 <p>
@@ -211,6 +213,10 @@
   <%- else -%>
     <%= scrum_line_chart([{:name => l(:label_total_scope), :color => '#3b82f6',
                            :values => @burnup_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:scope]] }},
+                          {:name => l(:label_ideal), :color => '#cbd5e1',
+                           :values => @burnup_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:ideal]] }},
+                          {:name => l(:label_created), :color => '#94a3b8',
+                           :values => @burnup_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:created]] }},
                           {:name => l(:label_completed_scope), :color => '#10b981',
                            :values => @burnup_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:completed]] }}]) %>
     <div class="scrum-chart-legend">

@@ -1,0 +1,32 @@
+<div class="contextual scrum-menu">
+  <%= render_scrum_help('dor') %>
+</div>
+
+<p><%= l(:text_dor_help) %></p>
+
+<%- items = AgileDorItem.for_project(@project) -%>
+
+<%= form_tag(agile_dor_items_path(:project_id => @project.id), :method => :put) do %>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:label_dor_item) %></th>
+        <th><%= l(:label_dor_required) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- (items + [nil, nil]).each_with_index do |item, index| -%>
+        <tr>
+          <td><%= text_field_tag 'labels[]', item&.label, :size => 60, :id => "dor_label_#{index}" %></td>
+          <td align="center">
+            <%= hidden_field_tag "required_flags[#{index}]", '0' %>
+            <%= check_box_tag "required_flags[#{index}]", '1', item.nil? || item.required,
+                              :id => "dor_required_#{index}" %>
+          </td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+  <p><em class="info"><%= l(:text_dor_settings_hint) %></em></p>
+  <%= submit_tag l(:button_save) %>
+<%- end -%>

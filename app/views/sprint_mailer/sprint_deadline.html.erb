@@ -1,0 +1,12 @@
+<h2>[<%= @project.name %>] <%= l(@kind == 'overdue' ? :mail_subject_sprint_overdue : :mail_subject_sprint_due, :sprint => @sprint.name) %></h2>
+
+<p>
+  <%= l(@kind == 'overdue' ? :text_sprint_overdue_mail : :text_sprint_due_mail, :sprint => @sprint.name) %>
+</p>
+
+<p>
+  <strong><%= l(:label_sprint) %>:</strong> <%= link_to @sprint.name, sprint_url(@sprint) %><br />
+  <strong><%= l(:field_start_date) %>:</strong> <%= format_date(@sprint.sprint_start_date) %><br />
+  <strong><%= l(:field_due_date) %>:</strong> <%= format_date(@sprint.sprint_end_date) %><br />
+  <strong><%= l(:label_pbi_plural) %>:</strong> <%= @sprint.closed_pbis.size %> / <%= @sprint.pbis.size %>
+</p>

@@ -1,0 +1,22 @@
+<%# Chart options shared by the sprint charts: unit, interval and the cycle statuses. %>
+<%= form_tag(url_for(params.permit!.to_h.merge(:only_path => true)), :method => :get,
+             :id => 'scrum-chart-options', :class => 'scrum-chart-options') do %>
+  <label for="chart_unit"><%= l(:label_chart_unit) %></label>
+  <%= select_tag :unit,
+                 options_for_select([[l(:label_units_issues), 'issues'],
+                                     [l(:label_units_hours), 'hours'],
+                                     [l(:label_units_story_points), 'story_points']],
+                                    @chart_units || 'issues'),
+                 :id => 'chart_unit' %>
+  <label for="chart_interval"><%= l(:label_chart_interval) %></label>
+  <%= select_tag :interval,
+                 options_for_select(Scrum::ChartOptions::INTERVALS.map { |interval|
+                                      [l("label_interval_#{interval}"), interval]
+                                    }, @chart_interval || 'day'),
+                 :id => 'chart_interval' %>
+  <%- unless Scrum::ChartOptions.non_working_days.empty? -%>
+    <em class="info"><%= l(:label_non_working_days) %>:
+      <%= Scrum::ChartOptions.non_working_days.map { |day| l('date.day_names')[day].to_s }.join(', ') %></em>
+  <%- end -%>
+  <%= submit_tag l(:button_apply), :name => nil, :class => 'button-small' %>
+<% end %>

@@ -119,6 +119,19 @@ class SprintPagesTest < Redmine::ControllerTest
     assert_select '.scrum-board-header[data-scrum-text-note-added]'
   end
 
+  def test_board_cards_offer_selection_and_the_context_menu
+    make_pbi(issues(:issues_001), @sprint)
+
+    get :show, :params => {:id => @sprint.id}
+
+    assert_response :success
+    assert_select 'form#scrum-board-form[data-cm-url]'
+    assert_select 'input[name=?]', 'ids[]'
+    assert_select 'input.toggle-selection'
+    assert_select 'a.js-contextmenu'
+    assert_select '.hascontextmenu'
+  end
+
   def test_board_is_paginated
     @sprint.pbis.length
     get :show, :params => {:id => @sprint.id}

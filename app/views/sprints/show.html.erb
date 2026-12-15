@@ -2,9 +2,16 @@
 
 <h2>
   <%= l(:label_sprint_board) %>
+  <%- if @sprint.scope_change_locked? -%>
+    <span class="scrum-scope-locked-badge" title="<%= l(:text_sprint_scope_locked_help) %>">
+      <%= l(:label_sprint_scope_locked_badge) %>
+    </span>
+  <%- end -%>
 </h2>
 
 <%= render :partial => 'sprints/modern_header' %>
+
+<% context_menu %>
 
 <%- if @board_pbi_count.to_i.zero? -%>
   <p class="nodata"><%= l(:text_board_no_pbis) %></p>
@@ -12,6 +19,16 @@
 
 <div id="messages"></div>
 <div id="scrum-announcer" class="scrum-sr-only" aria-live="polite" role="status"></div>
+
+<%- if Scrum::Setting.board_poll_interval_seconds >= 5 -%>
+  <div id="scrum-board-poll"
+       data-poll-url="<%= board_check_sprint_path(@sprint, :format => 'json') %>"
+       data-poll-interval="<%= Scrum::Setting.board_poll_interval_seconds %>"
+       data-poll-version="<%= [Issue.where(:sprint_id => @sprint.id).maximum(:updated_on),
+                               Journal.where(:journalized_type => 'Issue',
+                                             :journalized_id => Issue.where(:sprint_id => @sprint.id).select(:id)).maximum(:created_on)].compact.max.to_s %>">
+  </div>
+<%- end -%>
 
 <%= render :partial => 'post_its/sprint_board/head',
            :locals => {:project => @project, :sprint => @sprint, :path => method(:sprint_path)} %>
@@ -27,6 +44,8 @@
 
 <%- sprint_board_id = 'sprint_board' -%>
 <%= render :layout => 'common/fullscreen_content' do %>
+  <%= form_tag({}, :id => 'scrum-board-form', :data => {:cm_url => issues_context_menu_path}) do %>
+    <%= hidden_field_tag 'back_url', url_for(:params => request.query_parameters), :id => nil %>
   <table class="sprint-board" role="grid" aria-label="<%= l(:label_sprint_board) %>">
     <thead class="sprint-board">
       <%-
@@ -52,7 +71,11 @@
         </tr>
       <%- end -%>
       <tr class="sprint-board">
-        <th></th>
+        <th class="hide-when-print">
+          <%= check_box_tag 'check_all', '', false, :class => 'toggle-selection', :id => nil,
+                            :title => "#{l(:button_check_all)} / #{l(:button_uncheck_all)}" %>
+          <%= link_to_context_menu %>
+        </th>
         <th class="sprint-board pbi-column" scope="col"><%= l(:label_pbi_plural) %></th>
         <%- task_statuses.each_with_index do |status, col_idx| -%>
           <th class="sprint-board" scope="col" style="cursor: pointer;" title="<%= l(:label_toggle_column) %>"
@@ -78,6 +101,7 @@
     <%- end -%>
     </tbody>
   </table>
+  <%- end -%>
 
   <%- if @board_paginator and @board_paginator.multiple_pages? -%>
     <p class="pagination"><%= pagination_links_full @board_paginator, @board_pbi_count %></p>

@@ -1,0 +1,42 @@
+<%- history = Scrum::SprintHistory.new(@sprint) -%>
+<%- rows = history.events_by_day -%>
+<%- totals = history.totals -%>
+
+<h3><%= l(:label_sprint_history) %></h3>
+<div class="scrum-sprint-history" id="scrum-sprint-history">
+  <%- if rows.empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <table class="list">
+      <thead>
+        <tr>
+          <th><%= l(:label_date) %></th>
+          <th><%= l(:label_sprint_history_added) %></th>
+          <th><%= l(:label_sprint_history_removed) %></th>
+          <th><%= l(:label_sprint_history_estimate_delta) %></th>
+          <th><%= l(:label_sprint_history_points_delta) %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <%- rows.each do |row| -%>
+          <tr>
+            <td><%= format_date(row[:date]) %></td>
+            <td><%= row[:added] %></td>
+            <td><%= row[:removed] %></td>
+            <td><%= row[:estimate_delta].round(2) %></td>
+            <td><%= row[:points_delta].round(2) %></td>
+          </tr>
+        <%- end -%>
+      </tbody>
+      <tfoot>
+        <tr>
+          <th><%= l(:label_total) %></th>
+          <th><%= totals[:added] %></th>
+          <th><%= totals[:removed] %></th>
+          <th><%= totals[:estimate_delta] %></th>
+          <th><%= totals[:points_delta] %></th>
+        </tr>
+      </tfoot>
+    </table>
+  <%- end -%>
+</div>

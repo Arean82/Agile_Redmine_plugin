@@ -1,3 +1,17 @@
+<%- if @project and @project.module_enabled?(:scrum) and Scrum::Setting.project_progress_show_in_sidebar -%>
+  <%- if User.current.allowed_to?(:view_sprint_board, @project) -%>
+    <%- progress = Scrum::ProjectProgress.for(@project) -%>
+    <div class="scrum-project-progress box" id="scrum-project-progress">
+      <h3><%= l(:label_project_progress) %></h3>
+      <p class="scrum-project-progress-value"><%= progress[:percentage] %> %</p>
+      <p class="scrum-project-progress-meta">
+        <%= l(:label_project_progress_meta, :closed => progress[:closed], :total => progress[:total],
+                                            :method => l("label_project_progress_method_#{progress[:method]}")) %>
+      </p>
+    </div>
+  <%- end -%>
+<%- end -%>
+
 <%- if @project and @project.module_enabled?(:scrum) -%>
   <%- allow_scrum_stats = User.current.allowed_to?(:view_scrum_stats, @project) -%>
   <%- if allow_scrum_stats -%>

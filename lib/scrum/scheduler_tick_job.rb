@@ -8,6 +8,7 @@ module Scrum
 
     def perform
       Scrum::ScheduleRunner.run!
+      Scrum::SprintDeadline.run!
     end
 
   end

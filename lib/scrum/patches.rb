@@ -20,6 +20,7 @@ module Scrum
       :IssueStatus => 'Scrum::IssueStatusPatch',
       :Journal => 'Scrum::JournalPatch',
       :Project => 'Scrum::ProjectPatch',
+      :ProjectQuery => 'Scrum::ProjectQueryPatch',
       :ProjectsHelper => 'Scrum::ProjectsHelperPatch',
       :Query => 'Scrum::QueryPatch',
       :Tracker => 'Scrum::TrackerPatch',

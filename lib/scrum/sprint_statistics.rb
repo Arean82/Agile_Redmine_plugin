@@ -62,12 +62,26 @@ module Scrum
         @efforts_by_member_and_activity_chart = {:id => 'stats_efforts_by_member_and_activity', :height => 400}
       end
 
+      @chart_units = Scrum::ChartOptions.units(params[:unit])
+      span = @sprint.sprint_start_date && @sprint.sprint_end_date ?
+             (@sprint.sprint_end_date - @sprint.sprint_start_date).to_i + 1 : 0
+      @chart_interval = Scrum::ChartOptions.interval(params[:interval], span)
+      @cycle_status_ids = Array(params[:cycle_status_ids]).map(&:to_i).reject(&:zero?)
+
       @cycle_time_stats = @sprint.cycle_time_stats
       @burnup_by_day = @sprint.burnup_by_day
       @throughput_by_day = @sprint.throughput_by_day
       @cycle_time_series = @sprint.cycle_time_series
+      @cycle_time_band = Scrum::Trend.band(@cycle_time_series[:items].map { |i| i[:cycle_days] }, 5)
       @flow_efficiency = @sprint.flow_efficiency
       @status_counts_by_day = @sprint.status_counts_by_day
+      @issues_burndown_by_day = @sprint.issues_burndown_by_day
+      @created_closed_by_day = @sprint.created_closed_by_day
+      @tracker_counts_by_day = @sprint.tracker_counts_by_day
+      @velocity_rows = Sprint.velocity_rows(@project, 6)
+      @scope_burndown = Scrum::ScopeBurndown.for_project(@project, 8)
+      @created_trend = Scrum::Trend.bucketed(@created_closed_by_day.map { |d| { :date => d[:date], :value => d[:created] } }, @chart_interval)
+      @closed_trend = Scrum::Trend.bucketed(@created_closed_by_day.map { |d| { :date => d[:date], :value => d[:closed] } }, @chart_interval)
 
       respond_to do |format|
         format.html
@@ -101,7 +115,12 @@ module Scrum
             :throughput_by_day => @throughput_by_day.as_json,
             :cycle_time_series => @cycle_time_series.as_json,
             :flow_efficiency => @flow_efficiency.as_json,
-            :status_counts_by_day => @status_counts_by_day.as_json
+            :status_counts_by_day => @status_counts_by_day.as_json,
+            :issues_burndown_by_day => @issues_burndown_by_day.as_json,
+            :created_closed_by_day => @created_closed_by_day.as_json,
+            :tracker_counts_by_day => @tracker_counts_by_day.as_json,
+            :velocity => @velocity_rows.as_json,
+            :scope_burndown => @scope_burndown.as_json
           }
         }
       end

@@ -31,6 +31,10 @@
     <%- end -%>
   </div>
 
+  <%- if @sprint.sprint_goal.present? -%>
+    <p class="scrum-sprint-goal"><strong><%= l(:label_sprint_goal) %>:</strong> <%= @sprint.sprint_goal %></p>
+  <%- end -%>
+
   <div class="scrum-filters-toolbar">
     <!-- Live Search -->
     <input type="text" id="scrum-live-search" class="scrum-search-input" placeholder="<%= l(:label_search_cards) %>" />

@@ -3,7 +3,7 @@
 <table id="<%= pbi_id %>"
        class="<%= pbi.post_it_css_class(:rotate => true,
                                         :scale => true,
-                                        :draggable => true) %>"
+                                        :draggable => true) %> hascontextmenu"
        data-allowed-status-ids="<%= pbi.new_statuses_allowed_to(User.current).map(&:id).to_json %>"
        data-priority-id="<%= pbi.priority_id %>"
        data-category-name="<%= h(pbi.category&.name.to_s) %>"
@@ -18,6 +18,8 @@
       <%- if pbi.scrum_expedite? -%>
         <span class="scrum-cos-badge"><%= l(:label_cos_expedite) %></span>
       <%- end -%>
+      <%= check_box_tag 'ids[]', pbi.id, false, :id => nil, :class => 'scrum-card-check',
+                        :title => l(:label_select_card) %>
       <%= render_agile_badges(pbi) %>
       <%- if User.current.allowed_to?(:edit_sprint_board, project) and
              User.current.allowed_to?(:edit_issues, project) and
@@ -57,6 +59,13 @@
                  :locals => {:project => project, :issue => pbi} %>
       <%= render :partial => "post_its/sprint_board/doers_reviewers", :formats => [:html],
                  :locals => {:issue => pbi} %>
+      <%- thumbnail = pbi.attachments.select(&:thumbnailable?).last -%>
+      <%- if thumbnail -%>
+        <div class="scrum-card-thumbnail">
+          <%= image_tag thumbnail_path(thumbnail, :size => 150), :alt => thumbnail.filename,
+                        :loading => 'lazy' %>
+        </div>
+      <%- end -%>
     </td>
   </tr>
   <tr>

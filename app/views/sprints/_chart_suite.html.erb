@@ -1,0 +1,122 @@
+<%= render :partial => 'common/chart_options' %>
+
+<h3 align="center"><%= l(:label_velocity_per_sprint) %></h3>
+<div class="box scrum-velocity-suite" id="scrum-velocity-suite">
+  <div class="scrum-velocity-tiles">
+    <span class="scrum-metric-pill"><strong><%= l(:label_velocity_avg_done) %>:</strong>
+      <%= (@velocity_rows.empty? ? 0.0 : (@velocity_rows.sum { |row| row[:done] } / @velocity_rows.size.to_f)).round(1) %></span>
+    <span class="scrum-metric-pill"><strong><%= l(:label_velocity_avg_scope) %>:</strong>
+      <%= (@velocity_rows.empty? ? 0.0 : (@velocity_rows.sum { |row| row[:scope] } / @velocity_rows.size.to_f)).round(1) %></span>
+    <span class="scrum-metric-pill"><strong><%= l(:label_velocity_last_sprint) %>:</strong>
+      <%= @velocity_rows.empty? ? 0.0 : @velocity_rows.last[:done] %></span>
+    <%- scope_total = @velocity_rows.sum { |row| row[:scope] } -%>
+    <span class="scrum-metric-pill"><strong><%= l(:label_velocity_completion) %>:</strong>
+      <%= scope_total.to_f > 0 ? ((@velocity_rows.sum { |row| row[:done] } / scope_total.to_f) * 100).round(1) : 0 %> %</span>
+  </div>
+  <%- if @velocity_rows.empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <h4><%= l(:label_velocity_scope) %></h4>
+    <%= scrum_column_chart(@velocity_rows.map { |row| [row[:name], row[:scope]] }) %>
+    <h4><%= l(:label_velocity_done) %></h4>
+    <%= scrum_column_chart(@velocity_rows.map { |row| [row[:name], row[:done]] }) %>
+  <%- end -%>
+</div>
+
+<h3 align="center"><%= l(:label_scope_burndown) %></h3>
+<div class="box scrum-scope-burndown" id="scrum-scope-burndown">
+  <div class="scrum-velocity-tiles">
+    <span class="scrum-metric-pill"><strong><%= l(:label_scope_remaining) %>:</strong> <%= @scope_burndown[:remaining_scope] %></span>
+    <span class="scrum-metric-pill"><strong><%= l(:label_scope_avg_done) %>:</strong> <%= @scope_burndown[:avg_done] %></span>
+    <span class="scrum-metric-pill"><strong><%= l(:label_scope_avg_added) %>:</strong> <%= @scope_burndown[:avg_added] %></span>
+    <span class="scrum-metric-pill"><strong><%= l(:label_scope_estimated_left) %>:</strong>
+      <%= @scope_burndown[:estimated_sprints_left].nil? ? l(:label_none) : @scope_burndown[:estimated_sprints_left] %></span>
+  </div>
+  <%- if @scope_burndown[:rows].empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <table class="list scrum-scope-burndown-table">
+      <thead>
+        <tr>
+          <th><%= l(:label_sprint) %></th>
+          <th><%= l(:label_scope_start) %></th>
+          <th><%= l(:label_scope_added) %></th>
+          <th><%= l(:label_scope_done) %></th>
+          <th><%= l(:label_scope_remaining) %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <%- @scope_burndown[:rows].each do |row| -%>
+          <tr>
+            <td><%= h row[:name] %></td>
+            <td><%= row[:start] %></td>
+            <td><%= row[:added] %></td>
+            <td><%= row[:done] %></td>
+            <td><%= row[:remaining] %></td>
+          </tr>
+        <%- end -%>
+      </tbody>
+    </table>
+  <%- end -%>
+</div>
+
+<h3 align="center"><%= l(:label_issues_burndown) %></h3>
+<%- if @issues_burndown_by_day.empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <%= scrum_line_chart([
+        {:name => l(:label_actual), :color => '#0ea5e9',
+         :values => @issues_burndown_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:actual]] }},
+        {:name => l(:label_total), :color => '#94a3b8',
+         :values => @issues_burndown_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:total]] }},
+        {:name => l(:label_ideal), :color => '#cbd5e1',
+         :values => @issues_burndown_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:ideal]] }}
+      ]) %>
+<%- end -%>
+
+<h3 align="center"><%= l(:label_created_closed_velocity) %></h3>
+<%- if @created_closed_by_day.empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <%= scrum_line_chart([
+        {:name => l(:label_created), :color => '#3b82f6',
+         :values => @created_closed_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:created]] }},
+        {:name => l(:label_closed), :color => '#10b981',
+         :values => @created_closed_by_day.map { |d| [d[:date].strftime('%d/%m'), d[:closed]] }}
+      ]) %>
+<%- end -%>
+
+<h3 align="center"><%= l(:label_tracker_cfd) %></h3>
+<%- if @tracker_counts_by_day[:days].empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <%= scrum_stacked_day_chart(@tracker_counts_by_day.merge(:status_ids => @tracker_counts_by_day[:tracker_ids]),
+                              :statuses => Tracker.where(:id => @tracker_counts_by_day[:tracker_ids]).index_by(&:id)) %>
+<%- end -%>
+
+<h3 align="center"><%= l(:label_trend_lines) %></h3>
+<%- if @created_trend.empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <%= scrum_line_chart([
+        {:name => l(:label_created), :color => '#3b82f6',
+         :values => @created_trend.map { |d| [d[:date].strftime('%d/%m'), d[:value]] }},
+        {:name => l(:label_closed), :color => '#10b981',
+         :values => @closed_trend.map { |d| [d[:date].strftime('%d/%m'), d[:value]] }}
+      ]) %>
+<%- end -%>
+
+<h3 align="center"><%= l(:label_cycle_sigma_band) %></h3>
+<%- if @cycle_time_series[:items].empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <%= scrum_line_chart(
+        [{:name => l(:label_avg_cycle_time), :color => '#8b5cf6',
+          :values => @cycle_time_series[:items].map { |i| [i[:closed_on].strftime('%d/%m'), i[:cycle_days]] }},
+         {:name => l(:label_average_cycle), :color => '#f59e0b',
+          :values => @cycle_time_series[:items].map { |i| [i[:closed_on].strftime('%d/%m'), @cycle_time_series[:mean]] }}],
+        :bands => @cycle_time_band[:sigma] ? [{
+          :from => @cycle_time_series[:items].map { |i| [i[:closed_on].strftime('%d/%m'), @cycle_time_band[:lower].first || 0] },
+          :to => @cycle_time_series[:items].map { |i| [i[:closed_on].strftime('%d/%m'), @cycle_time_band[:upper].first || 0] }
+        }] : []) %>
+<%- end -%>

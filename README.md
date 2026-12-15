@@ -2,7 +2,7 @@
 
 **Methodology-neutral agile delivery for Redmine: Scrum, Kanban, Scrumban, Lean and XP on one plugin — pick a methodology per project and the screens follow.**
 
-[![Version](https://img.shields.io/badge/version-1.3.2-green.svg)](https://github.com/Arean82/Agile_Redmine_plugin/releases)
+[![Version](https://img.shields.io/badge/version-1.4.0-green.svg)](https://github.com/Arean82/Agile_Redmine_plugin/releases)
 [![Redmine](https://img.shields.io/badge/redmine->=6.0-blue?logo=redmine&logoColor=%23B32024&labelColor=f0f0f0&link=https%3A%2F%2Fwww.redmine.org)](https://www.redmine.org)
 [![Ruby](https://img.shields.io/badge/ruby->=3.3-red?logo=ruby&logoColor=white)](https://www.ruby-lang.org)
 [![License: GPLv2](https://img.shields.io/badge/License-GPLv2-blue.svg)](license.txt)
@@ -14,7 +14,7 @@
 | --- | --- |
 | **Compatibility** | Redmine 6.0 – 7.x · Ruby 3.3+ · Rails 7.2+ · MySQL, PostgreSQL, SQLite |
 | **Licence** | GNU General Public License v2 or later |
-| **Stability** | 1.3.2 — 83 documented API operations, 81 Ruby test files, 6 JavaScript test files |
+| **Stability** | 1.4.0 — 96 documented API operations, 107 Ruby test files, 7 JavaScript test files |
 
 ---
 
@@ -111,8 +111,13 @@ trackers, pairing sessions and a build-status signal.
 - **Workflow-aware drag and drop** — dropping a card highlights only the
   transitions the issue's workflow actually permits, so the board cannot be used
   to bypass Redmine's workflow rules.
+- **Live board check** — optional polling (`board_poll_interval_seconds`): the board
+  compares a server version string and reloads when another window moved a card,
+  pausing while a dialog is open or a field has focus.
 - **WIP limits** with live per-column counters and amber/red warnings; the limit
-  is set once per installation.
+  is set once per installation and the policy decides whether an exceeded limit
+  warns (`warn`, default) or refuses the move (`block`); expedite items are never
+  counted.
 - **Collapsible columns**, including automatic grouping of `Prefix: Name`
   statuses (for example `Dev: Review`, `Dev: Test`) under a shared parent header.
 - **Swimlanes** by PBI, assignee, tracker or priority.
@@ -158,11 +163,39 @@ trackers, pairing sessions and a build-status signal.
 - **Definition of Done enforcement** — optionally block closing a PBI while it
   still has open child tasks.
 - **Auto-close** — optionally close a PBI when its last task closes.
+- **Sprint goal** — *Sprint goal* on the sprint form (`sprints.sprint_goal`) is
+  shown on the board above the columns, on the sprint review page, and as `goal`
+  in `GET /projects/:project_id/agile_sprints(.json)` and the create/update calls.
+- **A sprint cannot be closed with open work in it** — the model refuses the
+  close with an error naming how many issues are still open, so the work leaves
+  first: manual spillover from the board, automatic spillover before the save, the
+  deadline job, or the `agile_sprints` API (which answers 422).
+- **Sprint cadence** — *Create the next sprint when a sprint is closed* (off by
+  default, `auto_create_next_sprint`): closing a sprint opens the next one with the
+  following name, starting the next working day and lasting as long as the sprint
+  that ended; it never creates a second open sprint.
+- **Time-box enforcement** — one reminder mail before the end date
+  (`sprint_due_reminder_days`) and, once the end date has passed, either a
+  notification or an automatic close with spillover (`sprint_overdue_action`);
+  each sprint is handled once and a rake task
+  (`redmine:plugins:Agile_Redmine_plugin:sprint_deadlines`) runs the same check
+  from an OS scheduler.
+- **Scope lock** — tick *Lock the sprint scope* on a sprint; once the sprint has
+  started, only a user who may manage sprints can move work in or out, and
+  spillover still works. Before the start date the scope stays open.
 - **Scope creep indicator** — flags PBIs added after the sprint start date.
+- **Tracked retrospective action items** — each action is a row with an owner, a
+  due date and a done date, added, ticked and deleted on the retrospective page or
+  over `GET`/`POST /sprints/:id/retro_actions.json` and `PATCH /retro_actions/:id.json`;
+  the sprint shows *n open / m done*.
 - **Retrospectives** — *What went well*, *What didn't go well* and *Action items*
   stored in a dedicated table.
 - **Epic → PBI → task rollup** with story-point progress per hierarchy level.
 - **Sprint roadmap** across the project's sprints.
+- **Sprint review** — `/sprints/:id/review` collects, from the sprint's own data,
+  what finished (count and story points), what carried over, the improvement loop
+  (retrospective actions open/done) and the build pass rate, linked from the sprint
+  menu.
 
 ### Analytics
 
@@ -173,7 +206,27 @@ built from journal history, not estimates:
 - Sprint **burnup** — completed scope against total scope.
 - **Cumulative flow diagram** built per working day from status transitions.
 - **Velocity** across the last six sprints.
-- **Lead time and cycle time** measured from real timestamps.
+- **Lead time and cycle time** measured from real timestamps, with a rolling
+  average and a standard-deviation band once five issues are closed and an optional
+  **cycle statuses** filter (measure only from the first entry into the chosen
+  statuses instead of from creation).
+- **Sprint history** — day by day what changed: issues added or removed, estimated
+  hours and story points raised or lowered, built from the journals.
+- **Sprints velocity** — scope against done per sprint, with the tiles *Avg scope*,
+  *Avg done*, *Last sprint done* and *Completion*; open sprints appear once started.
+- **Scope burndown** — remaining scope carried from sprint to sprint, work added,
+  work done, and *Estimated sprints left* (remaining scope over the average done).
+- **Issues burndown** by count (actual, total, ideal), **created vs closed**,
+  **tracker cumulative flow** (closed items included) and **trend lines** (created
+  and closed averages per bucket).
+- **Release burndown** — one version's remaining story points (or issue count)
+  day by day against the ideal line to the version due date, at
+  `/projects/:project_id/versions/:version_id/burndown` and as JSON, linked from
+  the release plan, and summarised in a box at the bottom of Redmine's own
+  version page (`view_versions_show_bottom` hook).
+- **Chart options** — every sprint chart takes `unit` (`issues`, `hours`,
+  `story_points`) and `interval` (`day`, `week`, `month`, `quarter`, `year`,
+  `auto`); non-working days from the Redmine setting are shown next to the form.
 - **Flow metrics** — throughput per working day, a control chart of per-PBI cycle
   time with its mean, and flow efficiency (cycle ÷ lead time), all measured from
   issue timestamps and exposed in the stats JSON.
@@ -183,6 +236,32 @@ built from journal history, not estimates:
   the account) with **colour rules** that highlight cards by class of service,
   priority, tracker or assignee.
 - Project statistics page at `/projects/:project_id/scrum/stats`.
+- **Card selection and the standard context menu** — every board card carries a
+  checkbox (`ids[]`) and the board is wrapped in the form Redmine's context menu
+  expects, so cards are selected (click, Ctrl/Shift-click or the *check all* box)
+  and acted on with the ordinary *Bulk edit*, status, assignee, priority and
+  delete actions; a card shows the thumbnail of its newest image attachment.
+- **Issue agile history** — `/issues/:issue_id/history` lists every journaled
+  change of the issue's status, assignee, sprint, done ratio, estimate and story
+  points with its date and author, plus the time spent in each status; CSV export
+  at the same path with `.csv`. The issue page links it, and it needs
+  `view_sprint_board` on the issue's project. Read-only by design: journals are
+  Redmine's record, so there is no correction path for a change written without a
+  journal.
+
+### Delivered progress
+
+A **Delivered progress** metric answers how much of a project is done, weighted the
+agile way instead of by status count: `project_progress_method` chooses
+`story_points` (closed story points over total, the default when a story-point field
+is configured), `issue_count`, `estimate_hours` or `weighted_priority`. A parent
+project is the **size-weighted average** of its children plus its own issues, so a
+large subproject weighs more than a small one. The number is on the portfolio board
+card, in the project sidebar (switchable with `project_progress_show_in_sidebar`),
+at `GET /projects/:project_id/progress.json`, with breakdowns by tracker,
+version, priority and status, and as the **Delivered progress** column of the
+project list (and of its CSV export), which `ProjectQuery` offers next to the
+other columns.
 
 ### Agile modules (WBS, Gantt, Kanban, Portfolio)
 
@@ -245,6 +324,11 @@ over the API:
   `log_pair_session`. The same data is at `GET`/`POST
   /issues/:issue_id/pair_sessions.json` and `POST
   /issues/:issue_id/pair_sessions/:id/stop.json`.
+- **Build gate on close** — *Require a passed build to close a PBI* (off by
+  default) refuses closing a PBI in a project that runs the `ci_status` practice
+  while the newest reported build is not `passed`; the error names the last state.
+  It applies on the board, the issue form and the API, and only when a build has
+  been reported at all.
 - **Build status** — a pipeline posts `issue_id`, `state`, `token` and optionally
   `ref`, `url`, `reported_at` to `POST /agile/ci_status.json`; the newest 50
   results are kept. The issue page shows the newest state, its time, ref and a
@@ -268,6 +352,15 @@ What the plugin does **not** model, by design: test-first programming (Redmine h
 no test data), whole team / on-site customer, coding standards, metaphor and the
 40-hour week. Sustainable pace could be derived from time entries but is not
 reported.
+
+### Definition of Ready
+
+**Project → Settings → Definition of Ready** holds the criteria a PBI must meet
+before it may enter a sprint, one line per row with an optional **Required** flag.
+A required line blocks pulling the PBI into a sprint until it is ticked on the
+issue, where a **Definition of Ready** box with the progress (`n of m ticked`) is
+shown; a user who may manage sprints can override, and a project without lines is
+always ready. Lines are also at `GET`/`PUT /projects/:project_id/agile_dor_items.json`.
 
 ### Definition of Done on the issue
 
@@ -614,6 +707,7 @@ new-sprint defaults.
 | `webhook_url` | empty | JSON endpoint notified on sprint events |
 | `webhook_secret` | empty | Shared secret sent with webhook calls |
 | `ci_token` | empty | Shared secret a pipeline sends as `token` to `POST /agile/ci_status.json`; empty disables the endpoint |
+| `ci_gate_closing` | off | Refuse closing a PBI while the newest reported build is not `passed` (projects that run the `ci_status` practice only) |
 | `spike_tracker_ids` | empty | Trackers treated as spikes (XP technical work) |
 | `refactor_tracker_ids` | empty | Trackers treated as refactoring (XP technical work) |
 | `dod_enforce` | off | Require all child tasks closed, and every required Definition of Done line ticked, before closing a PBI |
@@ -623,6 +717,7 @@ new-sprint defaults.
 | `class_of_service_custom_field_id` | none | List custom field read as the class of service; `expedite` gets its own lane and skips WIP limits |
 | `wip_limit` | `6` | Default WIP limit used when a status has no override |
 | `wip_limits` | empty | Per-status WIP limits, keyed by status id |
+| `wip_limit_policy` | `warn` | `warn` shows the warning and moves the card; `block` refuses a move into a column that is at its limit |
 | `column_policies` | empty | Policy text printed on each board column header, keyed by status id |
 | `gantt_holiday_dates` | empty | Dates the Gantt skips on top of Redmine's non-working weekdays, as `YYYY-MM-DD` entries |
 | `story_points_custom_field_id` | none | Custom field holding story points |
@@ -639,6 +734,14 @@ new-sprint defaults.
 | `default_sprint_name` | `Sprint 1` | Name pre-filled in the new-sprint form |
 | `default_sprint_days` | `10` | Default sprint length in days |
 | `default_sprint_shared` | on | New sprints shared by default |
+| `auto_create_next_sprint` | off | Closing a sprint opens the next one: next name, next working day, same length; never a second open sprint |
+| `sprint_due_reminder_days` | `1` | Days before the sprint end date a reminder mail goes out; `0` switches it off |
+| `board_poll_interval_seconds` | `0` | Board refresh check in seconds; `0` off, minimum 5. The board asks the server for its version and reloads when it changed |
+| `sprint_overdue_action` | `notify` | What the background job does when a sprint passed its end date: `notify` the project members, or `close` it with spillover |
+| `allow_sprint_overlap` | on | When on (default) sprint dates may overlap; switch it off to refuse overlapping sprints in a project |
+| `project_progress_method` | `story_points` | How project progress is measured: `story_points`, `issue_count`, `estimate_hours` or `weighted_priority` |
+| `project_progress_include_subtasks` | off | Count child issues as well as top-level issues |
+| `project_progress_show_in_sidebar` | on | Show the progress box in the project sidebar |
 
 ### Sprint Board & Trackers
 
@@ -757,6 +860,7 @@ The report is generated by a rake task, so nothing runs unless you schedule it:
 
 ```bash
 bundle exec rake redmine:plugins:Agile_Redmine_plugin:monthly_report RAILS_ENV=production
+bundle exec rake redmine:plugins:Agile_Redmine_plugin:sprint_deadlines RAILS_ENV=production
 ```
 
 It sends one mail per active project with the Scrum module, to the addresses in
@@ -815,6 +919,10 @@ document cannot advertise an endpoint a client cannot call.
 | `GET` | `/agile.json` | Agile hub: global boards and projects with Agile modules |
 | `GET` | `/agile/portfolio.json` | Portfolio grouped by project status |
 | `POST` | `/agile/portfolio/update_status.json` | Move a project between portfolio columns (admin, global Agile on); stores the drop `position` when sent |
+| `GET` | `/projects/:project_id/agile_dor_items.json` | Definition of Ready lines of the project |
+| `PUT` | `/projects/:project_id/agile_dor_items.json` | Replace the Definition of Ready lines (`labels[]`, `required[]`) |
+| `GET` | `/projects/:project_id/progress.json` | Delivered progress with `method`, `weighting`, `percentage`, counts and breakdowns |
+| `GET` | `/projects/:project_id/versions/:version_id/burndown.json` | Release burndown of a version: `days`, `remaining`, `ideal`, `total`, `closed` (`unit=issues` switches from story points) |
 | `GET` | `/projects/:project_id/agile_dod_items.json` | Definition of Done lines of the project |
 | `PUT` | `/projects/:project_id/agile_dod_items.json` | Replace the Definition of Done lines (`labels[]`, `required[]`) |
 | `GET` | `/projects/:project_id/agile_methodology.json` | Methodology profile of the project and the artefacts it enables |
@@ -845,12 +953,26 @@ document cannot advertise an endpoint a client cannot call.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
+| `GET` | `/projects/:project_id/agile_sprints.json` | List sprints (`name`, `status` open/active/closed, `from`, `to`, `include_shared`, `limit`, `offset`); `422` on an unparseable date |
+| `POST` | `/projects/:project_id/agile_sprints.json` | Create a sprint (`agile_sprint[name]`, `start_date`, `end_date`, `status` 0/1/2, `sharing` 0–4) |
+| `GET` | `/projects/:project_id/agile_sprints/:id.json` | Sprint with sums (`story_points`, `done_ratio`, hours) and `?include=issues` |
+| `PATCH` | `/projects/:project_id/agile_sprints/:id.json` | Update a sprint (answers 204) |
+| `DELETE` | `/projects/:project_id/agile_sprints/:id.json` | Delete a sprint, keeping the issues and only unlinking them |
+| `GET` | `/issues/:issue_id/agile_data.json` | Agile fields of one issue (`position`, `story_points`, `agile_sprint_id`) |
+| `GET` | `/agile/issues_timeline.json` | Issue history: `issue_ids[]`, `fields[...]`, `from`/`to`, `mode=events|durations`, `count_only`, `include[]`, `limit`, `offset` (`has_more`, `next_offset`), `fields[agile_sprint_id][values][]` for `sprint_member` |
 | `GET` | `/projects/:project_id/sprints.json` | List sprints and product backlogs (`limit` clamped to 1–100, default 25; `offset` clamped to ≥ 0; returns `total_count`) |
-| `GET` | `/sprints/:id.json` | Sprint detail with PBIs, story points and task hierarchy |
+| `GET` | `/sprints/:id.json` | Sprint detail with PBIs, story points, task hierarchy and `scope_locked` |
 | `POST` | `/projects/:project_id/sprints.json` | Create a sprint (`sprint[name]`, `sprint[sprint_start_date]`, `sprint[sprint_end_date]`) |
-| `PUT` | `/sprints/:id.json` | Update a sprint (`sprint[name]`, `sprint[status]`, dates) |
+| `PUT` | `/sprints/:id.json` | Update a sprint (`sprint[name]`, `sprint[status]`, dates, `sprint[scope_locked]`) |
 | `DELETE` | `/sprints/:id.json` | Delete an empty sprint |
 | `POST` | `/sprints/:id/spillover.json` | Run spillover for uncompleted items (`moved_count`, `moved_tasks_count`) |
+| `GET` | `/sprints/:id/board_check.json` | Board poller version probe (`version`, `count`) |
+| `GET` | `/sprints/:id/retro_actions.json` | Retrospective action items with open/done stats |
+| `POST` | `/sprints/:id/retro_actions.json` | Add a retrospective action item (`description`, `owner_id`, `due_date`) |
+| `PATCH` | `/retro_actions/:id.json` | Update a retrospective action item (`done` 0/1, description, owner, due date) |
+
+`PUT /issues/:id.json` also accepts the nested form
+`issue[agile_data_attributes][agile_sprint_id]`.
 
 ### Issues, PBIs and tasks
 
@@ -969,14 +1091,18 @@ The same job runs Rubocop with the plugin's own `.rubocop.yml`, restricted to th
 `Lint` and `Security` departments. Redmine's parent config excludes plugins and the
 code predates modern style rules, so correctness cops are enforced and taste is not.
 
-All three jobs run in CI on every push and pull request — see
+All four jobs run in CI on every push and pull request — see
 [.github/workflows/ci.yml](.github/workflows/ci.yml). The Ruby job runs against
 Redmine 6.0 and 7.0 across SQLite, MySQL and PostgreSQL, applies the plugin
 migrations, then runs every file under `test/unit`, `test/functional` and
-`test/integration` (60 files) — **all of them, even when one fails**, so a single
+`test/integration` (107 files) — **all of them, even when one fails**, so a single
 run lists every broken file instead of stopping at the first; the JavaScript job
-syntax-checks `assets/javascripts/*.js` and runs `node --test` over the 6 files in
-`test/javascript`; the lint job runs the rake task above plus Rubocop.
+syntax-checks `assets/javascripts/*.js` and runs `node --test` over the 7 files in
+`test/javascript`; the lint job runs the rake task above plus Rubocop; the rake
+job migrates a clean SQLite database, loads Redmine's default data and runs
+`sprint_deadlines` and the `demo:configure`, `demo:create`, `demo:status`,
+`demo:remove`, `demo:unconfigure` cycle, checking the output of each so a task
+that silently does nothing fails the build.
 
 Two contract tests are worth knowing about because they fail on drift rather than
 on a broken page: `test/unit/openapi_test.rb` fails if a documented operation does
@@ -1026,7 +1152,7 @@ checklist. Report vulnerabilities privately — never in a public issue.
 
 ## Documentation
 
-- [CHANGELOG.md](CHANGELOG.md) — release history for 1.3.2, 1.3.1, 1.3.0, 1.2.0, 1.1.0 and
+- [CHANGELOG.md](CHANGELOG.md) — release history for 1.4.0, 1.3.2, 1.3.1, 1.3.0, 1.2.0, 1.1.0 and
   1.0.0, plus the sections kept from earlier releases.
 - [RELEASE_NOTES.md](RELEASE_NOTES.md) — the same history as release bodies, so
   `gh release create --notes-file` publishes the full record.
@@ -1041,6 +1167,7 @@ checklist. Report vulnerabilities privately — never in a public issue.
   document remains the canonical contract).
 - Rake tasks: `redmine:plugins:Agile_Redmine_plugin:lint` (CI syntax and contract checks),
   `redmine:plugins:Agile_Redmine_plugin:monthly_report`, `redmine:plugins:Agile_Redmine_plugin:run_schedules`,
+  `redmine:plugins:Agile_Redmine_plugin:sprint_deadlines`,
   and the five `redmine:plugins:Agile_Redmine_plugin:demo:*` tasks documented in
   [Demo data](#demo-data).
 - Scheduled report deliverability is monitored through the

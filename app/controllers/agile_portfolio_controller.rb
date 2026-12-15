@@ -31,7 +31,8 @@ class AgilePortfolioController < ApplicationController
                   :identifier => project.identifier,
                   :name => project.name,
                   :status => project.status,
-                  :open_issues => project.issues.visible.open.count
+                  :open_issues => project.issues.visible.open.count,
+                  :progress => Scrum::ProjectProgress.for(project)[:percentage]
                 }
               end
             }

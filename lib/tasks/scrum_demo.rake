@@ -6,6 +6,7 @@
 # lives inside a single project, and removal deletes exactly that project.
 #
 #   bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:create
+# The sprints carry a sprint goal (the board shows it above the columns).
 #   bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:status
 #   bundle exec rake redmine:plugins:Agile_Redmine_plugin:demo:remove
 #
@@ -189,12 +190,16 @@ namespace :redmine do
               backlog = Sprint.create!(:name => 'Product backlog', :project => project, :user => author,
                                        :is_product_backlog => true, :status => 'open')
 
+              goals = ['Ship the board and backlog', 'Close the reporting gaps',
+                       'Deliver the sprint goal widget']
               [6, 4].each_with_index do |weeks_ago, index|
                 start_date = today - (weeks_ago * 7)
                 sprints << Sprint.create!(:name => "Demo sprint #{index + 1}", :project => project,
                                           :user => author, :status => 'closed',
                                           :sprint_start_date => start_date,
                                           :sprint_end_date => start_date + 9,
+                                          :scope_locked => true,
+                                          :sprint_goal => goals[index],
                                           :description => 'Completed sprint with history')
               end
               current_start = today - 2
@@ -202,6 +207,7 @@ namespace :redmine do
                                         :user => author, :status => 'open',
                                         :sprint_start_date => current_start,
                                         :sprint_end_date => current_start + 12,
+                                        :sprint_goal => goals[sprints.size],
                                         :description => 'Sprint in flight')
 
               # Efforts are per day, not per sprint: one row per member per working
@@ -278,6 +284,12 @@ namespace :redmine do
 
                 next unless closed_sprint
 
+                AgileRetroAction.create!(:sprint_id => sprint.id, :project_id => project.id,
+                                         :description => 'Split the carry-over task before the next sprint',
+                                         :owner_id => author.id, :due_date => sprint.sprint_end_date + 7)
+                AgileRetroAction.create!(:sprint_id => sprint.id, :project_id => project.id,
+                                         :description => 'Keep the board inside its WIP limit',
+                                         :owner_id => author.id, :done_on => sprint.sprint_end_date + 3)
                 SprintRetrospective.record!(sprint.id,
                                             { :went_well => 'Demo: the board stayed inside its WIP limit.',
                                               :didnt_go_well => 'Demo: one task was carried over.',
@@ -339,6 +351,8 @@ namespace :redmine do
               # Lean settings and the newer artefacts, so the Lean, DoD, pairing
               # and build-status surfaces have data instead of zeros.
               AgileLeanSetting.create!(:project => project, :flow_efficiency_target => 60)
+              AgileDorItem.create!(:project => project, :label => 'Acceptance criteria written', :position => 1, :required => true)
+              AgileDorItem.create!(:project => project, :label => 'Story points estimated', :position => 2, :required => false)
               AgileDodItem.create!(:project => project, :label => 'Tests pass', :position => 1, :required => true)
               AgileDodItem.create!(:project => project, :label => 'Code reviewed', :position => 2, :required => false)
               if closed_pbis.any?
@@ -431,7 +445,10 @@ namespace :redmine do
           sprints = Sprint.where(:project_id => project.id)
           say "project  : #{project.name} (#{project.identifier})"
           say "members  : #{Member.where(:project_id => project.id).count}"
-          say "sprints  : #{sprints.count} (#{sprints.where(:status => 'closed').count} closed)"
+          say "sprints  : #{sprints.count} (#{sprints.where(:status => 'closed').count} closed, " \
+              "#{sprints.where(:scope_locked => true).count} scope locked)"
+          say "goals    : #{sprints.where.not(:sprint_goal => [nil, '']).count} sprint(s) with a goal, " \
+              "cadence auto-create #{Scrum::Setting.auto_create_next_sprint ? 'on' : 'off'}"
           say "issues   : #{Issue.where(:project_id => project.id).count}"
           say "boards   : #{ScrumBoard.where(:project_id => project.id).count}"
           queue_columns = ScrumBoardColumn.where(:scrum_board_id => ScrumBoard.where(:project_id => project.id).select(:id),
@@ -439,6 +456,9 @@ namespace :redmine do
           issue_ids = Issue.where(:project_id => project.id).select(:id)
           say "lean     : target #{AgileLeanSetting.target_for(project)}, queue columns #{queue_columns}, " \
               "methodology #{AgileMethodologyProfile.methodology_for(project) || 'not set'}"
+          say "ready    : DoR lines #{AgileDorItem.where(:project_id => project.id).count}"
+          say "retro    : action items #{AgileRetroAction.where(:project_id => project.id).count} " \
+              "(#{AgileRetroAction.where(:project_id => project.id).where.not(:done_on => nil).count} done)"
           say "quality  : DoD lines #{AgileDodItem.where(:project_id => project.id).count}, " \
               "pairing sessions #{AgilePairSession.where(:issue_id => issue_ids).count}, " \
               "build states #{AgileCiStatus.where(:issue_id => issue_ids).count}"
@@ -474,6 +494,8 @@ namespace :redmine do
                      :boards => ScrumBoard.where(:project_id => project.id).count,
                      :lean_settings => AgileLeanSetting.where(:project_id => project.id).count,
                      :dod_items => AgileDodItem.where(:project_id => project.id).count,
+                     :retro_actions => AgileRetroAction.where(:project_id => project.id).count,
+                     :dor_items => AgileDorItem.where(:project_id => project.id).count,
                      :pairing_sessions => AgilePairSession.where(:issue_id => issue_ids).count,
                      :ci_statuses => AgileCiStatus.where(:issue_id => issue_ids).count }
 

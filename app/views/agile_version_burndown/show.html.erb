@@ -1,0 +1,45 @@
+<h2><%= l(:label_version_burndown) %> — <%= @version.name %></h2>
+
+<p class="info"><%= l(:text_version_burndown_help) %></p>
+
+<div class="box">
+  <table class="list">
+    <tbody>
+      <tr>
+        <th><%= l(:label_version) %></th>
+        <td><%= link_to_version(@version) %></td>
+      </tr>
+      <tr>
+        <th><%= l(:field_due_date) %></th>
+        <td><%= @version.effective_date ? format_date(@version.effective_date) : l(:label_none) %></td>
+      </tr>
+      <tr>
+        <th><%= l(:label_version_burndown_total) %></th>
+        <td><%= @series[:total] %> <%= @unit == 'issues' ? l(:label_issue_plural) : l(:label_sp_abbr) %></td>
+      </tr>
+      <tr>
+        <th><%= l(:label_version_burndown_remaining) %></th>
+        <td><%= @series[:remaining].last || 0 %></td>
+      </tr>
+      <tr>
+        <th><%= l(:label_version_burndown_closed) %></th>
+        <td><%= @series[:closed] %></td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    <%= link_to l(:label_version_burndown_by_issues), project_version_burndown_path(@project, @version, :unit => 'issues') %> ·
+    <%= link_to l(:label_version_burndown_by_points), project_version_burndown_path(@project, @version) %>
+  </p>
+</div>
+
+<div class="box" id="version-burndown-chart">
+  <%= scrum_line_chart([
+        {:name => l(:label_version_burndown_remaining), :color => '#2563eb',
+         :values => @series[:days].each_with_index.map { |day, index| [day.strftime('%m-%d'), @series[:remaining][index]] }},
+        {:name => l(:label_version_burndown_ideal), :color => '#94a3b8',
+         :values => @series[:days].each_with_index.map { |day, index| [day.strftime('%m-%d'), @series[:ideal][index]] }}
+      ]) %>
+</div>
+
+<%= render :partial => 'common/scrum_footer' %>

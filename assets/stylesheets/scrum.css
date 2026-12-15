@@ -1283,3 +1283,18 @@ div.global-board-column.scrum-drop-blocked {
 .scrum-pairing-history {
   margin-top: 8px;
 }
+
+/* Card selection and attachments on the board */
+.scrum-card-check {
+  float: right;
+  margin: 0 0 0 4px;
+}
+.scrum-card-thumbnail {
+  margin-top: 4px;
+  max-width: 100%;
+}
+.scrum-card-thumbnail img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}

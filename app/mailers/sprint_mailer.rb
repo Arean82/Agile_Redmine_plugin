@@ -15,6 +15,17 @@ class SprintMailer < ActionMailer::Base
     mail to: recipients, subject: "[#{@project.name}] #{I18n.t(:mail_subject_sprint_completed, :sprint => @sprint.name)}"
   end
 
+  def sprint_deadline(sprint_id, kind, recipients)
+    @sprint = Sprint.find_by(:id => sprint_id)
+    return unless @sprint
+
+    @project = @sprint.project
+    @kind = kind
+    subject_key = kind == 'overdue' ? :mail_subject_sprint_overdue : :mail_subject_sprint_due
+    mail to: recipients,
+         subject: "[#{@project.name}] #{I18n.t(subject_key, :sprint => @sprint.name)}"
+  end
+
   def blocker_aged(issue_id, recipients)
     @issue = Issue.find_by(id: issue_id)
     return unless @issue

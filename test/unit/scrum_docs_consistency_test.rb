@@ -111,6 +111,28 @@ class ScrumDocsConsistencyTest < ActiveSupport::TestCase
     assert_includes row, "#{js_tests} JavaScript test files"
   end
 
+  # The README states how many jobs CI runs and how many test files each job picks
+  # up. It said three jobs over 60 Ruby files and 6 JavaScript files long after the
+  # tree held four jobs, 100 and 7, so the paragraph is checked against the tree and
+  # the workflow instead of trusted.
+  def test_readme_ci_paragraph_matches_the_workflow_and_the_tree
+    paragraph = readme[/All four jobs run in CI.*?fails the build\./m] ||
+                readme[/All \w+ jobs run in CI.*?fails the build\./m]
+    assert_not_nil paragraph, 'README no longer describes the CI jobs'
+
+    workflow = YAML.load_file(File.join(PLUGIN_ROOT, '.github', 'workflows', 'ci.yml'))
+    jobs = workflow['jobs'].keys
+    ruby_tests = Dir.glob(File.join(PLUGIN_ROOT, 'test', '**', '*_test.rb')).size
+    js_tests = Dir.glob(File.join(PLUGIN_ROOT, 'test', 'javascript', '*.test.js')).size
+    job_words = %w[zero one two three four five six seven eight nine ten]
+
+    assert_includes paragraph, "All #{job_words.fetch(jobs.size, jobs.size)} jobs",
+                    'README states a different number of CI jobs'
+    assert_includes paragraph, "(#{ruby_tests} files)", 'README states a different Ruby test file count'
+    assert_includes paragraph, "over the #{js_tests} files in", 'README states a different JavaScript test file count'
+    assert_includes paragraph, 'sprint_deadlines', 'README does not describe the rake job'
+  end
+
   # Asset tags build their URL from the plugin id, so a stale id silently 404s the
   # stylesheet or script instead of failing loudly.
   def test_asset_tags_use_the_registered_plugin_id

@@ -1,0 +1,58 @@
+<%= render :partial => 'common/scrum_sprint_menu' %>
+
+<h2><%= l(:label_sprint_review) %> — <%= @sprint.name %></h2>
+
+<div class="box scrum-sprint-review" id="scrum-sprint-review">
+  <table class="list">
+    <tbody>
+      <tr>
+        <th><%= l(:label_sprint_goal) %></th>
+        <td><%= @sprint.sprint_goal.presence || l(:label_none) %></td>
+      </tr>
+      <tr>
+        <th><%= l(:label_sprint_review_completed) %></th>
+        <td><%= @summary[:completed].size %> (<%= @summary[:completed_points].round(1) %> / <%= @summary[:total_points].round(1) %> SP)</td>
+      </tr>
+      <tr>
+        <th><%= l(:label_sprint_review_carried) %></th>
+        <td><%= @summary[:carried].size %> (<%= @summary[:carried_points].round(1) %> SP)</td>
+      </tr>
+      <tr>
+        <th><%= l(:label_retro_actions) %></th>
+        <td><%= l(:label_retro_actions_summary, :open => @summary[:retro_open], :done => @summary[:retro_done]) %></td>
+      </tr>
+      <tr>
+        <th><%= l(:label_sprint_review_builds) %></th>
+        <td>
+          <%- if @summary[:build_pass_rate].nil? -%>
+            <%= l(:label_none) %>
+          <%- else -%>
+            <%= @summary[:build_passed] %> / <%= @summary[:build_decided] %> (<%= @summary[:build_pass_rate] %> %)
+          <%- end -%>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3><%= l(:label_closed_pbis) %></h3>
+  <%- if @summary[:completed].empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <ul class="scrum-review-completed">
+      <%- @summary[:completed].each do |pbi| -%>
+        <li><%= link_to_issue(pbi) %> (<%= pbi.story_points %> SP)</li>
+      <%- end -%>
+    </ul>
+  <%- end -%>
+
+  <h3><%= l(:label_not_closed_pbis) %></h3>
+  <%- if @summary[:carried].empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <ul class="scrum-review-carried">
+      <%- @summary[:carried].each do |pbi| -%>
+        <li><%= link_to_issue(pbi) %> (<%= pbi.story_points %> SP)</li>
+      <%- end -%>
+    </ul>
+  <%- end -%>
+</div>

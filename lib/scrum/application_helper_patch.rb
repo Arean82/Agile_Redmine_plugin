@@ -396,6 +396,8 @@ module Scrum
                 template = 'project_settings/sprints'
               elsif unique_id == 'dod'
                 template = 'dod/items'
+              elsif unique_id == 'dor'
+                template = 'dor/items'
               elsif unique_id == 'methodology'
                 template = 'project_settings/methodology'
               elsif unique_id == 'lean'

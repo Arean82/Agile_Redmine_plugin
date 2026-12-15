@@ -20,7 +20,7 @@ class OpenapiTest < ActiveSupport::TestCase
   def resolve(template)
     template.gsub('{project_id}', '1').gsub('{sprint_id}', '1')
             .gsub('{pbi_id}', '1').gsub('{baseline_id}', '1')
-            .gsub('{issue_id}', '1')
+            .gsub('{issue_id}', '1').gsub('{version_id}', '1')
             .gsub('{position}', 'top').gsub('{id}', '1')
   end
 

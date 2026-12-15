@@ -20,6 +20,8 @@ module Scrum
         has_many :agile_methodology_profiles, :class_name => 'AgileMethodologyProfile', :dependent => :delete_all
         has_many :agile_lean_settings, :class_name => 'AgileLeanSetting', :dependent => :delete_all
         has_many :agile_dod_items, :class_name => 'AgileDodItem', :dependent => :delete_all
+        has_many :agile_retro_actions, :class_name => 'AgileRetroAction', :dependent => :delete_all
+        has_many :agile_dor_items, :class_name => 'AgileDorItem', :dependent => :delete_all
         has_many :open_sprints_and_product_backlogs, -> { where(:status => 'open').order('sprint_start_date ASC, name ASC') },
                  :class_name => 'Sprint'
 
@@ -98,6 +100,14 @@ module Scrum
           is_scrum = module_enabled?(:scrum)
           is_scrum = parent.scrum? unless is_scrum or parent.nil?
           return is_scrum
+        end
+
+        # The project list column (and its CSV export): the delivered-progress
+        # percentage of the projects that run the agile module, blank otherwise.
+        def agile_progress
+          return nil unless module_enabled?(:scrum)
+
+          "#{Scrum::ProjectProgress.for(self)[:percentage]} %"
         end
 
         def pbis_count(filters)

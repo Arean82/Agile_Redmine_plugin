@@ -1082,9 +1082,47 @@ function scrumDodCheckedIds(checkboxes) {
       buildQuickControls();
       renderCalendarSprints();
       clampContextMenu();
+      initBoardPolling();
     });
   }
 })();
+
+// Board polling: the server reports a version string (newest issue update plus the
+// newest journal of the sprint's issues). When it changes and the user is not in
+// the middle of an interaction, the page reloads so the board shows the new state.
+function scrumPollVersionChanged(seen, current) {
+  if (!current) { return false; }
+  return String(seen) !== String(current);
+}
+
+function initBoardPolling() {
+  var holder = document.getElementById('scrum-board-poll');
+  if (!holder) { return; }
+  var url = holder.getAttribute('data-poll-url');
+  var intervalSeconds = parseInt(holder.getAttribute('data-poll-interval'), 10);
+  var version = holder.getAttribute('data-poll-version') || '';
+  if (!url || !(intervalSeconds >= 5)) { return; }
+
+  var busy = function () {
+    if (document.querySelector('.ui-dialog:not([style*="display: none"])')) { return true; }
+    if (document.querySelector('#ajax-indicator')) { return true; }
+    if (document.querySelector('input:focus, textarea:focus')) { return true; }
+    return false;
+  };
+
+  window.setInterval(function () {
+    if (document.hidden || busy()) { return; }
+    fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (data) {
+        if (!data) { return; }
+        if (scrumPollVersionChanged(version, data.version)) {
+          window.location.reload();
+        }
+      })
+      .catch(function () { /* the next tick tries again */ });
+  }, intervalSeconds * 1000);
+}
 
 // Exposed for `node --test` in test/javascript; ignored in the browser.
 if (typeof module !== 'undefined' && module.exports) {
@@ -1101,6 +1139,7 @@ if (typeof module !== 'undefined' && module.exports) {
     scrumGlobalLaneGroups: scrumGlobalLaneGroups,
     scrumCountsTowardsWip: scrumCountsTowardsWip,
     scrumColorFor: scrumColorFor,
-    scrumDodCheckedIds: scrumDodCheckedIds
+    scrumDodCheckedIds: scrumDodCheckedIds,
+    scrumPollVersionChanged: scrumPollVersionChanged
   };
 }

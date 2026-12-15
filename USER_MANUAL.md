@@ -1,6 +1,6 @@
 # Agile Redmine plugin — User Manual
 
-Version 1.3.2 · Redmine 6.0+ · GPLv2 licence
+Version 1.4.0 · Redmine 6.0+ · GPLv2 licence
 
 This manual is for the people who use the plugin day to day: product owners
 running the backlog, scrum masters running the board, Kanban teams working a
@@ -200,6 +200,15 @@ permission.
 | **Compact** | Switch to dense cards (`s` compact, `n` normal) |
 | **Reset** | Clear every filter at once (`e`) |
 
+### Selecting cards and the context menu
+
+Every card has a checkbox, and the board header has *check all*: click a card,
+Ctrl/Shift-click more, or tick the boxes, then use the **Actions** menu next to
+the check-all box for the ordinary Redmine bulk actions (status, assignee,
+priority, bulk edit, delete) on the selected cards. A card also shows a
+thumbnail of its newest image attachment, and each card has a **+ Note** link
+for a quick journal note.
+
 ### Inline editing
 
 - **+ Add Task** creates a task inside the appropriate PBI without leaving the
@@ -261,7 +270,31 @@ Open `/scrum/board` from anywhere.
 product backlog record is exempt). Names must be unique within a project.
 
 The form pre-fills the default name and length configured by the administrator
-(default `Sprint 1`, ten days).
+(default `Sprint 1`, ten days). *Lock the sprint scope* is the commitment guard:
+once the sprint has started, only a user who may manage sprints can move work in
+or out, while spillover still moves unfinished work out. Before the start date
+the scope stays open, so planning is unaffected; the board shows a **Scope
+locked** badge while the lock applies.
+
+Sprint dates may overlap another sprint of the same project while *Allow
+overlapping sprint dates* is on (the default, so existing plans are unchanged);
+switch it off on the **General & Spillover** tab to have an overlapping sprint
+refused with a message naming the conflict. A shared sprint is always exempt.
+
+*Sprint goal* is the one sentence saying what this sprint should achieve. It is
+shown on the board above the columns, on the sprint review page and as `goal` in
+the `agile_sprints` API.
+
+A sprint **cannot be closed while it still has open issues**: the close is refused
+with a message naming how many, so the work leaves first. With *automatic*
+spillover the work is moved out before the close is saved; with *manual*
+spillover, run spillover from the sprint first. The same rule applies to
+`PUT /projects/:id/agile_sprints/:sprint_id.json` with `status: 2`, which answers
+422.
+
+With *Create the next sprint when a sprint is closed* on (off by default) closing
+a sprint opens the following one: the next name, starting the next working day and
+lasting as long as the sprint that ended. It never creates a second open sprint.
 
 ### Planning effort
 
@@ -271,12 +304,44 @@ declared team effort and warns when the sprint is over-allocated. Leave planning
 gaps visible rather than silently over-committing — the warning exists to be
 acted on.
 
+### Live board check
+
+With *Board refresh interval* set (5 seconds or more, 0 = off), the open board
+asks the server for a version string on that interval and reloads when another
+window changed a card. The check pauses while a dialog is open or a field has
+focus, so typing is never interrupted.
+
+### Time-box
+
+Two settings on the **General & Spillover** tab keep the time-box honest:
+*sprint due reminder* sends one mail to the project members that many days before
+the end date (0 switches it off), and *when a sprint is overdue* either notifies
+the members or closes the sprint with spillover. The check runs in the background
+job (and through `rake redmine:plugins:Agile_Redmine_plugin:sprint_deadlines`), and
+each sprint is handled once.
+
+### Definition of Ready
+
+**Project → Settings → Definition of Ready** lists the criteria a PBI must meet
+before it may enter a sprint. One line per row; a ticked **Required** box makes the
+line block pulling the PBI into a sprint until it is ticked on the PBI, where a
+**Definition of Ready** box shows `n of m ticked`. A user who may manage sprints
+can override the check, and a project with no lines is always ready.
+
 ### Adding work
 
 - From the board, create PBIs and tasks directly.
 - From the product backlog, move a PBI into the sprint.
 - From a sprint, use **Move to last sprint** or **Move to product backlog** to
   push work back out.
+
+### Sprint review
+
+**Sprint review** in the sprint menu (`/sprints/:id/review`) is the recap for the
+review meeting, built only from the sprint's own records: completed PBIs with their
+story points and the share of committed points, the carried-over PBIs, the
+retrospective action items (open and done) and the build pass rate of the issues
+that reported a build state.
 
 ### Closing a sprint
 
@@ -332,6 +397,12 @@ Content is saved per sprint in a dedicated table and is editable by anyone with
 *Edit sprint board*. Reopening a closed sprint keeps its retrospective. Use the
 action items as the input to the next sprint's planning — that is the point of
 writing them down.
+
+Below the three panels, **Action items** turns that text into tracked work: add
+*what to change*, an **owner** and a **due date**; **Close** ticks the item (it
+records the date), **Reopen** clears it and **Delete** removes it. The heading
+shows *n open, m done* for the sprint. The same rows are at
+`GET`/`POST /sprints/:id/retro_actions.json` and `PATCH /retro_actions/:id.json`.
 
 ---
 
@@ -587,6 +658,58 @@ laid out without hanging the page.
 Every Gantt reschedule records the dates it changed. **Undo last reschedule**
 restores them. This is undo for dates only — it never deletes or restores issues.
 
+### Chart options and the newer charts
+
+The sprint statistics page carries a small **chart options** form: *Unit* (issues,
+hours, story points) and *Interval* (day, week, month, quarter, year, Auto). Auto
+picks day for a month, week up to half a year, month up to three years, quarter up
+to ten, then year. Non-working days from the Redmine setting are listed next to it.
+
+Behind it the page adds: **issues burndown** by count (actual, total, ideal),
+**created vs closed**, **tracker cumulative flow** (closed items included),
+**trend lines** (created and closed averages per bucket), the **sprints velocity**
+bars with scope and done plus the four tiles, the **scope burndown** table with
+*Estimated sprints left*, and the cycle-time chart now draws a band once five
+issues are closed. The burndown page adds the **sprint history** table: which day
+an issue entered or left the sprint and by how much its estimate or story points
+moved — read from the journals.
+
+### Release burndown
+
+Each version has a **Release burndown** page,
+`/projects/:project_id/versions/:version_id/burndown` (linked from the release
+plan): the story points still open in that version day by day against the ideal
+line to the version due date, with the committed total and the closed count.
+Issues without story points count as one point and the links below the table
+switch the chart to the issue count. The same series is at
+`GET /projects/:project_id/versions/:version_id/burndown.json`. The same
+three figures are repeated in a **Release burndown** box at the bottom of
+Redmine's own version page when the project runs the agile module.
+
+### Issue agile history
+
+**History below the issue's agile panel** (`/issues/:issue_id/history`, linked as
+*Agile history*) lists every journaled change of the issue's status, assignee,
+sprint, done ratio, estimate and story points with its date and author, then the
+periods the issue spent in each status with their durations. *Export CSV* saves
+the same table. It reads the journals only — nothing is rewritten — and needs
+*View sprint board* on the issue's project. Because the journals are Redmine's own
+record, the page is read-only by design: a change written without a journal (a
+direct database edit, an import) cannot be corrected from here, and the history
+and the charts built from it do not show it.
+
+### Delivered progress
+
+Every project shows a **Delivered progress** percentage: closed story points over
+total story points when a story-point field is configured, otherwise the closed
+issue share. *Project progress method* on the **General & Spillover** tab switches
+it to issue count, estimated hours or priority weighting; *include subtasks* counts
+child issues too. A parent project is the size-weighted average of its children and
+its own issues. The box sits in the project sidebar (switch it off with *show in
+sidebar*), the number is on the portfolio board card, as the **Delivered
+progress** column of the project list (and its CSV export) and at
+`GET /projects/:project_id/progress.json`.
+
 ## 19. Capacity and WIP limits
 
 The sprint board shows committed hours against the team's declared capacity, and
@@ -597,7 +720,9 @@ breakdown.
 WIP limits are configured per status under **Administration → Plugins → Agile
 Redmine plugin**.
 Leave a status blank to use the global limit. Warnings appear on the board and
-are returned when a move would exceed a limit; they do not block the move.
+are returned when a move would exceed a limit. With *WIP limit policy* set to
+**Block the move** the move is refused instead, on the sprint board and on the
+Kanban board, and expedite items are never counted.
 
 ## 20. Planning Poker
 
@@ -614,10 +739,30 @@ that uses the plugin.
 
 | Tab | What it holds |
 | --- | --- |
-| **General & Spillover** | Plugin-wide behaviour, plugin tips, spillover, sprint-completion notification, monthly reports, webhook delivery, the CI token, Definition of Done enforcement, scope-creep display, the PBI, task, spike and refactor trackers with their card fields, the story-points / blocked / simple-PBI / class-of-service custom fields, blocker escalation, global and per-status WIP limits, column policies, Gantt holidays, automatic PBI status updates and the new-sprint defaults |
+| **General & Spillover** | Plugin-wide behaviour, plugin tips, spillover, sprint-completion notification, monthly reports, webhook delivery, the CI token, Definition of Done enforcement, scope-creep display, the PBI, task, spike and refactor trackers with their card fields, the story-points / blocked / simple-PBI / class-of-service custom fields, blocker escalation, global and per-status WIP limits with the warn/block policy, column policies, Gantt holidays, automatic PBI status updates and the new-sprint defaults |
 | **Sprint Board & Trackers** | Post-it appearance, the statuses that act as board and verification columns, clearing the assignee on new tasks, card fields per tracker, speed thresholds, inheriting PBI attributes and project totals |
 | **Charts & PBI Display** | Sprint burndown day-zero option, product backlog journaling and dependency check on reordering, the columns and values shown on the product backlog, and the product burndown range |
 | **Agile (global)** | The single Agile entry, the global board link and the User Manual button, not project scoped |
+
+### Settings added in 1.4.0
+
+Every one of them defaults to the behaviour of the previous release, so an
+upgrade changes nothing until an administrator asks for it. The full list with
+every key is in the project README; these are the ones to look for after an
+upgrade.
+
+| Setting key | Tab | Default | What it does |
+| --- | --- | --- | --- |
+| `wip_limit_policy` | General & Spillover | `warn` | `block` refuses a move into a column that is at its WIP limit, on the sprint board and the Kanban board |
+| `sprint_due_reminder_days` | General & Spillover | `1` | One mail to the project members that many days before the sprint end date; `0` off |
+| `sprint_overdue_action` | General & Spillover | `notify` | What the background job does when a sprint passed its end date: notify the members or close it with spillover |
+| `allow_sprint_overlap` | General & Spillover | on | Switch off to refuse a sprint whose dates overlap another sprint of the same project |
+| `auto_create_next_sprint` | General & Spillover | off | Closing a sprint opens the next one: next name, next working day, same length |
+| `ci_gate_closing` | General & Spillover | off | Refuse closing a PBI while its newest reported build state is not `passed` (projects running `ci_status` only) |
+| `project_progress_method` | General & Spillover | `story_points` | `issue_count`, `estimate_hours` or `weighted_priority` instead of story points |
+| `project_progress_include_subtasks` | General & Spillover | off | Count child issues on their own as well as the top-level issue |
+| `project_progress_show_in_sidebar` | General & Spillover | on | The Delivered progress box on the project overview |
+| `board_poll_interval_seconds` | Sprint Board & Trackers | `0` | Seconds between board version checks; `0` off, minimum 5 |
 
 ### The Agile entry
 
@@ -635,8 +780,10 @@ popup.
 
 A limit can be set per status on the **General & Spillover** tab; a blank
 per-status limit falls back to the installation-wide limit, and the warning
-cannot be switched off for a single status. The limit warns, it never blocks a
-move.
+cannot be switched off for a single status. *WIP limit policy* decides what
+happens when a limit is exceeded: **Warn only** prints the warning and still moves
+the card (default), **Block the move** refuses the move on both the sprint board
+and the Kanban board. Expedite items are never counted towards a limit.
 
 ### Scheduled reports
 
@@ -645,6 +792,36 @@ top of the settings page. Delivery requires a running Sidekiq worker: schedules
 fire from the background worker, not from a page view. That screen also shows the
 worker heartbeat, recent deliveries, failed webhook deliveries and the users who
 opted out. A stale heartbeat means nothing is being delivered.
+
+### Sprint and timeline API
+
+The REST surface speaks the same vocabulary as the boards:
+
+- `/projects/:project_id/agile_sprints` — list (`name`, `status` open/active/closed,
+  `from`/`to`, `include_shared`, paging), show with the sprint's story points,
+  done ratio and hours (+ `include=issues`), create (`status` 0 open / 1 active /
+  2 closed, `sharing` 0–4), update (204) and delete — **delete unlinks the issues,
+  they stay**. Sprints of one project may not overlap unless one is shared or
+  *Allow overlapping sprint dates* is on.
+- `/issues/:issue_id/agile_data` — `position`, `story_points`, `agile_sprint_id`;
+  `PUT /issues/:id.json` accepts `issue[agile_data_attributes][agile_sprint_id]`.
+- `/agile/issues_timeline` — the history of the status, assignee, sprint, story
+  points, estimate and other tracked fields of up to 100 issues: `mode=events`
+  returns the initial state, each journaled change with its time and author, the
+  final state and the referenced statuses, users and sprints; `mode=durations`
+  returns seconds in each status, per assignee (`by_assignee`), per status and
+  assignee together (`in_status_by_assignee`), transitions and sprint entries.
+  `count_only=1` answers only the total and the event count per issue;
+  `include[]` trims the answer to the sections you want (`initial`, `events`,
+  `final`, `refs` in events mode, plus `span`, `in_status`, `by_assignee`,
+  `in_status_by_assignee`, `transitions`, `sprint_enters` in durations mode);
+  `limit`/`offset` page over the issues and the answer says whether there is
+  more (`has_more`, `next_offset`); `fields[agile_sprint_id][values][]` selects
+  every issue that was ever in those sprints and reports `sprint_member` with the
+  sprint entered and left. A response carrying too many events is refused with a
+  422 asking you to narrow the window or the selection. The assignee is an
+  `{id, type}` object (a group is never expanded into its members). Sprint moves
+  are journalled from this release on, so older history has no sprint events.
 
 ## 22. Methodology profile
 
@@ -686,6 +863,15 @@ project can add them as extra practices.
 
 Not modelled, by design: test-first programming (Redmine holds no test data),
 whole team / on-site customer, coding standards, metaphor and the 40-hour week.
+
+### Closing needs a green build (optional)
+
+*Require a passed build to close a PBI* on the **General & Spillover** tab turns the
+build status into a gate: in a project that runs the `ci_status` practice, closing
+a PBI whose newest reported build is not `passed` is refused with a message naming
+that state. It applies on the sprint board, the Kanban board, the issue form and
+the API. A PBI with no build reported yet is not blocked, and the gate is off by
+default.
 
 ### The XP dashboard
 

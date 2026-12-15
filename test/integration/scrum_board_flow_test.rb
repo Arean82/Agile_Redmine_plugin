@@ -58,6 +58,28 @@ class ScrumBoardFlowTest < Redmine::IntegrationTest
     assert_select "td#pbi_#{@pbi.id}_status_1 table#task_#{@task.id}", :count => 0
   end
 
+  def test_blocking_wip_policy_refuses_the_move_and_keeps_the_status
+    log_user('admin', 'admin')
+    # one task already sits in the target column, so a limit of 1 is reached
+    other = Issue.new(:project => @project, :tracker_id => 2, :status_id => 2,
+                      :subject => 'already in the column', :author => User.find(1),
+                      :priority => IssuePriority.first, :parent_issue_id => @pbi.id)
+    other.save!
+    other.update_columns(:sprint_id => @sprint.id)
+
+    Scrum::Setting.stubs(:wip_limit_for).returns(1)
+    Scrum::Setting.stubs(:wip_limit_blocks?).returns(true)
+
+    post "/projects/#{@project.id}/sprints/change_issue_status",
+         :params => {:task => "task_#{@task.id}", :status => 2, :format => 'js'}
+
+    assert_equal 1, @task.reload.status_id, 'a blocking WIP policy must refuse the move'
+  ensure
+    Scrum::Setting.unstub(:wip_limit_for)
+    Scrum::Setting.unstub(:wip_limit_blocks?)
+    other&.destroy
+  end
+
   def test_live_region_for_announcements_is_present
     log_user('admin', 'admin')
     get "/sprints/#{@sprint.id}"

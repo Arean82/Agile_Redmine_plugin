@@ -28,6 +28,11 @@ module Scrum
       value.positive? ? value : nil
     end
 
+    # `warn` keeps the historical behaviour (warning only); `block` refuses the move.
+    def self.wip_limit_blocks?
+      wip_limit_policy.to_s == 'block'
+    end
+
     def self.wip_limit_for(status_id)
       limits = setting_or_default(:wip_limits)
       if limits.is_a?(Hash)
@@ -63,7 +68,12 @@ module Scrum
        show_scope_creep
        blocker_escalation_email
        enable_global_agile
-       enable_global_board).each do |setting|
+       enable_global_board
+       ci_gate_closing
+       allow_sprint_overlap
+       project_progress_include_subtasks
+       project_progress_show_in_sidebar
+       auto_create_next_sprint).each do |setting|
       src = <<-END_SRC
     def self.#{setting}
         setting_or_default_boolean(:#{setting})
@@ -88,7 +98,10 @@ module Scrum
        max_report_deliveries
        scheduler_interval_seconds
        webhook_secret
-       ci_token).each do |setting|
+       ci_token
+       wip_limit_policy
+       sprint_overdue_action
+       project_progress_method).each do |setting|
       src = <<-END_SRC
     def self.#{setting}
         setting_or_default(:#{setting})
@@ -151,6 +164,14 @@ module Scrum
   def self.tracker_id_color(id)
       setting_or_default("tracker_#{id}_color")
     end
+
+  def self.board_poll_interval_seconds
+      setting_or_default_integer(:board_poll_interval_seconds, :min => 0, :max => 3600)
+  end
+
+  def self.sprint_due_reminder_days
+      setting_or_default_integer(:sprint_due_reminder_days, :min => 0, :max => 60)
+  end
 
   def self.product_burndown_sprints
       setting_or_default_integer(:product_burndown_sprints, :min => 0)

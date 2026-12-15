@@ -1,6 +1,291 @@
 Release notes
 =============
 
+## 1.4.0 - 2026-12-15
+
+Closes the gaps between agile tooling and a working agile process, and brings the
+chart set and the REST API up to the reference documentation. Every new setting
+defaults to the behaviour of 1.3.2, so an upgrade changes nothing until an
+administrator asks for it.
+
+### Added
+
+#### WS1 — WIP limit policy
+- **`wip_limit_policy`** (`warn` default / `block`) decides what an exceeded WIP
+  limit does. `warn` keeps the historical behaviour; `block` refuses the move on the
+  sprint board (`SprintBoardActions#change_issue_status`, API included) and on the
+  Kanban board (`POST /projects/:id/kanban/move.json` answers 422). New
+  `Scrum::WipGuard` counts per sprint or per project and never counts expedite
+  items (`scrum_counts_towards_wip?`).
+- Settings: the select sits next to the global WIP limit on the General tab; 4 new
+  locale keys plus an updated WIP help text in all seven locales.
+
+#### WS2 — Sprint scope lock
+- **`sprints.scope_locked`** (migration `20261215090300`). Once a locked sprint has
+  started (`scope_change_locked?`), `Issue` refuses a `sprint_id` change from a user
+  without `manage_sprints`, with `error_sprint_scope_locked`; a manager keeps the
+  right. `Scrum::ScopeLock.unlocked` is the thread-local bypass used by
+  `Sprint#spillover_incomplete_issues`, so spillover and the automatic close still
+  move work out. Before the start date the lock does not bite.
+- UI: *Lock the sprint scope* checkbox on the sprint form, a **Scope locked** badge
+  on the board, `scope_locked` in the sprint JSON, 4 locale keys x7.
+- Demo: the two closed sprints are created locked; `demo:status` prints the locked
+  count.
+
+#### WS3 — Time-box enforcement
+- **`sprint_due_reminder_days`** (default 1, 0 = off) and **`sprint_overdue_action`**
+  (`notify` default / `close`). New `Scrum::SprintDeadline.run!(today)` sends one
+  reminder before the end date and, once the end date has passed, either notifies the
+  project members or closes the sprint through `Sprint#spillover_incomplete_issues`;
+  `sprints.due_reminder_sent_on` / `overdue_notified_on` (migration `20261215090400`)
+  make each sprint handled once.
+- `Scrum::SchedulerTickJob#perform` runs the check after the report schedules, and
+  `redmine:plugins:Agile_Redmine_plugin:sprint_deadlines` runs it from an OS scheduler.
+  New `SprintMailer#sprint_deadline` with a mail view; 9 locale keys x7.
+- Fixed the stale `plugins/scrum` path in `lib/tasks/scrum.rake` that broke
+  `monthly_report` and `run_schedules` on an installation whose plugin folder is
+  `Agile_Redmine_plugin`.
+
+#### WS4 — Live board check
+- **`board_poll_interval_seconds`** (default 0 = off, minimum 5) and
+  `GET /sprints/:id/board_check.json` returning `{version, count}`; the version is the
+  newest `issues.updated_on` plus the newest journal of the sprint's issues.
+- `assets/javascripts/scrum.js`: `initBoardPolling()` polls on that interval, pauses
+  while a dialog is open, the window is hidden or a field has focus, and reloads the
+  page when the version changed; 2 locale keys x7; permission mapping
+  (`view_sprint_board`, `sprints` practice) and `accept_api_auth`.
+
+#### WS5 — XP build gate on close
+- **`ci_gate_closing`** (boolean, off by default). `Scrum::XpMetrics.latest_state`,
+  `build_green?`, `close_blocked?` and `close_blocked_message` read the newest
+  `AgileCiStatus` of the issue. The gate is an `Issue` validation, so the sprint
+  board, the Kanban board, the issue form and the API all refuse closing a PBI whose
+  newest build is not `passed`, with `error_ci_not_passed` naming the last state; a
+  PBI with no build report is never blocked and the gate only applies to projects
+  that run the `ci_status` practice. 3 locale keys x7.
+
+#### WS6 — Retrospective action items
+- **`agile_retro_actions`** (migration `20261215090500`): `sprint_id`, `project_id`,
+  `description`, `owner_id`, `due_date`, `done_on`, `created_by_id`. New
+  `AgileRetroAction` (description required, `for_sprint`, `open_items`, `done_items`,
+  `as_json`), `Sprint#retro_actions`, `Sprint#retro_action_stats`, cascade in
+  `Scrum::ProjectPatch`.
+- New `AgileRetroActionsController` (`index`, `create`, `update`, `destroy`) at
+  `GET`/`POST /sprints/:sprint_id/retro_actions`, `PATCH`/`PUT`/`DELETE
+  /retro_actions/:id`; reads `view_sprint_board`, writes `edit_sprint_board`; all four
+  actions accept an API key. `GET` answers the actions plus `stats` (open/done/total).
+- UI: **Action items** table on the retrospective page with an add row (description,
+  owner, due date), a **Close**/**Reopen** link and **Delete**; the heading shows
+  *n open, m done*. 10 locale keys x7.
+- Demo: two actions per closed sprint (one done); `demo:status` prints the counts and
+  `demo:remove` reports them. `openapi/scrum.yml` + `scrum.md` document the three new
+  operations (83 -> 86; with the WS4 board probe the tree is at 87).
+
+#### WS7 — Definition of Ready
+- **`agile_dor_items`** and **`agile_dor_checks`** (migrations `20261215090600`,
+  `20261215090700`), models `AgileDorItem` / `AgileDorCheck`, new
+  `Scrum::Readiness.unmet(issue)` / `ready?` / `message`.
+- New `AgileDorItemsController` (`show`, `update`) and `AgileDorChecksController`
+  (`update`) at `/projects/:project_id/agile_dor_items` and
+  `/issues/:issue_id/dor_checks`; the settings tab **Definition of Ready** sits next
+  to the Definition of Done tab, with its own help dialog; the issue page shows a
+  **Definition of Ready** box with `n of m ticked`.
+- `Issue` validation: a PBI cannot enter a real sprint while a required readiness
+  line is unticked (`error_dor_not_ready`), overridable with `manage_sprints`;
+  projects without lines stay ready. Cascade in `Scrum::ProjectPatch`. 11 locale keys
+  x7.
+
+#### WS8 — Sprint review page
+- **`Sprint#review_summary`** returns completed and carried-over PBIs with their story
+  points, the retrospective action counts and the build pass rate, derived only from
+  the sprint's own rows. New `review` action at `GET /sprints/:id/review`
+  (`view_sprint_board`, `sprints` practice) with `app/views/sprints/review.html.erb`,
+  linked from the sprint menu; 4 locale keys x7.
+
+#### WS9 — Chart parity
+- New `Scrum::ChartOptions` (units `issues`/`hours`/`story_points`, interval
+  `day`/`week`/`month`/`quarter`/`year`/`auto`, non-working days), `Scrum::Trend`
+  (moving average, standard deviation, five-point band, bucket averages),
+  `Scrum::SprintHistory` (day-by-day added/removed, estimate and story-point deltas
+  from the journals) and `Scrum::ScopeBurndown` (remaining scope carried across
+  sprints, added, done, estimated sprints left).
+- New `Sprint` series: `Sprint.velocity_rows` (scope and done per sprint), `issues_burndown_by_day` (actual/total/ideal),
+  `created_closed_by_day`, `tracker_counts_by_day`, `burnup_by_day` gains `created`
+  and `ideal`, `pending_effort_series` gains `total`, and `cycle_time_series`
+  accepts `status_ids` to measure from the first entry into chosen statuses. The
+  stats JSON exposes the new series (`issues_burndown_by_day`,
+  `created_closed_by_day`, `tracker_counts_by_day`, `velocity`, `scope_burndown`).
+- UI: `app/views/common/_chart_options.html.erb`, `sprints/_chart_suite.html.erb`
+  (velocity bars + four tiles, scope burndown table + tiles, issues burndown,
+  created vs closed, tracker cumulative flow, trend lines, cycle time with the
+  sigma band), `sprints/_sprint_history.html.erb` on the burndown page, burnup with
+  created and ideal lines. 39 locale keys x7.
+
+#### WS10 — REST API parity
+- **`agile_sprints`** — new `AgileSprintsController` (`index`, `show`, `create`,
+  `update`, `destroy`) at `/projects/:project_id/agile_sprints(/:id)`: filters
+  (`name`, `status` open/active/closed, `from`/`to`, `include_shared`), paging,
+  `422` on an unparseable date or unknown status, sums (`story_points`,
+  `done_ratio`, `estimated_hours`/`spent_hours` behind `view_time_entries`),
+  `include=issues`, `status` 0/1/2 and `sharing` 0–4 on create, 204 on update, and a
+  delete that keeps the issues and only unlinks them. New `sprints.sharing`
+  (migration `20261215090800`) with `shared` kept in step, `Sprint#agile_status`,
+  and an overlap validation that is off while the new setting `allow_sprint_overlap`
+  is on (default) so existing installations keep their behaviour.
+- **`agile_data`** — `GET /issues/:issue_id/agile_data` returns `position`,
+  `story_points` and `agile_sprint_id`; `Issue` accepts the nested
+  `issue[agile_data_attributes][agile_sprint_id]` form on `PUT /issues/:id.json`.
+- **`issues_timeline`** — new `Scrum::IssuesTimeline` and
+  `AgileTimelineController#index` at `/agile/issues_timeline`: `issue_ids[]`,
+  `fields[...]` (13 fields, `status_id` and `assigned_to_id` by default),
+  `from`/`to`, `mode=events|durations`, `count_only` not implemented, paging, refs,
+  initial/events/final, durations with `span`, `in_status`, `transitions` and
+  `sprint_enters`. `Issue` now journals every `sprint_id` change into the newest
+  journal, which is a prerequisite for the sprint events (no backfill).
+- OpenAPI and `scrum.md` document the seven new operations; 3 SECURITY rows;
+  7 locale keys x7.
+
+#### WS11 — Delivered progress metric
+- New `Scrum::ProjectProgress.for(project, method:)` with four methods
+  (`story_points` default when a story-point field is configured, `issue_count`,
+  `estimate_hours`, `weighted_priority`), a **size-weighted** parent rollup over
+  child projects plus own issues, and breakdowns by tracker, version, priority and
+  status. Three settings: `project_progress_method`,
+  `project_progress_include_subtasks` (off) and `project_progress_show_in_sidebar`
+  (on).
+- Surfaces: portfolio board card, project sidebar box, and
+  `GET /projects/:project_id/progress.json` (new `AgileProgressController`); 6 locale
+  keys x7. The third-party `redmine_project_progress` plugin is not vendored — the
+  metric is our own and the docs tell the reader to pick one number.
+
+#### Process gaps closed: goal, close rule, cadence, release burndown
+- **Sprint goal** — new `sprints.sprint_goal` column (migration `20261215090900`),
+  *Sprint goal* on the sprint form, shown on the board above the columns and on the
+  sprint review page, and carried as `goal` by the `agile_sprints` API (read on
+  show/index, written on create/update).
+- **A sprint cannot be closed with open issues in it** — `Sprint` validates the
+  transition to `closed` and answers `error_sprint_close_open_issues` naming the
+  count. The close path spills over first (automatic mode, the deadline job), the
+  manual path refuses and points at spillover, and `PUT /agile_sprints/:id.json`
+  with `status: 2` answers 422. `Scrum::SprintDeadline` falls back to the overdue
+  notice when the spillover could not empty the sprint, instead of closing it anyway.
+- **Sprint cadence** — `auto_create_next_sprint` (off by default; setting on the
+  General & Spillover tab): closing a sprint opens the successor with the following
+  name, starting the next working day and lasting as long as the sprint that ended;
+  never a second open sprint.
+- **Release burndown** — new `Scrum::VersionBurndown` and
+  `AgileVersionBurndownController`: remaining story points (or issue count) day by
+  day against the ideal line to the version due date, at
+  `GET /projects/:project_id/versions/:version_id/burndown(.json)` (permission
+  `view_release_plan`, 404 for a version of another project), linked from the
+  release plan. OpenAPI and the API guide document operation 96.
+
+#### Contract and surface gaps closed
+- **`issues_timeline` honours its contract**: `count_only=1` (total plus per-issue
+  event counts), `include[]` section trimming for both modes (unknown sections and
+  a section of the other mode answer 422, as does `include[]` with `count_only`),
+  real `has_more`/`next_offset` from the total, an event cap that stops at an issue
+  boundary and answers 422 ("narrow the window or the selection") when one issue
+  alone exceeds it, `by_assignee` and `in_status_by_assignee` in durations mode,
+  the assignee as an `{id, type}` object, and `sprint_member` (entered/left) when
+  issues are selected by `fields[agile_sprint_id][values][]`, which now also
+  matches issues that were in those sprints by journal history.
+- **Board card selection and thumbnails**: cards carry `ids[]` checkboxes inside a
+  `form[data-cm-url]` with a check-all box and Redmine's own context menu trigger,
+  so the standard bulk actions work on the board; cards show the thumbnail of their
+  newest image attachment. Inline quick notes were already there.
+- **Issue agile history page** (`/issues/:issue_id/history`, `.csv`): every
+  journaled change of status, assignee, sprint, done ratio, estimate and story
+  points with date and author, plus the time spent in each status. Gated by
+  `view_sprint_board` and `Issue.visible`; read-only. New `Scrum::IssueHistory` and
+  `AgileIssueHistoryController`; linked from the issue's agile panel. No correction path: journal rows
+  are Redmine's own audit record and are not rewritten — a change written without a
+  journal (direct SQL, an import) stays invisible to the history and to the charts
+  built from it, as the README and the manual say.
+- **Delivered progress column**: `ProjectQuery` gains an `agile_progress` column
+  (`Project#agile_progress`), so the metric is a column of the project list and of
+  its CSV export. New `Scrum::ProjectQueryPatch`.
+- **Version page summary**: the release burndown box at the bottom of Redmine's
+  version page (`view_versions_show_bottom` hook) for projects running the agile
+  module.
+- Tests: `test/functional/agile_issue_history_test.rb`,
+  `test/integration/version_page_test.rb`, timeline cases for `include`,
+  `count_only`, paging, duration breakdowns and sprint values, the project list
+  column in `test/unit/project_progress_test.rb`, the board selection markup in
+  `test/functional/scrum_pages_test.rb`; the permission guard now also covers the
+  agile_sprints, agile_data, agile_timeline, agile_progress, agile_retro_actions,
+  agile_dor_*, agile_version_burndown, agile_issue_history and agile_manual
+  controllers.
+
+#### Settings page, help dialog and manual for 1.4.0
+- The four settings that shipped without a control now have one on the **General &
+  Spillover** tab: *Allow overlapping sprint dates* (`allow_sprint_overlap`) and a
+  **Delivered progress** box with *Progress measured by*
+  (`project_progress_method`), *Include child issues*
+  (`project_progress_include_subtasks`) and *Show progress in the project sidebar*
+  (`project_progress_show_in_sidebar`), each with a help line. 8 locale keys x7.
+- The settings help dialog (`help/scrum/_settings`) gained three sections: time-boxes
+  and sprint dates, readiness and build gates, and delivered progress. 6 locale
+  keys x7.
+- USER_MANUAL: §6 notes the sprint-overlap rule, §21 lists every setting added in
+  1.4.0 with its key, tab, default and effect.
+
+### Tests
+- New `test/unit/wip_guard_test.rb` (limit reached, warn policy, block policy, under
+  the limit, expedite exemption) and a board-level test in
+  `test/integration/scrum_board_flow_test.rb` proving a blocked move leaves the
+  status untouched. New `test/unit/sprint_scope_lock_test.rb` (member refused in and
+  out, manager allowed, unlocked bypass, not-started and unlocked sprints stay open).
+  New `test/unit/sprint_deadline_test.rb` (reminder once, reminder off, overdue
+  reported once, close action with spillover, mail subject). New
+  `test/functional/sprints_board_check_test.rb` and
+  `test/javascript/board_polling.test.js`. New `test/unit/ci_gate_test.rb` (gate
+  off, failed build refused, passed build allowed, project without the practice).
+  New `test/unit/agile_retro_action_test.rb` and
+  `test/functional/agile_retro_actions_test.rb` (page create, blank refused, tick,
+  reopen + delete over the API, index stats). New `test/unit/readiness_test.rb`
+  and `test/functional/agile_dor_items_test.rb`, plus
+  `test/functional/sprints_review_test.rb`. New `test/unit/chart_options_test.rb`,
+  `test/unit/trend_test.rb`, `test/unit/sprint_history_test.rb` and
+  `test/unit/scope_burndown_test.rb`. New `test/functional/agile_sprints_api_test.rb`,
+  `test/functional/agile_data_test.rb`, `test/unit/issues_timeline_test.rb` and
+  `test/functional/agile_timeline_test.rb`, plus `test/unit/project_progress_test.rb`.
+- `test/unit/scrum_docs_consistency_test.rb` now also holds the README CI paragraph
+  to the workflow: it reads `.github/workflows/ci.yml`, counts the jobs and the test
+  files in the tree, and fails when the stated numbers drift (they had, at 3 jobs /
+  60 Ruby files / 6 JavaScript files against 4 / 101 / 7).
+- New `test/integration/scrum_settings_page_test.rb` renders the real plugin
+  settings page, checks the four previously missing fields and their help dialog
+  sections, and saves them through the page. New `test/unit/sprint_close_guard_test.rb` (close refused with an open issue,
+  allowed once closed, allowed without issues, a closed sprint still editable),
+  `test/unit/sprint_cadence_test.rb` (setting off, successor created, never a
+  second open sprint), `test/unit/version_burndown_test.rb` (remaining drops on the
+  close day, ideal line, issue-count unit, empty version) and
+  `test/functional/agile_version_burndown_test.rb` (page, JSON, 404, 403), plus
+  close-refusal and goal cases in `agile_sprints_api_test.rb`,
+  `sprints_controller_test.rb` and `sprints_review_test.rb`.
+- `test/unit/scrum_settings_tabs_test.rb` now also fails when a setting declared in
+  `init.rb` has no field on the settings page: four 1.4.0 settings
+  (`allow_sprint_overlap` and the three `project_progress_*` keys) were declared and
+  documented but had no control, so an administrator could not change them.
+
+### Documentation
+- README WIP bullet and settings table, USER_MANUAL section 19, the settings help
+  dialog, architecture (lib row), SECURITY 1.4.0 surfaces, version 1.4.0 in the
+  seven places.
+- README CI section rewritten for four jobs and the real test counts (107 Ruby
+  files, 7 JavaScript files), and the new rake job described.
+
+### CI
+- New `rake-tasks` job in `.github/workflows/ci.yml`: migrates a clean SQLite
+  database, loads Redmine's default data (trackers, statuses, roles, workflows —
+  `demo:configure` refuses to run without them), then runs `sprint_deadlines` and
+  the whole `demo:configure` / `demo:create` / `demo:status` / `demo:remove` /
+  `demo:unconfigure` cycle, grepping each output so a task that silently does
+  nothing fails the build. The three existing jobs already glob
+  `test/**/*_test.rb` and `test/javascript/*.test.js`, so the new suites run
+  without a list to maintain.
+
 ## 1.3.2 - 2026-12-15
 
 XP becomes a real methodology with its own dashboard, and the XP practices are

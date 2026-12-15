@@ -1,0 +1,55 @@
+<%- actions = AgileRetroAction.for_sprint(@sprint) -%>
+<%- stats = @sprint.retro_action_stats -%>
+
+<h3><%= l(:label_retro_actions) %></h3>
+<p class="scrum-retro-actions-summary">
+  <%= l(:label_retro_actions_summary, :open => stats[:open], :done => stats[:done]) %>
+</p>
+
+<%= form_tag(sprint_retro_actions_path(@sprint), :method => :post, :class => 'scrum-retro-action-form') do %>
+  <div class="scrum-retro-action-row">
+    <%= text_field_tag :description, nil, :placeholder => l(:label_retro_action_description),
+                       :size => 50, :id => 'retro_action_description', :required => true %>
+    <%= select_tag :owner_id,
+                   options_for_select([[l(:label_none), '']] +
+                                      @project.members.map { |member| [member.user.name, member.user_id] }),
+                   :id => 'retro_action_owner' %>
+    <%= date_field_tag :due_date, nil, :id => 'retro_action_due_date' %>
+    <%= submit_tag l(:button_add), :class => 'button-positive' %>
+  </div>
+<%- end -%>
+
+<%- if actions.empty? -%>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<%- else -%>
+  <table class="list scrum-retro-actions">
+    <thead>
+      <tr>
+        <th><%= l(:label_retro_action_description) %></th>
+        <th><%= l(:label_retro_action_owner) %></th>
+        <th><%= l(:label_retro_action_due_date) %></th>
+        <th><%= l(:label_retro_action_status) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- actions.each do |action| -%>
+        <tr id="retro_action_<%= action.id %>" class="<%= action.done? ? 'scrum-retro-action-done' : '' %>">
+          <td><%= h action.description %></td>
+          <td><%= action.owner ? h(action.owner.name) : l(:label_none) %></td>
+          <td><%= action.due_date ? format_date(action.due_date) : l(:label_none) %></td>
+          <td>
+            <%= action.done? ? l(:label_retro_action_done, :date => format_date(action.done_on)) : l(:label_retro_action_open) %>
+          </td>
+          <td>
+            <%= link_to(action.done? ? l(:button_reopen) : l(:button_close),
+                        agile_retro_action_path(action, :done => action.done? ? '0' : '1'),
+                        :method => :patch, :class => 'icon icon-edit') %>
+            <%= link_to l(:button_delete), agile_retro_action_path(action), :method => :delete,
+                        :data => { :confirm => l(:text_are_you_sure) }, :class => 'icon icon-del' %>
+          </td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+<%- end -%>

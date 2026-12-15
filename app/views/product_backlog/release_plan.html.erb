@@ -31,7 +31,9 @@
         <%= "#{l(:field_sprint)} +#{index + 1}" %>
       </td>
       <td class="sprint-board">
-        <%= raw(sprint[:versions].collect{|version| link_to_version(version)}.join(", ")) %>
+        <%= raw(sprint[:versions].collect{|version|
+              "#{link_to_version(version)} (#{link_to(l(:label_version_burndown), project_version_burndown_path(@project, version))})"
+            }.join(", ")) %>
       </td>
       <td class="sprint-board">
         <ul id="pbis" class="pbis">

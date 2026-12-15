@@ -1,0 +1,61 @@
+<h2><%= l(:label_issue_history) %> — <%= link_to_issue(@issue, :tracker => true) %></h2>
+
+<p class="info"><%= l(:text_issue_history_help) %></p>
+
+<div class="box" id="scrum-issue-history">
+  <h3><%= l(:label_history) %></h3>
+  <%- changes = @history.changes -%>
+  <%- if changes.empty? -%>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <%- else -%>
+    <table class="list">
+      <thead>
+        <tr>
+          <th><%= l(:label_date) %></th>
+          <th><%= l(:field_author) %></th>
+          <th><%= l(:label_history_field) %></th>
+          <th><%= l(:label_history_from) %></th>
+          <th><%= l(:label_history_to) %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <%- changes.each do |row| -%>
+          <%- row[:changes].each_with_index do |change, index| -%>
+            <tr>
+              <td><%= format_time(row[:at]) %></td>
+              <td><%= row[:by] ? row[:by].name : '' %></td>
+              <td><%= change[:label] %></td>
+              <td><%= change[:from] || l(:label_none) %></td>
+              <td><%= change[:to] || l(:label_none) %></td>
+            </tr>
+          <%- end -%>
+        <%- end -%>
+      </tbody>
+    </table>
+  <%- end -%>
+</div>
+
+<div class="box" id="scrum-issue-status-periods">
+  <h3><%= l(:label_time_in_status) %></h3>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:field_status) %></th>
+        <th><%= l(:label_history_from) %></th>
+        <th><%= l(:label_history_to) %></th>
+        <th><%= l(:label_history_duration) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%- @history.status_periods.each do |period| -%>
+        <tr>
+          <td><%= period[:status] %></td>
+          <td><%= format_time(period[:from]) %></td>
+          <td><%= format_time(period[:to]) %></td>
+          <td><%= "#{(period[:seconds] / 3600.0).round(1)} h" %></td>
+        </tr>
+      <%- end -%>
+    </tbody>
+  </table>
+  <p><%= link_to l(:label_export_csv), issue_agile_history_path(@issue, :format => 'csv'), :class => 'icon icon-file' %></p>
+</div>

@@ -65,6 +65,32 @@ class ScrumSettingsTabsTest < ActiveSupport::TestCase
            'the Agile fieldset renders after the plugin footer'
   end
 
+  def test_every_declared_setting_has_a_form_control
+    init = File.read(File.expand_path('../../../init.rb', __FILE__), encoding: 'utf-8')
+    start = init.index(':default => {')
+    assert_not_nil start, 'init.rb no longer declares the settings block'
+
+    depth = 0
+    finish = nil
+    init[start..].each_char.with_index do |ch, offset|
+      next unless depth.positive? || ch == '{'
+
+      depth += 1 if ch == '{'
+      depth -= 1 if ch == '}'
+      if depth.zero?
+        finish = start + offset
+        break
+      end
+    end
+    assert_not_nil finish, 'the settings block in init.rb is not closed'
+
+    keys = (init[start..finish].scan(/:([a-z_0-9]+) =>/).flatten.uniq - ['default'])
+    missing = keys.reject { |key| source.include?("settings[#{key}]") }
+
+    assert_not_empty keys
+    assert_equal [], missing, 'These settings keys have no field on the settings page'
+  end
+
   def test_tab_label_exists_in_every_locale
     files = Dir[File.expand_path('../../../config/locales/*.yml', __FILE__)]
     assert_equal 7, files.size

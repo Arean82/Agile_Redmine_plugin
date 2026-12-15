@@ -76,6 +76,31 @@ module Scrum
        :pass_rate_pct => decided.positive? ? ((by_state['passed'].to_f / decided) * 100).round(1) : nil}
     end
 
+    # Newest build state of one issue and whether it is green, plus the close gate
+    # built on it: a PBI may not close while the last reported build is not passed.
+    def self.latest_state(issue)
+      status = AgileCiStatus.latest_for(issue.id)
+      status && status.state
+    end
+
+    def self.build_green?(issue)
+      latest_state(issue) == 'passed'
+    end
+
+    def self.close_blocked?(issue)
+      return false unless Scrum::Setting.ci_gate_closing?
+      project = issue.project
+      return false if project.nil?
+      return false unless ::AgileMethodologyProfile.practice?(project, :ci_status)
+
+      !build_green?(issue)
+    end
+
+    def self.close_blocked_message(issue)
+      state = latest_state(issue) || I18n.t(:label_none)
+      I18n.t(:error_ci_not_passed, :state => state)
+    end
+
     # Share of the issues that are technical work (spike or refactoring trackers).
     def technical_work
       total = @issues.size

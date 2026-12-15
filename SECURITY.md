@@ -157,6 +157,31 @@ user id submitted by the browser is not trusted.
 | Inbound build report (`POST /agile/ci_status.json`) | `ci_token` compared in constant time, and the issue's project must enable the `ci_status` practice, otherwise 403 |
 | `GET /agile/manual` | Signed-in user only; it serves the plugin's own `USER_MANUAL.md` from the plugin directory, with no user input in the path |
 
+## Newer surfaces (1.4.0)
+
+| Surface | Authentication and authorisation |
+| --- | --- |
+| WIP `block` policy (`change_issue_status`, `POST /projects/:id/kanban/move.json`) | no new permission; an exceeded limit now refuses the move instead of warning, counted per sprint (sprint board) or per project (Kanban), expedite items excluded |
+| Sprint scope lock (`Issue` validation, `sprint_id`) | a locked sprint that has started refuses a sprint change from a user without `manage_sprints`; spillover bypasses through a thread-local while it runs |
+| Delivered progress (`GET /projects/:id/progress`) | `view_sprint_board`; reads the project's visible issues only |
+| `agile_sprints` API (`/projects/:id/agile_sprints…`) | reads under `view_sprint_board`, writes under `manage_sprints`; delete unlinks the issues before removing the sprint |
+| `agile_data` (`GET /issues/:id/agile_data`) and nested `agile_data_attributes` | issue through `Issue.visible`; the nested attribute delegates to `sprint_id`, so the project and practice validations still apply |
+| `issues_timeline` (`GET /agile/issues_timeline`) | login or API key required; every issue is loaded through `Issue.visible`, at most 100 ids per call |
+| Sprint review (`GET /sprints/:id/review`) | `view_sprint_board` plus the `sprints` practice; reads the sprint's own issues, actions and build states only |
+| Definition of Ready (`/projects/:id/agile_dor_items`, `/issues/:id/dor_checks`) | items under `manage_dod_items`; ticks need `edit_issues` on the issue's project, and only items of the issue's own project can be ticked |
+| Retrospective action items (`/sprints/:id/retro_actions`, `/retro_actions/:id`) | reads under `view_sprint_board`, writes under `edit_sprint_board`; scoped through the sprint's project, so an action of another project answers 404 |
+| CI gate on close (`Issue` validation) | no new permission; refuses closing a PBI while the newest `AgileCiStatus` of that issue is not `passed`, only when the setting is on and the project runs the `ci_status` practice |
+| Board version probe `GET /sprints/:id/board_check.json` | `view_sprint_board` plus the `sprints` practice; returns only a version string and an issue count |
+| Sprint deadline job (`Scrum::SprintDeadline`, rake `sprint_deadlines`) | runs in the background job, mails the project members' addresses only, and closes a sprint through the same spillover path a manual close uses |
+| Release burndown (`GET /projects/:id/versions/:version_id/burndown`) | `view_release_plan`; the version must belong to the project (a foreign version answers 404) and only issues visible to the user are counted |
+| Sprint goal in `agile_sprints` (`goal`, `sprint_goal`) | read under `view_sprint_board`, written under `edit_sprint_board`, like the rest of the sprint record |
+| Sprint close rule (`Sprint` validation) | no new permission; a sprint with open issues is refused on the transition to closed, so the close cannot strand work in a finished sprint |
+| Next-sprint cadence (`auto_create_next_sprint`) | no new permission; the successor is created in the project of the sprint that closed, at most one open sprint at a time |
+| Issue agile history (`GET /issues/:issue_id/history(.csv)`) | the issue is loaded through `Issue.visible`, then `view_sprint_board` on its project; read-only, the journals are never rewritten |
+| Board card selection and context menu | cards carry `ids[]` checkboxes for Redmine's own issue context menu, which applies the user's usual permissions to every action; nothing new is writable |
+| Delivered progress column (`ProjectQuery` `agile_progress`) | no new permission; the column is printed only for projects that run the agile module and counts only issues visible to the current user |
+| Timeline options (`count_only`, `include[]`, `sprint_member`) | same `view_sprint_board` scope as the endpoint; `include[]` only trims the answer, and the event cap refuses oversized requests with 422 |
+
 ## Hardening Checklist
 
 - Keep Redmine and Ruby patched; the plugin follows Redmine's supported matrix.

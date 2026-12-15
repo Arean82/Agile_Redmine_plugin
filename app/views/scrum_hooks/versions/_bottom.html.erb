@@ -1,0 +1,24 @@
+<%- project = version.project -%>
+<%- if project and project.module_enabled?(:scrum) and User.current.allowed_to?(:view_release_plan, project) -%>
+  <%- series = Scrum::VersionBurndown.series(version) -%>
+  <div class="scrum-version-agile box" id="scrum-version-agile">
+    <h3><%= l(:label_version_burndown) %></h3>
+    <table class="list">
+      <tbody>
+        <tr>
+          <th><%= l(:label_version_burndown_total) %></th>
+          <td><%= series[:total] %> <%= l(:label_sp_abbr) %></td>
+        </tr>
+        <tr>
+          <th><%= l(:label_version_burndown_remaining) %></th>
+          <td><%= series[:remaining].last || 0 %></td>
+        </tr>
+        <tr>
+          <th><%= l(:label_version_burndown_closed) %></th>
+          <td><%= series[:closed] %></td>
+        </tr>
+      </tbody>
+    </table>
+    <p><%= link_to l(:label_version_burndown), project_version_burndown_path(project, version) %></p>
+  </div>
+<%- end -%>

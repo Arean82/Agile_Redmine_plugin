@@ -11,6 +11,8 @@ resources :projects do
       get :burndown
       get :stats
       get :retrospective
+      get :board_check
+      get :review
       post :save_retrospective
       get :roadmap
       get :epics
@@ -103,6 +105,28 @@ get "scrum/board", :controller => :scrum, :action => :global_board, :as => :scru
 resources :scrum_board_queries, :only => [:index, :create, :update, :destroy]
 get "agile", :controller => :agile_overview, :action => :index, :as => :agile_overview
 get "agile/manual", :controller => :agile_manual, :action => :show, :as => :agile_manual
+get    "projects/:project_id/agile_sprints",     :to => "agile_sprints#index",   :as => :project_agile_sprints
+post   "projects/:project_id/agile_sprints",     :to => "agile_sprints#create"
+get    "projects/:project_id/agile_sprints/:id", :to => "agile_sprints#show",    :as => :project_agile_sprint
+patch  "projects/:project_id/agile_sprints/:id", :to => "agile_sprints#update"
+put    "projects/:project_id/agile_sprints/:id", :to => "agile_sprints#update"
+delete "projects/:project_id/agile_sprints/:id", :to => "agile_sprints#destroy"
+get    "issues/:issue_id/agile_data",            :to => "agile_data#show",       :as => :issue_agile_data
+get    "agile/issues_timeline",                  :to => "agile_timeline#index",  :as => :agile_issues_timeline
+get    "issues/:issue_id/history",                :to => "agile_issue_history#show", :as => :issue_agile_history
+get    "projects/:project_id/progress",           :to => "agile_progress#show",   :as => :project_agile_progress
+get    "projects/:project_id/versions/:version_id/burndown", :to => "agile_version_burndown#show",
+                                                              :as => :project_version_burndown
+get    "agile_dor_items", :to => "agile_dor_items#show", :as => :agile_dor_items
+patch  "agile_dor_items", :to => "agile_dor_items#update"
+put    "agile_dor_items", :to => "agile_dor_items#update"
+patch  "issues/:issue_id/dor_checks", :to => "agile_dor_checks#update", :as => :issue_dor_checks
+put    "issues/:issue_id/dor_checks", :to => "agile_dor_checks#update"
+get    "sprints/:sprint_id/retro_actions", :to => "agile_retro_actions#index",  :as => :sprint_retro_actions
+post   "sprints/:sprint_id/retro_actions", :to => "agile_retro_actions#create"
+patch  "retro_actions/:id",                :to => "agile_retro_actions#update", :as => :agile_retro_action
+put    "retro_actions/:id",                :to => "agile_retro_actions#update"
+delete "retro_actions/:id",                :to => "agile_retro_actions#destroy"
 get "agile/portfolio", :controller => :agile_portfolio, :action => :index, :as => :agile_portfolio
 post "agile/portfolio/update_status", :controller => :agile_portfolio, :action => :update_status, :as => :agile_portfolio_update_status
 get "agile/program", :controller => :agile_program, :action => :index, :as => :agile_program

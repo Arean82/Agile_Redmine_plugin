@@ -9,6 +9,7 @@ module Scrum
 
         has_many :agile_pair_sessions, :dependent => :delete_all
         has_many :agile_dod_checks, :dependent => :delete_all
+        has_many :agile_dor_checks, :dependent => :delete_all
         has_many :agile_ci_statuses, :dependent => :delete_all
         belongs_to :sprint
         has_many :pending_efforts, -> { order('date ASC') }, :dependent => :delete_all
@@ -16,6 +17,20 @@ module Scrum
         safe_attributes :sprint_id, :if => lambda { |issue, user|
           issue.project and issue.project.scrum? and user.allowed_to?(:edit_issues, issue.project)
         }
+        # The nested form delegates to sprint_id, whose own guard applies and whose
+        # assignment is refused by the project and practice validations.
+        safe_attributes :agile_data_attributes
+
+        # `agile_data_attributes` is the nested form the agile_data API documents:
+        # PUT /issues/:id.json with {"issue": {"agile_data_attributes": {"agile_sprint_id": 3}}}.
+        def agile_data_attributes=(values)
+          data = values.respond_to?(:each_pair) ? values : {}
+          if data.key?('agile_sprint_id') || data.key?(:agile_sprint_id)
+            self.sprint_id = data['agile_sprint_id'] || data[:agile_sprint_id]
+          end
+        end
+
+        after_save :journal_sprint_change
 
         before_save :update_position, :if => lambda { |issue|
           issue.project and issue.project.scrum? and issue.sprint_id_changed? and issue.is_pbi?
@@ -33,6 +48,14 @@ module Scrum
 
         validate :sprint_belongs_to_issue_project,
                  :if => lambda { |issue| issue.sprint_id_changed? and !issue.sprint_id.nil? }
+        validate :ci_gate_for_close,
+                 :if => lambda { |issue| Scrum::Setting.ci_gate_closing? and issue.status_id_changed? and
+                                         issue.status and issue.status.is_closed? }
+        validate :sprint_definition_of_ready,
+                 :if => lambda { |issue| issue.sprint_id_changed? and issue.is_pbi? and
+                                         !issue.sprint.nil? and !issue.sprint.is_product_backlog? }
+        validate :sprint_scope_not_locked,
+                 :if => lambda { |issue| issue.sprint_id_changed? and !Scrum::ScopeLock.unlocked? }
         before_save :update_pending_effort, :if => lambda { |issue|
           issue.project and issue.project.scrum? and issue.status_id_changed? and issue.is_task?
         }
@@ -60,6 +83,53 @@ module Scrum
 
           errors.add(:base, I18n.t(:text_dod_incomplete,
                                    :items => missing.map(&:label).join(', ')))
+        end
+
+        # A locked, started sprint keeps its scope: only a user who may manage the
+        # sprint can move an issue in or out, and spillover bypasses this through
+        # Scrum::ScopeLock.unlocked.
+        # XP build gate: the newest reported build must be passed before a PBI
+        # closes in a project that runs the ci_status practice.
+        def ci_gate_for_close
+          return unless Scrum::XpMetrics.close_blocked?(self)
+
+          errors.add(:base, Scrum::XpMetrics.close_blocked_message(self))
+        end
+
+        # Definition of Ready: a PBI may only enter a real sprint while every
+        # required readiness line of its project is ticked. A sprint manager may
+        # override, and a project without lines is always ready.
+        def sprint_definition_of_ready
+          return if User.current && User.current.allowed_to?(:manage_sprints, project)
+          return if Scrum::Readiness.ready?(self)
+
+          errors.add(:base, Scrum::Readiness.message(self))
+        end
+
+        # The sprint a PBI sits in is not a core column, so Redmine never journals
+        # it. The timeline API and the flow metrics need that change recorded.
+        def journal_sprint_change
+          return unless sprint_id_changed?
+          return if sprint_id_was == sprint_id
+
+          journal = journals.order(:id).last
+          return if journal.nil? || !journal.created_on || journal.created_on < Time.current - 5
+
+          detail = JournalDetail.find_by(:journal_id => journal.id, :property => 'attr',
+                                         :prop_key => 'sprint_id')
+          return if detail
+
+          JournalDetail.create!(:journal_id => journal.id, :property => 'attr', :prop_key => 'sprint_id',
+                                :old_value => sprint_id_was, :value => sprint_id)
+        end
+
+        def sprint_scope_not_locked
+          return if User.current && User.current.allowed_to?(:manage_sprints, project)
+
+          locked = [sprint, sprint_id_was ? Sprint.find_by(:id => sprint_id_was) : nil].compact
+          return unless locked.any? { |candidate| candidate.scope_change_locked? }
+
+          errors.add(:sprint_id, I18n.t(:error_sprint_scope_locked))
         end
 
         def sprint_belongs_to_issue_project

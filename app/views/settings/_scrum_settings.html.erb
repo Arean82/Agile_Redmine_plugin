@@ -69,6 +69,13 @@
     <em><%= l(:text_ci_token_help) %></em>
   </p>
   <p>
+    <label for="settings_ci_gate_closing"><%= l(:label_setting_ci_gate_closing) %></label>
+    <%= hidden_field_tag 'settings[ci_gate_closing]', '0' %>
+    <%= check_box_tag 'settings[ci_gate_closing]', '1', Scrum::Setting.ci_gate_closing,
+                      :id => 'settings_ci_gate_closing' %>
+    <em><%= l(:text_ci_gate_closing_help) %></em>
+  </p>
+  <p>
     <label><%= l(:label_setting_dod_enforce) %>:</label>
     <%= hidden_field_tag('settings[dod_enforce]', 0) %>
     <%= check_box_tag('settings[dod_enforce]', 1, Scrum::Setting.dod_enforce) %>
@@ -102,6 +109,14 @@
     <label><%= l(:label_setting_wip_limit) %>:</label>
     <%= number_field_tag('settings[wip_limit]', Scrum::Setting.wip_limit, :min => 1, :max => 100) %>
     <em><%= l(:text_wip_limit_global_help) %></em>
+  </p>
+  <p>
+    <label for="settings_wip_limit_policy"><%= l(:label_setting_wip_limit_policy) %></label>
+    <%= select_tag 'settings[wip_limit_policy]',
+                   options_for_select([[l(:label_wip_limit_policy_warn), 'warn'],
+                                       [l(:label_wip_limit_policy_block), 'block']],
+                                      Scrum::Setting.wip_limit_policy) %>
+    <em><%= l(:text_wip_limit_policy_help) %></em>
   </p>
   <fieldset class="box">
     <legend><%= l(:label_setting_wip_limits_per_status) %></legend>
@@ -253,12 +268,72 @@
     <em><%= l(:label_setting_default_sprint_days_explanation) %></em>
   </p>
   <p>
+    <label for="settings_sprint_due_reminder_days"><%= l(:label_setting_sprint_due_reminder_days) %></label>
+    <%= number_field_tag 'settings[sprint_due_reminder_days]', Scrum::Setting.sprint_due_reminder_days,
+                         :min => 0, :max => 60, :id => 'settings_sprint_due_reminder_days' %>
+    <em><%= l(:text_sprint_due_reminder_days_help) %></em>
+  </p>
+  <p>
+    <label for="settings_sprint_overdue_action"><%= l(:label_setting_sprint_overdue_action) %></label>
+    <%= select_tag 'settings[sprint_overdue_action]',
+                   options_for_select([[l(:label_sprint_overdue_action_notify), 'notify'],
+                                       [l(:label_sprint_overdue_action_close), 'close']],
+                                      Scrum::Setting.sprint_overdue_action),
+                   :id => 'settings_sprint_overdue_action' %>
+    <em><%= l(:text_sprint_overdue_action_help) %></em>
+  </p>
+  <p>
     <label><%= l(:label_setting_default_sprint_shared) %>:</label>
     <%= hidden_field_tag('settings[default_sprint_shared]', 0) %>
     <%= check_box_tag('settings[default_sprint_shared]', 1,
                       Scrum::Setting.default_sprint_shared) %>
     <em><%= l(:label_setting_default_sprint_shared_explanation) %></em>
   </p>
+  <p>
+    <label for="settings_auto_create_next_sprint"><%= l(:label_setting_auto_create_next_sprint) %></label>
+    <%= hidden_field_tag 'settings[auto_create_next_sprint]', '0' %>
+    <%= check_box_tag 'settings[auto_create_next_sprint]', '1',
+                      Scrum::Setting.auto_create_next_sprint,
+                      :id => 'settings_auto_create_next_sprint' %>
+    <em><%= l(:text_auto_create_next_sprint_help) %></em>
+  </p>
+  <p>
+    <label for="settings_allow_sprint_overlap"><%= l(:label_setting_allow_sprint_overlap) %></label>
+    <%= hidden_field_tag 'settings[allow_sprint_overlap]', '0' %>
+    <%= check_box_tag 'settings[allow_sprint_overlap]', '1',
+                      Scrum::Setting.allow_sprint_overlap,
+                      :id => 'settings_allow_sprint_overlap' %>
+    <em><%= l(:text_allow_sprint_overlap_help) %></em>
+  </p>
+  <fieldset class="box">
+    <legend><%= l(:label_project_progress) %></legend>
+    <p>
+      <label for="settings_project_progress_method"><%= l(:label_setting_project_progress_method) %></label>
+      <%= select_tag 'settings[project_progress_method]',
+                     options_for_select(
+                       %w(story_points issue_count estimate_hours weighted_priority).map { |method|
+                         [l("label_project_progress_method_#{method}"), method]
+                       }, Scrum::Setting.project_progress_method),
+                     :id => 'settings_project_progress_method' %>
+      <em><%= l(:text_project_progress_method_help) %></em>
+    </p>
+    <p>
+      <label for="settings_project_progress_include_subtasks"><%= l(:label_setting_project_progress_include_subtasks) %></label>
+      <%= hidden_field_tag 'settings[project_progress_include_subtasks]', '0' %>
+      <%= check_box_tag 'settings[project_progress_include_subtasks]', '1',
+                        Scrum::Setting.project_progress_include_subtasks,
+                        :id => 'settings_project_progress_include_subtasks' %>
+      <em><%= l(:text_project_progress_include_subtasks_help) %></em>
+    </p>
+    <p>
+      <label for="settings_project_progress_show_in_sidebar"><%= l(:label_setting_project_progress_show_in_sidebar) %></label>
+      <%= hidden_field_tag 'settings[project_progress_show_in_sidebar]', '0' %>
+      <%= check_box_tag 'settings[project_progress_show_in_sidebar]', '1',
+                        Scrum::Setting.project_progress_show_in_sidebar,
+                        :id => 'settings_project_progress_show_in_sidebar' %>
+      <em><%= l(:text_project_progress_show_in_sidebar_help) %></em>
+    </p>
+  </fieldset>
 </fieldset>
 
 <fieldset data-scrum-tab="board">
@@ -427,6 +502,12 @@
       <%= select_tag "settings[tracker_#{tracker.id}_sprint_board_custom_fields]", options, :multiple => true %>
     </p>
   <%- end -%>
+  <p>
+    <label for="settings_board_poll_interval_seconds"><%= l(:label_setting_board_poll_interval_seconds) %></label>
+    <%= number_field_tag 'settings[board_poll_interval_seconds]', Scrum::Setting.board_poll_interval_seconds,
+                         :min => 0, :max => 3600, :id => 'settings_board_poll_interval_seconds' %>
+    <em><%= l(:text_board_poll_interval_seconds_help) %></em>
+  </p>
   <p>
     <label><%= l(:label_setting_show_project_totals) %>:</label>
     <%= hidden_field_tag('settings[show_project_totals_on_sprint]', 0) %>

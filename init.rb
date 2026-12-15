@@ -37,7 +37,7 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
   name              'Agile Redmine plugin'
   author            'Arean Narrayan'
   description       'Methodology-neutral agile delivery for Redmine: Scrum, Kanban, Scrumban, Lean or XP per project — sprints and product backlog, Kanban boards with WIP limits and classes of service, board flow metrics, WBS, Agile Gantt with critical path, program and portfolio boards, retrospectives, planning poker, XP pairing and build status, Definition of Done, reports and webhooks'
-  version           '1.3.2'
+  version           '1.4.0'
   url               'https://github.com/Arean82/Agile_Redmine_plugin'
   author_url        'https://github.com/Arean82'
   requires_redmine  :version_or_higher => '6.0.0'
@@ -48,7 +48,8 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
                  :agile_lean => [:update]},
                 :require => :member
     permission      :manage_dod_items,
-                {:agile_dod_items => [:show, :update]},
+                {:agile_dod_items => [:show, :update],
+                 :agile_dor_items => [:show, :update]},
                 :require => :member
     permission      :log_pair_session,
                 {:agile_pair_sessions => [:index, :create, :stop]},
@@ -57,12 +58,19 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
                     {:sprints => [:new, :create, :edit, :update, :destroy, :edit_effort, :update_effort, :spillover]},
                     :require => :member
     permission      :view_sprint_board,
-                    {:sprints => [:index, :show, :retrospective, :roadmap, :epics, :wbs],
+                    {:sprints => [:index, :show, :retrospective, :roadmap, :epics, :wbs, :board_check, :review],
+                     :agile_retro_actions => [:index],
+                     :agile_sprints => [:index, :show],
+                     :agile_progress => [:show],
+                     :agile_data => [:show],
+                     :agile_issue_history => [:show],
                      :scrum => [:pbi_tasks],
                      :agile_xp => [:index, :pairing, :ci_history],
                      :agile_ci_statuses => [:index]}
     permission      :edit_sprint_board,
-                    {:sprints => [:change_issue_status, :sort, :save_retrospective, :quick_note,
+                    {:agile_sprints => [:create, :update, :destroy],
+                     :agile_retro_actions => [:create, :update, :destroy],
+                     :sprints => [:change_issue_status, :sort, :save_retrospective, :quick_note,
                                   :wbs_reparent, :wbs_create_child],
                      :scrum => [:change_story_points, :change_remaining_story_points,
                                 :change_pending_effort, :change_assigned_to,
@@ -89,7 +97,8 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
     permission      :view_product_backlog_burndown,
                     {:product_backlog => [:burndown]}
     permission      :view_release_plan,
-                    {:product_backlog => [:release_plan]}
+                    {:product_backlog => [:release_plan],
+                     :agile_version_burndown => [:show]}
     permission      :view_scrum_stats,
                     {:scrum => [:stats]}
     permission      :view_pending_effort,
@@ -241,6 +250,16 @@ Redmine::Plugin.register :Agile_Redmine_plugin do
                                  :enable_global_agile => '0',
                                  :enable_global_board => '0',
                                  :wip_limit => 6,
+                                 :wip_limit_policy => 'warn',
+                                 :sprint_overdue_action => 'notify',
+                                 :sprint_due_reminder_days => 1,
+                                 :board_poll_interval_seconds => 0,
+                                 :ci_gate_closing => '0',
+                                 :allow_sprint_overlap => '1',
+                                 :project_progress_method => 'story_points',
+                                 :project_progress_include_subtasks => '0',
+                                 :project_progress_show_in_sidebar => '1',
+                                 :auto_create_next_sprint => '0',
                                  :max_report_deliveries => '200',
                                  :scheduler_interval_seconds => '60',
                                  :webhook_secret => '',

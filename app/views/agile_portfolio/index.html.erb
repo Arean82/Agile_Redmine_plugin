@@ -15,7 +15,8 @@
                style="margin-bottom:8px; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:4px;">
             <strong><%= link_to h(proj.name), project_path(proj) %></strong>
             <div style="font-size:11px; color:#64748b; margin-top:4px;">
-              <%= l(:label_issue_plural) %>: <%= proj.issues.visible.open.count %>
+              <%= l(:label_issue_plural) %>: <%= proj.issues.visible.open.count %> ·
+              <%= l(:label_project_progress) %>: <%= Scrum::ProjectProgress.for(proj)[:percentage] %> %
             </div>
           </div>
         <% end %>
