@@ -40,9 +40,14 @@ class LocaleCompletenessTest < ActiveSupport::TestCase
     end
   end
 
-  def header_translated_count(code)
+  def header_counts(code)
     path = locale_path(code)
-    File.readlines(path, encoding: 'utf-8').first(5).join[/Partially translated: (\d+) of (\d+)/, 1]
+    match = File.readlines(path, encoding: 'utf-8').first(5).join.match(/Partially translated: (\d+) of (\d+)/)
+    match ? [match[1].to_i, match[2].to_i] : nil
+  end
+
+  def header_translated_count(code)
+    header_counts(code)&.first
   end
 
   def actual_translated_count(code)
@@ -51,12 +56,15 @@ class LocaleCompletenessTest < ActiveSupport::TestCase
   end
 
   def test_partial_locales_state_their_real_translated_count
+    total_keys = keys_for('en').size
     (LOCALES - BASE_LOCALES).each do |code|
       stated = header_translated_count(code)
       assert_not_nil stated, "#{code}.yml does not state how many keys are translated"
       actual = actual_translated_count(code)
       assert_equal stated.to_i, actual,
                    "#{code}.yml claims #{stated} translated keys but #{actual} differ from English"
+      assert_equal total_keys, header_counts(code).last,
+                   "#{code}.yml states the wrong total number of keys"
     end
   end
 

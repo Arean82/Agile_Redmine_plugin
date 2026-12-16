@@ -632,13 +632,7 @@
                        :placeholder => l(:label_agile_global) %>
     <em><%= l(:text_agile_menu_caption_help) %></em>
   </p>
-  <p>
-    <%= label_tag 'scrum_user_manual', l(:label_user_manual) %>
-    <%= link_to l(:label_user_manual), agile_manual_path,
-                :class => 'icon icon-help',
-                :onclick => "window.open(this.href, 'Agile_Redmine_plugin_manual', " \
-                            "'width=1100,height=850,scrollbars=yes,resizable=yes'); return false;" %>
-  </p>
+  <%= render :partial => 'agile_manual/dialog' %>
   <fieldset class="box agile-mcp-box">
     <legend><%= l(:label_agile_mcp_access) %></legend>
     <p>

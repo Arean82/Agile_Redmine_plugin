@@ -1320,3 +1320,15 @@ body.scrum-hide-closed .global-board-card[data-closed="true"] {
 .agile-mcp-token-status.agile-mcp-token-failed {
   color: var(--oc-red-9, #c92a2a);
 }
+
+/* The User Manual dialog: the dialog title already names the document, so the
+   manual's own H1 is hidden inside it and the sections keep clear gaps. */
+#helpDialog_user_manual h1 {
+  display: none;
+}
+#helpDialog_user_manual h2 {
+  margin-top: 1.4em;
+}
+#helpDialog_user_manual table {
+  width: 100%;
+}

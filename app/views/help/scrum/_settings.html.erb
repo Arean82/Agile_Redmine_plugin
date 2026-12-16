@@ -4,7 +4,7 @@
 
 <h3><%= l(:help_settings_before_title) %></h3>
 <ol>
-  <li><%= l(:help_settings_before_permissions, :permissions => links[:permissions]) %></li>
+  <li><%= raw(l(:help_settings_before_permissions, :permissions => links[:permissions])) %></li>
   <li><%= l(:help_settings_before_trackers) %></li>
   <li><%= l(:help_settings_before_story_points) %></li>
   <li><%= l(:help_settings_before_sidekiq) %></li>
@@ -28,12 +28,16 @@
 
 <h3><%= l(:help_settings_timebox_title) %></h3>
 <p><%= l(:help_settings_timebox_body) %></p>
+<p><%= l(:help_settings_timebox_cadence) %></p>
 
 <h3><%= l(:help_settings_gate_title) %></h3>
 <p><%= l(:help_settings_gate_body) %></p>
 
 <h3><%= l(:help_settings_progress_title) %></h3>
 <p><%= l(:help_settings_progress_body) %></p>
+
+<h3><%= l(:help_settings_mcp_title) %></h3>
+<p><%= l(:help_settings_mcp_body) %></p>
 
 <h3><%= l(:help_settings_schedules_title) %></h3>
 <p><%= l(:help_settings_schedules_body) %></p>

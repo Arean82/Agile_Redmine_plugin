@@ -314,7 +314,9 @@ modules, so a project can enable any combination without enabling Sprints.
   icon, opens an Agile hub that lists every global board and every project's
   Scrum, WBS, Gantt and Kanban links plus the Lean and XP dashboards the project's
   methodology enables. The *Agile (global)* settings tab also carries a **User
-  Manual** button that opens `USER_MANUAL.md` in a popup (`/agile/manual`).
+  Manual** link that opens the shipped `USER_MANUAL.md` in a dialog on the page, the
+  same way the *Help* dialog opens; `/agile/manual` renders the same manual on its
+  own page for browsers without JavaScript.
 
 ### XP practices
 
@@ -407,7 +409,7 @@ exists in all of them.
 | `cs`, `hu`, `it`, `ko`, `pt`, `ru`, `zh-TW` | **partial** — the boards, sprint, backlog, charts and settings labels are translated; the remaining keys carry the English text, so Redmine simply shows English for them |
 
 A partial locale says in its header comment how many keys are really translated
-(`# Partially translated: N of 902 keys …`), and `test/unit/locale_completeness_test.rb`
+(`# Partially translated: N of 913 keys …`), and `test/unit/locale_completeness_test.rb`
 fails if that number drifts from the file. Nothing is machine-copied to fake
 coverage: a key identical to the English text counts as untranslated.
 
@@ -1198,7 +1200,8 @@ checklist. Report vulnerabilities privately — never in a public issue.
 - [screenshot/](screenshot/) — before/after captures of the settings page's
   **AI access (MCP)** box: `mcp-settings-before.png` (clipped hints, label column
   off by 11px, no token button) and `mcp-settings-after.png` (hints wrap, columns
-  aligned, *Generate new token* button).
+  aligned, *Generate new token* button), plus `user-manual-dialog.png` (the User
+  Manual open in the same dialog the *Help* uses).
 
 ---
 

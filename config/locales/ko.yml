@@ -1,5 +1,5 @@
 ko:
-  # Partially translated: 176 of 902 keys are translated; the rest carry the
+  # Partially translated: 176 of 913 keys are translated; the rest carry the
   # English text and fall back to it. See README, Translations.
   sprint_status_open: "Open"
   sprint_status_closed: "Closed"
@@ -861,10 +861,13 @@ ko:
   text_project_progress_show_in_sidebar_help: "Adds the Delivered progress box to the project overview sidebar. The number is also shown per project on the portfolio page and served by GET /projects/:id/progress.json."
   help_settings_timebox_title: "Time-boxes and sprint dates"
   help_settings_timebox_body: "Sprint due reminder days sends one mail to the project members before the end date; 0 switches it off. When a sprint is overdue the background job either notifies the members or closes the sprint with spillover, once per sprint. Allow overlapping sprint dates is on by default; switch it off to refuse a sprint that overlaps another sprint of the same project (shared sprints stay exempt)."
+  help_settings_timebox_cadence: "Create the next sprint when a sprint is closed is off by default. When on, closing a sprint opens the next one with the following name, starting the next working day and lasting as long as the sprint that ended; it never creates a second open sprint."
   help_settings_gate_title: "Readiness and build gates"
   help_settings_gate_body: "Require a passed build to close a PBI refuses closing while the newest reported build state of that issue is not passed; it applies only to projects running the ci_status practice and to issues that already reported a build. The Definition of Ready lines are per project on the project settings tab: a required line that is not ticked refuses pulling the PBI into a sprint."
   help_settings_progress_title: "Delivered progress"
   help_settings_progress_body: "Delivered progress is one percentage per project: the done ratio of its closed and open issues, weighted by the chosen method. Story points falls back to the issue count when no story points field is configured. With Include child issues off only top-level issues are counted. A parent project is the size-weighted average of its children plus its own issues. The box in the project sidebar can be switched off; the same number is on the portfolio page and at GET /projects/:id/progress.json."
+  help_settings_mcp_title: "AI access (MCP)"
+  help_settings_mcp_body: "AI access (MCP) is off by default. Switching it on publishes a read-only MCP endpoint (JSON-RPC 2.0: initialize, tools/list, tools/call) at the address shown in the box, which is built from this installation, and exposes the plugin's project progress, sprints, velocity, release burndown, issue history and issue timeline, each limited to the projects the account can see. Access is the token under the address, sent as an Authorization: Bearer header: it is generated the first time the endpoint is enabled, Generate new token puts a fresh one into the field and Apply stores it. With the box unticked the endpoint answers 403 and a wrong token answers 401."
   error_sprint_close_open_issues: "The sprint still has %{count} open issue(s). Spill them over before closing."
   label_sprint_goal: "스프린트 목표"
   text_sprint_goal_help: "One sentence on what this sprint is meant to achieve. Shown on the board, on the sprint review and in the agile_sprints API."

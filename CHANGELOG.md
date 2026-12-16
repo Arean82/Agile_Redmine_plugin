@@ -255,7 +255,7 @@ administrator asks for it.
 
 #### Translations: seven more locales
 - New locale files `cs`, `hu`, `it`, `ko`, `pt`, `ru`, `zh-TW`, each carrying the
-  full 902-key set. The boards, sprint, backlog, charts, settings labels and the
+  full 913-key set. The boards, sprint, backlog, charts, settings labels and the
   new 1.4.0 features are translated (165/163/157/176/162/292/176 keys, counted from
   the files); the remaining keys carry the English text and fall back to English, so
   nothing is faked. Each file states its real translated count in a header comment.
@@ -284,6 +284,27 @@ administrator asks for it.
   field and tells the administrator to click **Apply**, so the settings form is
   still the only thing that stores it. No new permission: `require_admin` guards
   the endpoint. 3 locale keys x14.
+
+#### User manual dialog, working contents links and the MCP help
+- **The User Manual opens as a dialog, like the *Help* dialog**: the Agile (global)
+  tab's *User Manual* link now opens the shipped `USER_MANUAL.md` in the same
+  jQuery UI dialog the *?* help uses, on the settings page itself, instead of a
+  separate browser window (`window.open` is gone from the partial). The link keeps
+  its `/agile/manual` href, so the manual still opens as a page without JavaScript.
+  `app/views/agile_manual/_dialog.html.erb` renders the dialog and the new
+  `lib/scrum/user_manual.rb` produces the HTML for both surfaces.
+- **The manual's Contents links now work**: Redmine's CommonMark formatter draws
+  headings without ids, so all 26 `#anchor` links in the manual's Contents jumped
+  nowhere (`0` ids in the rendered document); `Scrum::UserManual` adds a GitHub-style
+  id to every `h2` (27 ids, all 26 anchors resolve). The one relative file link
+  (`README.md#configuration`, a 404 inside Redmine) is now plain text.
+- **Settings help covers the newest settings**: the *?* dialog gained an **AI access
+  (MCP)** section (off by default, generated address, read-only tools, Bearer token,
+  *Generate new token* then Apply, 403/401) and a paragraph on *Create the next
+  sprint when a sprint is closed*. 3 locale keys x 14 locales (en 913 keys);
+  translated in es/fr/zh/de/pt-BR/ja, English text in the seven partial locales, and
+  their header comments now state the real total (913) — the locale guard checks the
+  total as well as the translated count.
 
 ### Tests
 - New `test/unit/wip_guard_test.rb` (limit reached, warn policy, block policy, under
@@ -334,6 +355,11 @@ administrator asks for it.
   files, 7 JavaScript files), and the new rake job described.
 
 ### Fixed
+- **The settings help no longer prints raw markup**: the *Before you start* list
+  inserted the permissions link with a translated string but without `raw(...)`
+  (every other help partial has it), so the dialog showed
+  `<a href="/roles/permissions">Administration » Roles &amp; permissions » …</a>`
+  as text. The sentence now renders the link.
 - **The settings page no longer clips its help text**: two `<nobr>` tags in
   `settings/_scrum_settings.html.erb` (the doer and reviewer post-it colour rows)
   were opened and never closed, so `white-space: nowrap` inherited into every row

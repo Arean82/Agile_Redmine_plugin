@@ -46,6 +46,40 @@ class ScrumSchedulesPageTest < Redmine::IntegrationTest
     assert_select 'input[name=?]', 'settings[agile_menu_icon]', :count => 0
   end
 
+  # The manual opens in the same jQuery UI dialog the ? help uses, on this page,
+  # not in a separate browser window. The link keeps its /agile/manual href so the
+  # manual still opens without JavaScript.
+  def test_the_user_manual_opens_in_a_dialog_like_the_help
+    log_user('admin', 'admin')
+    get '/settings/plugin/Agile_Redmine_plugin'
+
+    assert_response :success
+    assert_select 'a#helpLink_user_manual[href=?]', '/agile/manual'
+    assert_select 'div#helpDialog_user_manual', :text => /Agile Redmine plugin/
+    assert_select 'div#helpDialog_user_manual h2', :minimum => 20
+    refute_includes response.body, 'window.open(this.href'
+  end
+
+  # The permissions sentence carries the link from render_scrum_help; without raw()
+  # the dialog printed the anchor markup as text.
+  def test_the_help_dialog_renders_the_permissions_link_as_a_link
+    log_user('admin', 'admin')
+    get '/settings/plugin/Agile_Redmine_plugin'
+
+    assert_select 'div#helpDialog_ a[href=?]', '/roles/permissions'
+    refute_includes response.body, '&lt;a href="/roles/permissions"'
+  end
+
+  def test_the_help_dialog_covers_the_mcp_box_and_the_sprint_cadence
+    log_user('admin', 'admin')
+    get '/settings/plugin/Agile_Redmine_plugin'
+
+    assert_select 'div#helpDialog_',
+                  :text => /#{Regexp.escape(I18n.t(:help_settings_mcp_title))}/
+    assert_select 'div#helpDialog_',
+                  :text => /#{Regexp.escape(I18n.t(:help_settings_timebox_cadence))}/
+  end
+
   def test_schedule_page_is_reachable_by_an_admin
     log_user('admin', 'admin')
     get '/scrum_schedules'

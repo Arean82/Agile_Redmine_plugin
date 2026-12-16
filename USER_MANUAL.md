@@ -8,8 +8,8 @@ flow, XP teams pairing, and team members moving cards. The plugin is
 methodology-neutral — a project runs Scrum, Kanban, Scrumban, Lean or XP, and
 shows the screens that methodology needs (see
 [22. Methodology profile](#22-methodology-profile)). Administrator configuration
-is covered in [README.md](README.md#configuration); this document starts from a
-project that is already set up.
+is covered in the plugin README (`README.md`, shipped in the plugin folder); this
+document starts from a project that is already set up.
 
 ---
 
@@ -796,8 +796,8 @@ the administration menu (administrators only) or nowhere. The entry opens
 `/agile`, which lists every project with an Agile module enabled, so one entry
 reaches every board; the plugin icon always sits next to the entry. *Agile menu
 caption* changes the label, *Show the Global board in the Agile hub* controls the
-global board link inside that page, and *User Manual* opens this manual in a
-popup.
+global board link inside that page, and *User Manual* opens this manual in a dialog
+on the same page, like the *Help* dialog.
 
 ### WIP limits
 

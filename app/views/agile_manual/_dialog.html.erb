@@ -1,0 +1,25 @@
+<%# The User Manual opens in the same jQuery UI dialog the ? help uses, on the
+    settings page itself, instead of a separate browser window. The link still
+    points at /agile/manual, so the manual stays reachable without JavaScript. %>
+<p>
+  <%= label_tag 'scrum_user_manual', l(:label_user_manual) %>
+  <%= link_to l(:label_user_manual), agile_manual_path,
+              :class => 'icon icon-help', :id => 'helpLink_user_manual' %>
+</p>
+<div id="helpDialog_user_manual">
+  <%= Scrum::UserManual.html %>
+</div>
+
+<%= javascript_tag do %>
+  $("#helpDialog_user_manual").dialog({
+    autoOpen: false,
+    modal: true,
+    width: 1000,
+    height: 700,
+    title: "<%= j l(:label_user_manual) %>"
+  });
+  $('#helpLink_user_manual').click(function() {
+    $('#helpDialog_user_manual').dialog('open');
+    return(false);
+  });
+<% end %>
