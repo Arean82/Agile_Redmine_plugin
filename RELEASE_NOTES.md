@@ -252,7 +252,7 @@ administrator asks for it.
 
 #### Translations: seven more locales
 - New locale files `cs`, `hu`, `it`, `ko`, `pt`, `ru`, `zh-TW`, each carrying the
-  full 913-key set. The boards, sprint, backlog, charts, settings labels and the
+  full 917-key set. The boards, sprint, backlog, charts, settings labels and the
   new 1.4.0 features are translated (165/163/157/176/162/292/176 keys, counted from
   the files); the remaining keys carry the English text and fall back to English, so
   nothing is faked. Each file states its real translated count in a header comment.
@@ -297,6 +297,23 @@ administrator asks for it.
   their header comments now state the real total (913) — the locale guard checks the
   total as well as the translated count.
 
+#### MCP endpoint: XML export and encrypted token
+- **Download settings as XML**: the **AI access (MCP)** box carries a
+  *Download settings as XML* link, `GET /agile_mcp_settings/export` (admin only,
+  `AgileMcpSettingsController`, `Scrum::McpSettingsXml`) sends
+  `agile_mcp_settings.xml` — an `<agile-mcp version="1">` document with the endpoint,
+  the tool list and the token — with `Cache-Control: no-store`. The token is in clear
+  text on purpose: the file is the credential. Without a stored token the link
+  redirects back with a message instead of sending an empty document. This is the
+  hand-off Sensei's MCP servers screen imports. 4 locale keys x 14 locales (en 917
+  keys), translated in es/fr/zh/de/pt-BR/ja and English text in the seven partial
+  locales.
+- **The MCP token is stored encrypted**: `Scrum::Secret` encrypts and signs it with a
+  key derived from `secret_key_base` (`MessageEncryptor`); `Scrum::Setting.mcp_token`
+  decrypts it, the settings save encrypts whatever the form posted in clear text
+  (`protect_mcp_token!`), and a token stored before encryption is still read as it
+  is, so an upgrade does not invalidate the endpoint.
+
 ### Tests
 - New `test/unit/wip_guard_test.rb` (limit reached, warn policy, block policy, under
   the limit, expedite exemption) and a board-level test in
@@ -321,6 +338,9 @@ administrator asks for it.
   to the workflow: it reads `.github/workflows/ci.yml`, counts the jobs and the test
   files in the tree, and fails when the stated numbers drift (they had, at 3 jobs /
   60 Ruby files / 6 JavaScript files against 4 / 109 / 7).
+  Its Stability row check now covers the locale count as well (14), so the row
+  cannot claim a number of languages the `config/locales` folder does not hold, and
+  the test's own header no longer says "seven languages".
 - New `test/integration/scrum_settings_page_test.rb` renders the real plugin
   settings page, checks the four previously missing fields and their help dialog
   sections, and saves them through the page. New `test/unit/sprint_close_guard_test.rb` (close refused with an open issue,

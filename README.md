@@ -14,7 +14,7 @@
 | --- | --- |
 | **Compatibility** | Redmine 6.0 – 7.x · Ruby 3.3+ · Rails 7.2+ · MySQL, PostgreSQL, SQLite |
 | **Licence** | GNU General Public License v2 or later |
-| **Stability** | 1.4.0 — 96 documented API operations, 109 Ruby test files, 7 JavaScript test files, 14 locales |
+| **Stability** | 1.4.0 — 96 documented API operations, 112 Ruby test files, 7 JavaScript test files, 14 locales |
 
 ---
 
@@ -409,7 +409,7 @@ exists in all of them.
 | `cs`, `hu`, `it`, `ko`, `pt`, `ru`, `zh-TW` | **partial** — the boards, sprint, backlog, charts and settings labels are translated; the remaining keys carry the English text, so Redmine simply shows English for them |
 
 A partial locale says in its header comment how many keys are really translated
-(`# Partially translated: N of 913 keys …`), and `test/unit/locale_completeness_test.rb`
+(`# Partially translated: N of 917 keys …`), and `test/unit/locale_completeness_test.rb`
 fails if that number drifts from the file. Nothing is machine-copied to fake
 coverage: a key identical to the English text counts as untranslated.
 
@@ -764,7 +764,7 @@ new-sprint defaults.
 | `project_progress_include_subtasks` | off | Count child issues as well as top-level issues |
 | `project_progress_show_in_sidebar` | on | Show the progress box in the project sidebar |
 | `mcp_enabled` | off | Expose the plugin's read-only MCP endpoint (`POST /agile_mcp`) for AI clients |
-| `mcp_token` | generated | Bearer token of the MCP endpoint; generated on first enable, replaced by the *Generate new token* button, blank disables the endpoint |
+| `mcp_token` | generated | Bearer token of the MCP endpoint, stored encrypted; generated on first enable, replaced by the *Generate new token* button, blank disables the endpoint |
 
 ### Sprint Board & Trackers
 
@@ -1118,7 +1118,7 @@ All four jobs run in CI on every push and pull request — see
 [.github/workflows/ci.yml](.github/workflows/ci.yml). The Ruby job runs against
 Redmine 6.0 and 7.0 across SQLite, MySQL and PostgreSQL, applies the plugin
 migrations, then runs every file under `test/unit`, `test/functional` and
-`test/integration` (109 files) — **all of them, even when one fails**, so a single
+`test/integration` (112 files) — **all of them, even when one fails**, so a single
 run lists every broken file instead of stopping at the first; the JavaScript job
 syntax-checks `assets/javascripts/*.js` and runs `node --test` over the 7 files in
 `test/javascript`; the lint job runs the rake task above plus Rubocop; the rake
@@ -1217,9 +1217,13 @@ script. It is off by default.
   `https://<your-redmine>/agile_mcp`. *Generate new token* replaces it with a fresh
   one; the settings page fills the field and the form's **Apply** stores it.
 - **Connect**: put the address and the token into the MCP servers page of your AI
-  client (transport HTTP, header `Authorization: Bearer <token>`). Nothing is
-  hard-coded on either side: the endpoint speaks JSON-RPC 2.0 `initialize`,
-  `tools/list`, `tools/call`.
+  client (transport HTTP, header `Authorization: Bearer <token>`). *Download
+  settings as XML* on the same box exports the saved settings as an
+  `<agile-mcp version="1">` document — address, tool list and token — so another
+  plugin (Sensei's MCP servers screen imports it) or a client is configured without
+  retyping three fields. Treat the file as a credential. Nothing is hard-coded on
+  either side: the endpoint speaks JSON-RPC 2.0 `initialize`, `tools/list`,
+  `tools/call`.
 - **Tools** (all read-only, each scoped to `Project.visible`):
   `agile_project_progress`, `agile_sprint_list`, `agile_sprint_velocity`,
   `agile_release_burndown`, `agile_issue_history`, `agile_issue_timeline`.

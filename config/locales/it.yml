@@ -1,5 +1,5 @@
 it:
-  # Partially translated: 157 of 913 keys are translated; the rest carry the
+  # Partially translated: 157 of 917 keys are translated; the rest carry the
   # English text and fall back to it. See README, Translations.
   sprint_status_open: "Open"
   sprint_status_closed: "Closed"
@@ -899,6 +899,10 @@ it:
   text_mcp_url_help: "Generated from this installation’s address; copy it into the MCP servers page of your AI plugin."
   label_setting_mcp_token: "Token di accesso"
   text_mcp_token_help: "Generated when the endpoint is first enabled. Send it as an Authorization: Bearer header; leave the field blank to generate a new token on the next save, or clear the checkbox to switch the endpoint off."
+  label_setting_mcp_export: "Settings file"
+  button_agile_mcp_export_xml: "Download settings as XML"
+  text_agile_mcp_export_help: "The saved settings, including the access token, as an XML file to hand to an AI client or another plugin. Treat the file as a credential: anyone holding it can call the endpoint."
+  text_agile_mcp_export_no_token: "Generate an access token and save before downloading the XML."
   label_agile_mcp_generate_token: "Generate new token"
   text_agile_mcp_token_generated: "A new token was generated — click Apply to save it."
   text_agile_mcp_token_failed: "The token could not be generated; reload the page and try again."

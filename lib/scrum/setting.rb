@@ -102,8 +102,7 @@ module Scrum
        ci_token
        wip_limit_policy
        sprint_overdue_action
-       project_progress_method
-       mcp_token).each do |setting|
+       project_progress_method).each do |setting|
       src = <<-END_SRC
     def self.#{setting}
         setting_or_default(:#{setting})
@@ -220,6 +219,14 @@ module Scrum
       ::Setting.plugin_Agile_Redmine_plugin[setting.to_s] || Redmine::Plugin::registered_plugins[:Agile_Redmine_plugin].settings[:default][setting]
     end
 
+  # The MCP token is stored encrypted: the settings form posts it in clear text
+  # and the page shows it in clear text to the administrator, so it is encrypted
+  # on the way in and decrypted on the way out. A value stored before encryption
+  # existed is read as it is, so an upgrade keeps the token working.
+  def self.mcp_token
+    Scrum::Secret.decrypt(setting_or_default(:mcp_token).to_s)
+  end
+
   # The MCP endpoint token is generated, never typed by hand: enabling the endpoint
   # with no token stored creates one and writes it, so the settings page and the
   # endpoint always carry the same secret.
@@ -228,9 +235,26 @@ module Scrum
     return token unless token.empty?
 
     token = generate_mcp_token
-    current = ::Setting.plugin_Agile_Redmine_plugin || {}
-    ::Setting.plugin_Agile_Redmine_plugin = current.merge('mcp_token' => token)
+    write_mcp_token(token)
     token
+  end
+
+  # A token that reached the settings in clear text (typed, generated into the
+  # form, or stored before encryption existed) is encrypted once, after the
+  # settings form has saved. Nothing is written when the value is already ours.
+  def self.protect_mcp_token!
+    current = ::Setting.plugin_Agile_Redmine_plugin
+    return unless current.is_a?(Hash)
+
+    stored = current['mcp_token'].to_s
+    return if stored.empty? || Scrum::Secret.encrypted?(stored)
+
+    write_mcp_token(stored)
+  end
+
+  def self.write_mcp_token(token)
+    current = ::Setting.plugin_Agile_Redmine_plugin || {}
+    ::Setting.plugin_Agile_Redmine_plugin = current.merge('mcp_token' => Scrum::Secret.encrypt(token))
   end
 
   # A fresh token without writing it: the settings page fills the token field with

@@ -5,7 +5,7 @@ require File.expand_path('../../test_helper', __FILE__)
 # The documents are part of the deliverable, so they are checked like code: each
 # settings key exists in the docs, the manual's table of contents points at its
 # own headings, every rake task is documented, and every label the settings page
-# renders is translated in all seven languages.
+# renders is translated in every locale file.
 class ScrumDocsConsistencyTest < ActiveSupport::TestCase
 
   PLUGIN_ROOT = File.expand_path('../../..', __FILE__).freeze
@@ -106,9 +106,12 @@ class ScrumDocsConsistencyTest < ActiveSupport::TestCase
     api = YAML.load_file(File.join(PLUGIN_ROOT, 'openapi', 'scrum.yml'))
     operations = api['paths'].values.sum { |path| path.keys.count { |verb| %w[get post put patch delete].include?(verb) } }
 
+    locales = Dir.glob(File.join(PLUGIN_ROOT, 'config', 'locales', '*.yml')).size
+
     assert_includes row, "#{operations} documented API operations"
     assert_includes row, "#{ruby_tests} Ruby test files"
     assert_includes row, "#{js_tests} JavaScript test files"
+    assert_includes row, "#{locales} locales"
   end
 
   # The README states how many jobs CI runs and how many test files each job picks

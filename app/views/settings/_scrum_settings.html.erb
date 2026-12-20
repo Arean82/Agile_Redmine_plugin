@@ -660,6 +660,12 @@
             data-message="<%= l(:text_agile_mcp_token_generated) %>"></span>
       <em><%= l(:text_mcp_token_help) %></em>
     </p>
+    <p>
+      <%= label_tag 'agile_mcp_export_xml', l(:label_setting_mcp_export) %>
+      <%= link_to l(:button_agile_mcp_export_xml), agile_mcp_settings_export_path,
+                  :class => 'icon icon-download', :id => 'agile_mcp_export_xml' %>
+      <em><%= l(:text_agile_mcp_export_help) %></em>
+    </p>
   </fieldset>
 </fieldset>
 
