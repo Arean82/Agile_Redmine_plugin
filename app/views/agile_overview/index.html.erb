@@ -3,15 +3,14 @@
 <h2><%= l(:label_agile_boards) %></h2>
 
 <% if @global_board || @global_agile %>
-  <%= stylesheet_link_tag 'wk-planner', :plugin => 'redmine_wktime' %>
   <div class="box">
-    <nav class="rp-section-nav" style="justify-content: flex-start; margin-bottom: 0;" aria-label="<%= l(:label_agile_boards) %>">
+    <nav class="scrum-section-nav" aria-label="<%= l(:label_agile_boards) %>">
       <% if @global_board %>
-        <%= link_to l(:label_global_board), scrum_global_board_path, :class => 'rp-section-link' %>
+        <%= link_to l(:label_global_board), scrum_global_board_path, :class => 'scrum-section-link' %>
       <% end %>
       <% if @global_agile %>
-        <%= link_to l(:label_agile_portfolio), agile_portfolio_path, :class => 'rp-section-link' %>
-        <%= link_to l(:label_program_board), agile_program_path, :class => 'rp-section-link' %>
+        <%= link_to l(:label_agile_portfolio), agile_portfolio_path, :class => 'scrum-section-link' %>
+        <%= link_to l(:label_program_board), agile_program_path, :class => 'scrum-section-link' %>
       <% end %>
     </nav>
   </div>

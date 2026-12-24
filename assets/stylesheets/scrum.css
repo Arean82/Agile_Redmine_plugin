@@ -1332,3 +1332,44 @@ body.scrum-hide-closed .global-board-card[data-closed="true"] {
 #helpDialog_user_manual table {
   width: 100%;
 }
+
+/* The Agile hub's board links: pill buttons in one row above the board list.
+   The look is the planner's section nav, owned here so the hub needs no other
+   plugin's stylesheet; the colours are declared once on the nav. */
+.scrum-section-nav {
+  --scrum-section-border: #d9e1ec;
+  --scrum-section-surface: #ffffff;
+  --scrum-section-text: #1f2937;
+  --scrum-section-accent: #0d6e6e;
+  --scrum-section-accent-surface: #f0f9f9;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+  margin-bottom: 0;
+}
+#content .scrum-section-nav .scrum-section-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid var(--scrum-section-border);
+  border-radius: 999px;
+  background: var(--scrum-section-surface);
+  color: var(--scrum-section-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+#content .scrum-section-nav .scrum-section-link:hover,
+#content .scrum-section-nav .scrum-section-link:focus {
+  border-color: var(--scrum-section-accent);
+  background: var(--scrum-section-accent-surface);
+  color: var(--scrum-section-accent);
+  text-decoration: none;
+}
+#content .scrum-section-nav .scrum-section-link.active {
+  border-color: var(--scrum-section-accent);
+  background: var(--scrum-section-accent);
+  color: var(--scrum-section-surface);
+}
